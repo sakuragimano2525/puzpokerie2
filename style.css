@@ -536,3 +536,46 @@ html.wo-mode .kfc{display:flex}
 @keyframes kfinR{from{transform:translateX(105%)}to{transform:none}}
 @keyframes kfoutL{to{transform:translateX(-105%);opacity:0}}
 @keyframes kfoutR{to{transform:translateX(105%);opacity:0}}
+
+/* ===== ソロバトルロイヤル(sd-mode.js) ===== */
+html.sd-mode #top,html.sd-mode #cdb{display:none}
+#sdh{position:absolute;inset:0;pointer-events:none;z-index:3}
+#sdh,#sdh *{pointer-events:none!important}
+#sdp{position:absolute;top:calc(env(safe-area-inset-top,0px) + 1.6vmin);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1vmin;padding:.5vmin 3vmin .5vmin 1.2vmin;border-radius:3vmin;background:rgba(0,0,0,.58);border:.4vmin solid #000;box-shadow:0 .5vmin 0 rgba(0,0,0,.35)}
+#sdp i{display:block;width:6.6vmin;height:6.6vmin;flex:none}
+#sdp i svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .3vmin 0 #0008)}
+#sdp b{font-size:6.2vmin;font-weight:900;line-height:1;min-width:6.4vmin;text-align:center;color:#fff}
+#sdp.pop{animation:sdpop .35s ease-out}
+#sdc{position:absolute;top:calc(env(safe-area-inset-top,0px) + 1.6vmin);left:calc(env(safe-area-inset-left,0px) + 2.4vmin);display:flex;align-items:center;gap:.8vmin;padding:.4vmin 2.4vmin .4vmin 1vmin;border-radius:2.6vmin;background:rgba(48,12,92,.62);border:.4vmin solid #000;opacity:.55;transition:opacity .2s}
+#sdc.on{opacity:1}
+#sdc i{display:block;width:5.4vmin;height:5.4vmin;flex:none}
+#sdc i svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .3vmin 0 #0008)}
+#sdc b{font-size:5vmin;font-weight:900;line-height:1;min-width:3vmin;text-align:center;color:#fff}
+#sdc small{font-size:2.4vmin;font-weight:800;color:#e9c6ff;white-space:nowrap}
+#sdc small:empty{display:none}
+#sdc.pop{animation:sdpop2 .35s ease-out}
+#sdg{position:absolute;inset:0;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(130,230,40,0) 38%,rgba(110,210,30,.62) 100%)}
+#sdg.on{opacity:1;animation:sdgas 1s ease-in-out infinite}
+@keyframes sdpop{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.22)}100%{transform:translateX(-50%) scale(1)}}
+@keyframes sdpop2{0%{transform:scale(1)}40%{transform:scale(1.2)}100%{transform:scale(1)}}
+@keyframes sdgas{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+/* 結果画面 */
+#sdr{z-index:30;background:radial-gradient(ellipse at 50% 38%,rgba(40,120,30,.55),rgba(5,20,10,.9) 75%)}
+#sdr[hidden]{display:none}
+#sdr.win{background:radial-gradient(ellipse at 50% 38%,rgba(255,200,40,.5),rgba(40,20,0,.9) 75%)}
+#sdr .sdrc{position:absolute;left:0;right:0;top:50%;transform:translateY(-54%);text-align:center;color:#fff}
+#sdr .sdrm{font-size:4.2vmin;font-weight:800;letter-spacing:.2vmin;animation:rfade .4s both}
+#sdr .sdrt{font-size:22vmin;line-height:1.05;font-style:italic;font-weight:900;color:#fff;animation:rtin .55s cubic-bezier(.2,.9,.3,1.2) both}
+#sdr.win .sdrt{color:#ffe14a}
+#sdr .sdrt small{font-size:9vmin;margin-left:1vmin}
+#sdr .sdrs{display:flex;justify-content:center;gap:3.4vmin;margin-top:3vmin;animation:rfade .4s .5s both}
+#sdr .sdrs>div{display:flex;flex-direction:column;align-items:center;min-width:17vmin;padding:1.4vmin 2vmin;border-radius:1.6vmin;background:rgba(0,0,0,.5);border:.4vmin solid #000}
+#sdr .sdrs i{font-style:normal;font-size:6vmin;line-height:1;display:block;height:7vmin}
+#sdr .sdrs i.cb{width:6.4vmin;margin:0 auto;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 10v12L16 29 4 22V10z' fill='%239a46ff' stroke='%231b0a33' stroke-width='2.4' stroke-linejoin='round'/><path d='M16 3 28 10 16 17 4 10z' fill='%23d9b0ff'/><path d='M16 17v12' stroke='%231b0a33' stroke-width='2'/></svg>") center/contain no-repeat}
+#sdr .sdrs b{font-size:6vmin;font-weight:900;line-height:1.1}
+#sdr .sdrs small{font-size:2.4vmin;font-weight:800;color:#ddd}
+#sdr .sdrs .tro b{color:#ffe14a}
+#sdrb{position:absolute;right:2.5vmin;bottom:2.5vmin;width:27vmin;height:8.5vmin;padding:0;font:inherit;font-size:4.8vmin;color:#fff;cursor:pointer;border-radius:1.2vmin;border:.55vmin solid #000;border-bottom:1.1vmin solid #0a2a70;background:linear-gradient(#3aa0ff,#1a62d4);box-shadow:inset 0 .4vmin 0 #fff6;animation:rfade .4s .9s both}
+#sdrb:active{transform:translateY(.6vmin)}
+/* マップ選択のモードアイコン */
+.mi.sd svg{display:block}

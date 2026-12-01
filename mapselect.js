@@ -28,11 +28,14 @@
       maps: [{ id: 'hs', name: 'お菓子の金庫室', bg: 'candy' }] },
     { id: 'wo', name: '殲滅', col: '#f723ae', dark: '#b1157f',
       rule: '先に相手チームを10回キルしたチームの勝ち。制限時間は3分で、時間切れのときはキルが多いチームの勝ち。同点ならサドンデス(次にキルしたチームの勝ち)。やられても少しすると復活できる。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
-      maps: [] }   /* 殲滅のマップは maps.js の mode:"wo" のマップが自動で並ぶ */
+      maps: [] },  /* 殲滅のマップは maps.js の mode:"wo" のマップが自動で並ぶ */
+    { id: 'sd', name: 'ソロバトルロイヤル', col: '#33b43a', dark: '#1b7a2a',
+      rule: '10人で戦って、最後まで生き残った1人の勝ち。味方はいない。パワーボックスを壊すとパワーキューブが出て、拾うほど体力とダメージが10%ずつアップする。時間がたつと毒ガスが外側から迫ってくる。やられたら復活できず、その時の残り人数が順位になる。',
+      maps: [] }   /* ソロバトルロイヤルのマップは maps.js の mode:"sd" のマップが自動で並ぶ */
   ];
   /* マップメーカーで作った maps.js のマップを、モードごとのカード一覧に足す */
   /* マップのテーマ(見た目)：maps.js の "theme"('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子)。無ければモードのもとのテーマ。ルール(mode)とは別々に選べる */
-  const themeOf = m => (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy') ? m.theme : m.mode === 'ko' ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
+  const themeOf = m => (m.theme === 'cave' && m.mode === 'sd') ? 'desert' : (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy') ? m.theme : (m.mode === 'ko' || m.mode === 'sd') ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
   /* バナーはモードではなく「マップのテーマ」で決める(洞窟=banner.png / 荒野=banner2.png / お菓子=banner3.png)。
      最初から入っているマップも、maps.js の theme に合わせて変わる(例：エメラルドハントでもテーマがお菓子なら banner3.png) */
   MODES.forEach(md => md.maps.forEach(mp => { const m = (window.MAPS || []).find(x => x.id === mp.id); if (m) mp.bg = themeOf(m); }));
@@ -63,13 +66,16 @@
   const woSVG = (() => {   /* sen.png が無い時の殲滅アイコン：ドクロ */
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><path d="M32 5C18 5 8 14.5 8 28c0 8.5 4.5 14 10 17v7c0 2.5 1.8 4.5 4.5 4.5h19c2.7 0 4.5-2 4.5-4.5v-7c5.500-3 10-8.500 10-17C56 14.500 46 5 32 5Z" fill="#fff"/><path d="M13 25l13 6.500-13 3.500Z M51 25l-13 6.500 13 3.500Z" fill="#1b0a33"/><path d="M32 37l-4.500 8h9Z" fill="#f723ae"/></g><path d="M25 52v7M32 52v7M39 52v7" stroke="#1b0a33" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   })();
-  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : gemSVG}</span>`;
+  const sdSVG = (() => {   /* ソロバトルロイヤルのアイコン：バツ目のドクロ */
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><path d="M32 5C18 5 8 14.5 8 28c0 8.5 4.5 14 10 17v7c0 2.5 1.8 4.5 4.5 4.5h19c2.7 0 4.5-2 4.5-4.5v-7c5.5-3 10-8.5 10-17C56 14.5 46 5 32 5Z" fill="#fff"/></g><path d="M17 21l11 11M28 21 17 32M36 21l11 11M47 21 36 32" stroke="#1b0a33" stroke-width="4.2" stroke-linecap="round"/><path d="M32 37l-4.5 8h9Z" fill="#33b43a" stroke="#1b0a33" stroke-width="2.2" stroke-linejoin="round"/><path d="M25 52v7M32 52v7M39 52v7" stroke="#1b0a33" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  })();
+  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : id === 'sd' ? sdSVG : gemSVG}</span>`;
 
   /* ---------- ホームのイベント枠 ---------- */
   function applyHome() {
     const c = cur();
     HTML.classList.toggle('ko-sel', c.mode.id !== 'gem');   /* ジェム以外(ノックアウト・強奪)の時は、ホームの枠のジェムの絵をモードのアイコンに差し替える */
-    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : koSVG; }
+    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : c.mode.id === 'sd' ? 'sd' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : c.mode.id === 'sd' ? sdSVG : koSVG; }
     const n = $('#hmn'), m = $('#hmm');
     if (n) n.textContent = c.mode.name;
     if (m) m.textContent = c.map.name;
@@ -130,6 +136,9 @@
       c.classList.toggle('on', on);
       c.querySelector('.mcs').textContent = on ? '選択中' : '';
     });
+    /* ソロバトルロイヤルはマルチプレイ(ルーム)では遊べないので、ルームのマップ選びでは出さない */
+    L.querySelectorAll('.mg[data-mode="sd"]').forEach(g => { g.style.display = roomMode !== null ? 'none' : ''; });
+    document.querySelectorAll('#msn .msi[data-mode="sd"]').forEach(b => { b.style.display = roomMode !== null ? 'none' : ''; });
     const c = curEntry();
     document.querySelectorAll('#msn .msi').forEach(b => b.classList.toggle('on', b.dataset.mode === c.mode.id));
     const sel = L.querySelector('.mc.on');
@@ -156,21 +165,21 @@
 
   /* ---------- 簡易マップ ---------- */
   const PAL = {
-    gem: { bg: '#6c5462', '#': '#252a78', R: '#d8d0f4', K: '#e650e0', C: '#e0963a', B: '#8f5a2c', b: '#2fbfa0', S: '#4f86d8' },
-    ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8' },
-    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a' }
+    gem: { bg: '#6c5462', '#': '#252a78', R: '#d8d0f4', K: '#e650e0', C: '#e0963a', B: '#8f5a2c', b: '#2fbfa0', S: '#4f86d8', X: '#ff8a1c' },
+    ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8', X: '#ff8a1c' },
+    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c' }
   };
-  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁(壊せる攻撃で壊れる)', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫(HP 40000)', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ' };
+  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁(壊せる攻撃で壊れる)', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫(HP 40000)', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス' };
   const NAMES_HS = { W: 'クッキーの壁(壊せる攻撃で壊れる)', L: 'ロリポップ(通れないが弾は通る)', M: 'マシュマロ(通れないが弾は通る)', P: 'キャンディロープ(通れないが弾は通る)', Y: 'さくらんぼ(通れないが弾は通る)', S: '金庫(HP 40000)', b: 'ブッシュ' };
   const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
   const PK = { cave: 'gem', desert: 'ko', candy: 'hs' };   /* テーマ → パレット・出撃位置のキー */
   const SPX = [8.5, 10.5, 12.5];
   const SPP = {};
   Object.keys(SPAWN).forEach(k => { SPP[k] = { b: SPX.map(x => [x, SPAWN[k].b]), t: SPX.map(x => [x, SPAWN[k].t]) }; });
-  (window.MAPS || []).forEach(m => { if (m.builtin) return; const k = PK[themeOf(m)]; PAL[m.id] = PAL[k]; const s = m.spawn || {}; SPP[m.id] = { b: s.blue || SPP[k].b, t: s.red || SPP[k].t }; });
+  (window.MAPS || []).forEach(m => { if (m.builtin) return; const k = PK[themeOf(m)]; PAL[m.id] = PAL[k]; const s = m.spawn || {}; SPP[m.id] = m.mode === 'sd' ? { pts: Array.isArray(s.pts) ? s.pts : [] } : { b: s.blue || SPP[k].b, t: s.red || SPP[k].t }; });
 
   function drawMap(cv, key, modeId) {
-    const rows = MAPROWS[key], pal = PAL[key], T = 16, w = 21, h = rows.length;
+    const rows = MAPROWS[key], pal = PAL[key], w = rows[0].length, T = w > 30 ? 9 : 16, h = rows.length;
     cv.width = w * T; cv.height = h * T;
     const x = cv.getContext('2d');
     x.fillStyle = pal.bg; x.fillRect(0, 0, cv.width, cv.height);
@@ -183,6 +192,7 @@
       if (!c || t === 'bg' || t === '.') continue;
       x.fillStyle = c;
       if (t === '#') { x.fillRect(px, py, T, T); continue; }
+      if (t === 'X') { rr(px, py, T, T, 2); x.fill(); x.strokeStyle = '#6a2a08'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(px + T * .58, py + T * .14); x.lineTo(px + T * .3, py + T * .56); x.lineTo(px + T * .5, py + T * .56); x.lineTo(px + T * .42, py + T * .88); x.lineTo(px + T * .72, py + T * .44); x.lineTo(px + T * .52, py + T * .44); x.closePath(); x.fill(); continue; }
       if (t === 'S') { rr(px - 2, py - 2, T + 4, T + 4, 4); x.fill(); x.strokeStyle = '#1b2a5a'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .24, 0, 7); x.fill(); continue; }
       if (t === 'L' || t === 'M' || t === 'Y') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .38, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.arc(px + T * .38, py + T * .36, T * .1, 0, 7); x.fill(); continue; }
       if (t === 'P') { rr(px, py + T * .22, T, T * .56, T * .26); x.fill(); continue; }
@@ -204,12 +214,12 @@
       if (t === 'C') { x.beginPath(); x.moveTo(px + 3, py + 3); x.lineTo(px + T - 3, py + T - 3); x.moveTo(px + T - 3, py + 3); x.lineTo(px + 3, py + T - 3); x.stroke(); }
     }
     /* 中央(ジェムの湧く場所) */
-    const cx = 10.5 * T, cz = modeId !== 'gem' ? -99 : h / 2 * T;   /* ジェムの湧く場所があるのはエメラルドハントだけ(ノックアウト・強奪は画面の外に描いて消す) */
+    const cx = w / 2 * T, cz = modeId !== 'gem' ? -99 : h / 2 * T;   /* ジェムの湧く場所があるのはエメラルドハントだけ(ノックアウト・強奪は画面の外に描いて消す) */
     x.fillStyle = 'rgba(255,92,230,.9)'; x.strokeStyle = '#fff'; x.lineWidth = 2;
     x.beginPath(); x.moveTo(cx, cz - T * .8); x.lineTo(cx + T * .8, cz); x.lineTo(cx, cz + T * .8); x.lineTo(cx - T * .8, cz); x.closePath(); x.fill(); x.stroke();
     /* 出撃位置：下＝自分のチーム(青)、上＝相手(赤) */
     const sp = SPAWN[key];
-    const SP = SPP[key]; [[SP.b, '#37a3ff'], [SP.t, '#ff4a4a']].forEach(([ps, c]) => ps.forEach(([sx, z]) => {
+    const SP = SPP[key]; (SP.pts ? [[SP.pts, '#37e05a']] : [[SP.b, '#37a3ff'], [SP.t, '#ff4a4a']]).forEach(([ps, c]) => ps.forEach(([sx, z]) => {
       x.beginPath(); x.arc(sx * T, z * T, T * .5, 0, 7); x.fillStyle = c; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke();
     }));
     return rows;
@@ -229,8 +239,8 @@
     const add = (c, n) => { const s = document.createElement('span'); s.innerHTML = `<i style="background:${c}"></i>${n}`; L.appendChild(s); };
     Object.keys(NAMES).forEach(t => { if (seen[t] && PAL[key][t]) add(PAL[key][t], (e.map.bg === 'candy' && NAMES_HS[t]) || NAMES[t]); });
     if (e.mode.id === 'gem') add('#ff5ce6', 'ジェムが出る場所');
-    add('#37a3ff', '自分のチームの出撃位置');
-    add('#ff4a4a', '相手の出撃位置');
+    if (e.mode.id === 'sd') add('#37e05a', '出撃位置(10か所・ランダム)');
+    else { add('#37a3ff', '自分のチームの出撃位置'); add('#ff4a4a', '相手の出撃位置'); }
     P.hidden = false;
   }
 

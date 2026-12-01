@@ -81,7 +81,7 @@ button,input{font:inherit;color:inherit}
 <script src="maps.js"></script>
 <script>
 (()=>{
-const $=s=>document.querySelector(s),W=21;
+const $=s=>document.querySelector(s);let W=21;   /* 横のマス数(ソロバトルロイヤルだけ60など大きい。マップを開くたびに合わせる) */
 /* ===== 既存マップ(script.js の hf / KOH / HSH と同じもの) ===== */
 const HF=["###########", "#..........", "#..........", "#.bb..RR...", "#.bb..RK...", "#.bb.......", "#.bbb..CC..", "#..bb......", "#.....RR.bb", "#.CC..RK.bb", "#.CC.....bb", "#..bbbb....", "#..bbbb..RR", "#.BB......K", "#.RR...bbbb", "#.RK...bbbb", "#.........."],KOH=["FFFFFFFFFFFFFFFFFFFFF", ".....................", ".....................", "..bbW..WbbbbbW..Wbb..", "..bbW..WbbbbbW..Wbb..", "..WWW..WWWWWWW..WWW..", ".....................", ".....................", "bb~~~..~~~~~~~..~~~bb", "bb~~~..~~~~~~~..~~~bb", "bb.................bb", "bb.................bb", "bb...cW..WWW..bbb..bb", "bb..WWW..WW...bbb..bb", "bb.......W.........bb", "bb.................bb", "bb...BW.......WWW..bb", "bb..CCW.......WCC..bb"],HSH=["..................bbb", "..................bbb", "..................bbb", ".bbWW........LL...bbb", ".bbWW.....S.......bbb", ".bbb..............bbb", "...................bb", ".......WW..........bb", ".......WW..........bb", ".....bbbWWW.....MM.bb", ".....bbb...........bb", "...WWbbb...........bb", "...WWW.....WWY.......", ".....WW....WPPPP.....", "...........WWW.......", ".........bbbWW.......", "LL.......bbb.......LL"];
 const gm=[],ko=[],hs=[];
@@ -95,15 +95,16 @@ const MD={
  gem:{n:'エメラルドハント',c:'#a63ff0',ic:'💎',h:33,def:'cave',r:'中央の鉱山(ピンクのひし形)からジェムが出る。10個集めて12秒守ったチームの勝ち。'},
  ko:{n:'ノックアウト',c:'#f58a16',ic:'🎯',h:35,def:'desert',r:'相手を全滅させたらラウンド勝ち。3ラウンドのうち先に2ラウンド取ったチームの勝ち。時間がたつと毒ガスが外側から迫ってきます。'},
  hs:{n:'強奪',c:'#e83fa0',ic:'🔒',h:33,def:'candy',r:'相手の金庫(HP 40000)を先に壊したチームの勝ち。金庫(S)は下(青チーム)と上(赤チーム)に1つずつ置きます。置かなかった側は、真ん中の奥に自動で置かれます。マルチプレイでは遊べません。'},
- wo:{n:'殲滅',c:'#f723ae',ic:'💀',h:33,def:'candy',r:'先に相手チームを10回キルしたチームの勝ち。制限時間3分で、時間切れはキルが多いチームの勝ち(同点ならサドンデス)。やられても少しすると復活できます。金庫(S)は使いません。'}};
+ wo:{n:'殲滅',c:'#f723ae',ic:'💀',h:33,def:'candy',r:'先に相手チームを10回キルしたチームの勝ち。制限時間3分で、時間切れはキルが多いチームの勝ち(同点ならサドンデス)。やられても少しすると復活できます。金庫(S)は使いません。'},
+ sd:{n:'ソロバトルロイヤル',c:'#33b43a',ic:'☠',h:60,w:60,def:'desert',r:'10人で戦って最後の1人が勝ち。60×60マス。パワーボックス(X)を壊すとパワーキューブが出て、拾うほど体力・ダメージが10%ずつ上がります。出撃位置は10か所(緑の丸)置いてください(ゲームのたびにランダムに割り当て)。毒ガスは外側から迫ります。テーマは砂漠かお菓子。マルチプレイでは遊べません。'}};
 /* ===== テーマ(見た目＋使えるブロック)：t=使えるブロック / edge=外周の作り(ring=四辺がけ・ud=上下が柵・none=なし) / sp=出撃位置のふちからの距離 ===== */
 const TH={
  cave:{n:'洞窟',c:'#6d3fd0',ic:'💎',bg:'#6c5462',t:'#RKCBb',edge:'ring',bc:'#',sp:2.5,bush:['#2fbfa0','#7cf0d0'],r:'洞窟：がけ(#)・岩・クリスタル・木箱・たる・ブッシュ。外周はがけ(#)で囲まれます。'},
  desert:{n:'砂漠',c:'#d9782a',ic:'🌵',bg:'#f4a775',t:'WCB~bcF',edge:'ud',bc:'F',sp:1.5,bush:['#f1a31a','#ffd445'],r:'砂漠：壁(W・壊せる攻撃で壊れる)・木箱・たる・水・ブッシュ・サボテン・柵。上下の端は柵(F)で囲まれます。'},
  candy:{n:'お菓子',c:'#e0307f',ic:'🍭',bg:'#3f8791',t:'WLMPYb',edge:'none',bc:'.',sp:.75,bush:['#e0307f','#ff9ec7'],r:'お菓子：クッキーの壁(W・壊せる攻撃で壊れる)・ロリポップ・マシュマロ・ロープ・さくらんぼ(通れないが弾は通る)・ブッシュ。外周のかこいはありません(まわりは自動でお菓子の国になります)。'}};
-const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ'};
+const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ',X:'パワーボックス'};
 const NMC={W:'クッキーの壁'};
-const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a'};
+const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a',X:'#ff8a1c'};
 const nmOf=(th,k)=>(th==='candy'&&NMC[k])||NM[k];
 const SYM=['反転なし','左右反転','上下反転','点対称','4方向反転'];
 const LS={g:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -125,24 +126,26 @@ function removeMap(id){
  if(M.id===id)loadMap(blank(M.mode,M.theme));                       /* 開いているマップを消した時は、新しいマップに切り替える */
  list()}
 const thOf=m=>TH[m.theme]?m.theme:(MD[m.mode]||MD.gem).def;                 /* theme が無い古いマップは、モードのもとのテーマ */
-const tools=(md,th)=>TH[th].t+(md==='hs'?'S':'');                            /* そのマップで使えるブロック(強奪の時は金庫も) */
-const border=(th,x,z,h)=>TH[th].edge==='ring'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ud'?(z==0||z==h-1):false;
-const isB=(x,z)=>border(M.theme,x,z,M.rows.length);
+const tools=(md,th)=>TH[th].t+(md==='hs'?'S':'')+(md==='sd'?'X':'');                            /* そのマップで使えるブロック(強奪の時は金庫も) */
+const border=(th,x,z,h,md)=>md==='sd'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ring'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ud'?(z==0||z==h-1):false;
+const isB=(x,z)=>border(M.theme,x,z,M.rows.length,M.mode);
+const bcOf=(md,th)=>md==='sd'?(th==='candy'?'P':'F'):TH[th].bc;   /* ソロバトルロイヤルの外周は四辺ぜんぶ囲む */
 const half=(z,h)=>(z+.5>=h/2)?0:1;                                           /* 0=下半分(青チーム) / 1=上半分(赤チーム)。script.js の金庫の判定と同じ */
 const cs=()=>JSON.stringify([M.rows,M.sp]);
 const toast=t=>{const e=$('#ts');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,t.length>24?3200:1800)};
 /* ===== データ変換 ===== */
-const fromData=d=>{const md=MD[d.mode]?d.mode:'gem';return{id:d.id,mode:md,theme:thOf({mode:md,theme:d.theme}),name:d.name,rows:d.rows.map(r=>[...r]),sp:[...d.spawn.blue.map(p=>[p[0],p[1],0]),...d.spawn.red.map(p=>[p[0],p[1],1])]}};
-const toData=m=>({id:m.id,mode:m.mode,theme:m.theme,name:m.name,w:W,h:m.rows.length,rows:m.rows.map(r=>r.join('')),spawn:{blue:m.sp.filter(s=>!s[2]).map(s=>[s[0],s[1]]),red:m.sp.filter(s=>s[2]).map(s=>[s[0],s[1]])}});
-function blank(md,th){const h=MD[md].h,rows=[];
- for(let z=0;z<h;z++){rows.push([]);for(let x=0;x<W;x++)rows[z].push(border(th,x,z,h)?TH[th].bc:'.')}
+const fromData=d=>{const md=MD[d.mode]?d.mode:'gem';const sp=md==='sd'?((d.spawn&&d.spawn.pts)||[]).map(p=>[p[0],p[1],0]):[...d.spawn.blue.map(p=>[p[0],p[1],0]),...d.spawn.red.map(p=>[p[0],p[1],1])];return{id:d.id,mode:md,theme:thOf({mode:md,theme:d.theme}),name:d.name,rows:d.rows.map(r=>[...r]),sp}};
+const toData=m=>({id:m.id,mode:m.mode,theme:m.theme,name:m.name,w:m.rows[0].length,h:m.rows.length,rows:m.rows.map(r=>r.join('')),spawn:m.mode==='sd'?{pts:m.sp.map(s=>[s[0],s[1]])}:{blue:m.sp.filter(s=>!s[2]).map(s=>[s[0],s[1]]),red:m.sp.filter(s=>s[2]).map(s=>[s[0],s[1]])}});
+function blank(md,th){if(md==='sd'&&th==='cave')th='desert';W=MD[md].w||21;const h=MD[md].h,rows=[];
+ for(let z=0;z<h;z++){rows.push([]);for(let x=0;x<W;x++)rows[z].push(border(th,x,z,h,md)?bcOf(md,th):'.')}
+ if(md==='sd'){const sp=[];for(let i=0;i<10;i++){const t=i/10*Math.PI*2;sp.push([Math.floor(W/2+Math.cos(t)*W*.36)+.5,Math.floor(h/2+Math.sin(t)*h*.36)+.5,0])}return{id:uid(),mode:md,theme:th,name:'新しいマップ',rows,sp}}
  if(md==='hs'){rows[4][10]='S';rows[h-5][10]='S'}                              /* 強奪：金庫は最初から上下に1つずつ(真ん中の列・ふちから4.5マス) */
  const xs=[8.5,10.5,12.5],s=TH[th].sp;
  return{id:uid(),mode:md,theme:th,name:'新しいマップ',rows,sp:[...xs.map(x=>[x,h-s,0]),...xs.map(x=>[x,s,1])]}}
 function loadMap(m,copy){let d=m.rows&&typeof m.rows[0]==='string'?fromData(m):m;
  if(!d.theme)d.theme=thOf(d);
  if(copy&&m.builtin){d.id=uid();d.name+='(改)'}
- M=d;hist=[];redo=[];dirty=false;
+ M=d;W=M.rows[0].length;hist=[];redo=[];dirty=false;
  const ok=['e','h','sb','sr',...tools(M.mode,M.theme).split('')];if(!ok.includes(tool))tool=tools(M.mode,M.theme)[0];
  head();buildPal();fit();draw();ub()}
 function fit(){if(userZ)return;const w=view.clientWidth,h=view.clientHeight,H=M.rows.length;
@@ -167,6 +170,7 @@ function tile(x,px,py,T,t,th){
   rr(px+.5,py+.5,T-1,T-1,T*.18);x.fill();x.strokeStyle='#e58a0c';x.lineWidth=1.6;x.stroke();
   const cx=px+T/2,cy=py+T*.52,s=T*.2;x.beginPath();x.moveTo(cx,cy+s*.9);x.bezierCurveTo(cx-s*1.5,cy+s*.1,cx-s*1.1,cy-s*1.0,cx,cy-s*.35);x.bezierCurveTo(cx+s*1.1,cy-s*1.0,cx+s*1.5,cy+s*.1,cx,cy+s*.9);x.closePath();x.fillStyle='#ffd36e';x.fill();x.strokeStyle='#e8860a';x.lineWidth=1.2;x.stroke();return}
  if(t==='W'){rr(px+.5,py+.5,T-1,T-1,2);x.fill();x.strokeStyle='#46140a99';x.lineWidth=1.2;x.beginPath();x.moveTo(px+1,py+T/2);x.lineTo(px+T-1,py+T/2);x.moveTo(px+T/2,py+1);x.lineTo(px+T/2,py+T/2);x.moveTo(px+T*.25,py+T/2);x.lineTo(px+T*.25,py+T-1);x.moveTo(px+T*.75,py+T/2);x.lineTo(px+T*.75,py+T-1);x.stroke();return}
+ if(t==='X'){rr(px+1,py+1,T-2,T-2,3);x.fill();x.strokeStyle='#6a2a08';x.lineWidth=1.4;x.stroke();x.fillStyle='#ffe14a';x.beginPath();x.moveTo(px+T*.58,py+T*.14);x.lineTo(px+T*.3,py+T*.56);x.lineTo(px+T*.5,py+T*.56);x.lineTo(px+T*.42,py+T*.88);x.lineTo(px+T*.72,py+T*.44);x.lineTo(px+T*.52,py+T*.44);x.closePath();x.fill();return}
  if(t==='S'){rr(px-1,py-1,T+2,T+2,4);x.fill();x.strokeStyle='#1b2a5a';x.lineWidth=1.8;x.stroke();x.fillStyle='#ffd23f';ci(.5,.5,.24);x.fill();x.fillStyle='#fff3';rr(px+T*.18,py+T*.14,T*.64,T*.12,2);x.fill();return}
  if(t==='L'||t==='M'||t==='Y'){ci(.5,.5,.38);x.fill();x.fillStyle='#fff7';ci(.38,.36,.1);x.fill();return}
  if(t==='P'){rr(px,py+T*.22,T,T*.56,T*.26);x.fill();x.fillStyle='#fff5';x.fillRect(px+T*.2,py+T*.3,T*.18,T*.4);x.fillRect(px+T*.62,py+T*.3,T*.18,T*.4);return}
@@ -181,9 +185,9 @@ function draw(){
  /* 金庫：下半分=青チーム / 上半分=赤チームの色の輪をつける */
  if(M.mode==='hs')for(let z=0;z<H;z++)for(let i=0;i<W;i++)if(M.rows[z][i]==='S'){x.beginPath();x.arc((i+.5)*T,(z+.5)*T,T*.78,0,7);x.lineWidth=3;x.strokeStyle=half(z,H)?'#ff4a4a':'#37a3ff';x.stroke()}
  if(M.mode==='gem'){const cx=10.5*T,cz=H/2*T;x.fillStyle='#ff5ce6e6';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(cx,cz-T*.8);x.lineTo(cx+T*.8,cz);x.lineTo(cx,cz+T*.8);x.lineTo(cx-T*.8,cz);x.closePath();x.fill();x.stroke()}
- M.sp.forEach(([a,b,t])=>{x.beginPath();x.arc(a*T,b*T,T*.8,0,7);x.fillStyle=t?'#ff3a3a88':'#3a5bff88';x.fill();x.lineWidth=3;x.strokeStyle=t?'#ff3a3a':'#4a64ff';x.stroke()})}
+ const sd=M.mode==='sd';M.sp.forEach(([a,b,t],i)=>{x.beginPath();x.arc(a*T,b*T,T*(sd?.9:.8),0,7);x.fillStyle=sd?'#33b43a99':t?'#ff3a3a88':'#3a5bff88';x.fill();x.lineWidth=3;x.strokeStyle=sd?'#b6ff9a':t?'#ff3a3a':'#4a64ff';x.stroke();if(sd){x.fillStyle='#fff';x.font='800 '+Math.max(10,T*.8)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,a*T,b*T)}})}
 /* ===== パレット ===== */
-function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').map(k=>[k,0,nmOf(th,k)]),['sb',0,'青スポーン'],['sr',0,'赤スポーン']];
+function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').map(k=>[k,0,nmOf(th,k)]),...(md==='sd'?[['sb',0,'出撃位置(10)']]:[['sb',0,'青スポーン'],['sr',0,'赤スポーン']])];
  pal.innerHTML=it.map(([k,i,n])=>`<button class="it${k===tool?' on':''}" data-k="${k}">${i?`<span>${i}</span>`:'<canvas width="80" height="80"></canvas>'}<small>${n}</small></button>`).join('');
  pal.querySelectorAll('canvas').forEach(c=>{const k=c.parentNode.dataset.k,x=c.getContext('2d');x.fillStyle=TH[th].bg;x.fillRect(0,0,80,80);
   if(k[0]==='s'&&k.length==2){x.beginPath();x.arc(40,40,30,0,7);x.fillStyle=k=='sr'?'#ff3a3acc':'#3a5bffcc';x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()}else tile(x,6,6,68,k,th)})}
@@ -197,8 +201,8 @@ function put(x,z,f){const H=M.rows.length,hd=new Set();
   const ex=M.sp.findIndex(s=>Math.floor(s[0])==a&&Math.floor(s[1])==b);
   if(tool==='sb'||tool==='sr'){
    if(ex>=0){if(f)M.sp.splice(ex,1);return}
-   const t=(tool==='sr')!==!!sw?1:0;M.sp.push([a+.5,b+.5,t]);
-   const same=M.sp.filter(s=>s[2]==t);if(same.length>3)M.sp.splice(M.sp.indexOf(same[0]),1)
+   const t=M.mode==='sd'?0:(tool==='sr')!==!!sw?1:0;M.sp.push([a+.5,b+.5,t]);
+   const same=M.sp.filter(s=>s[2]==t);if(same.length>(M.mode==='sd'?10:3))M.sp.splice(M.sp.indexOf(same[0]),1)
   }else if(tool==='S'){   /* 金庫：1つの側(上半分/下半分)に1つだけ。置くと、同じ側の前の金庫は消えて移動する */
    const h=half(b,H);if(hd.has(h))return;hd.add(h);
    if(ex>=0)M.sp.splice(ex,1);
@@ -240,8 +244,8 @@ function saveCur(){if(gone(M.id)){del[M.id]=false;LS.s('mm_deleted',del)}const d
 $('#sv').onclick=()=>{if(!dirty&&!saved())return toast('まだ変更がありません');saveCur();toast('保存しました'+safeMsg(M))};
 function fileText(){
  const all=allMaps(),q=JSON.stringify,dead=BUILTIN.filter(m=>gone(m.id)).map(m=>m.id);
- const head='/* マップメーカー出力 (既存マップ + 作ったマップ)\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)\n   rows : 1行=横21マス、上から下へ\n   文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)\n   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */\n';
- return head+'window.MAPS=[\n'+all.map(m=>' {"id":'+q(m.id)+',"mode":'+q(m.mode)+',"theme":'+q(thOf(m))+',"name":'+q(m.name)+(m.builtin?',"builtin":1':'')+',"w":21,"h":'+m.rows.length+',\n  "rows":[\n'+m.rows.map(r=>'   '+q(r)).join(',\n')+'\n  ],\n  "spawn":'+q(m.spawn)+'}').join(',\n')+'\n];\n'+(dead.length?'window.MAPS_DELETED='+q(dead)+';\n':'')}
+ const head='/* マップメーカー出力 (既存マップ + 作ったマップ)\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅 / sd=ソロバトルロイヤル   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)\n   rows : 1行=横21マス、上から下へ\n   文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)\n   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */\n';
+ return head+'window.MAPS=[\n'+all.map(m=>' {"id":'+q(m.id)+',"mode":'+q(m.mode)+',"theme":'+q(thOf(m))+',"name":'+q(m.name)+(m.builtin?',"builtin":1':'')+',"w":'+(m.rows[0]||'').length+',"h":'+m.rows.length+',\n  "rows":[\n'+m.rows.map(r=>'   '+q(r)).join(',\n')+'\n  ],\n  "spawn":'+q(m.spawn)+'}').join(',\n')+'\n];\n'+(dead.length?'window.MAPS_DELETED='+q(dead)+';\n':'')}
 $('#ou').onclick=()=>{if(dirty||saved())saveCur();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fileText()],{type:'text/javascript'}));a.download='maps.js';document.body.appendChild(a);a.click();a.remove();
  toast('maps.js を出力：既存'+builtins().length+'＋作成'+customs().length+safeMsg(M))};
@@ -255,13 +259,14 @@ $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileRea
 function list(){const all=allMaps();
  $('#ls').innerHTML=all.map((m,i)=>`<div class="rw"><b>${m.name.replace(/</g,'&lt;')}</b><small>${(MD[m.mode]||MD.gem).n}・${TH[thOf(m)].n}${m.builtin?'・既存':''}</small><button data-a="ed" data-i="${i}">編集</button><button class="r" data-a="del" data-i="${i}">削除</button></div>`).join('');
  $('#mc').innerHTML=Object.keys(MD).map(k=>`<button data-m="${k}" class="${k===M.mode?'on':''}" style="background:${MD[k].c}">${MD[k].ic} ${MD[k].n}</button>`).join('');
- $('#tc').innerHTML=Object.keys(TH).map(k=>`<button data-t="${k}" class="${k===M.theme?'on':''}" style="background:${TH[k].c}">${TH[k].ic} ${TH[k].n}</button>`).join('');
+ $('#tc').innerHTML=Object.keys(TH).filter(k=>!(M.mode==='sd'&&k==='cave')).map(k=>`<button data-t="${k}" class="${k===M.theme?'on':''}" style="background:${TH[k].c}">${TH[k].ic} ${TH[k].n}</button>`).join('');
  $('#rule').textContent=MD[M.mode].r;$('#trule').textContent=TH[M.theme].r}
 $('#ru').onclick=()=>{list();$('#dlg').classList.add('on')};
 $('#dc').onclick=()=>$('#dlg').classList.remove('on');
 $('#nm').oninput=e=>{M.name=e.target.value||'名無し';$('#mp').textContent=mpTxt();dirty=true;LS.s('mm_draft',toData(M))};
 /* モードやテーマを変えると、使えるブロックや大きさが変わるので、新しいマップになる(名前は引き継ぐ) */
 function switchTo(md,th){
+ if(md==='sd'&&th==='cave')th='desert';
  if(dirty&&!confirm('モードやテーマを変えると、使えるブロックが変わるので新しいマップになります。いまのマップは保存していないと消えます。'))return;
  const nm=M.name;loadMap(blank(md,th));if(nm&&nm!=='新しいマップ'){M.name=nm;head()}list()}
 $('#mc').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===M.mode)return;switchTo(b.dataset.m,M.theme)};

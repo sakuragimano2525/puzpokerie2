@@ -158,6 +158,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
    'vfx.js',
    'maps.js',
    'script.js',
+   'sd-mode.js',
    'bot-ai.js',
    'mapselect.js',
    'profile.js',
@@ -195,7 +196,8 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
  MP=MP.filter(function(k){return(window.MAPS_DELETED||[]).indexOf(k)<0});
  if(MP.indexOf(first)<0){first=MP[0]||'gem';if(!MP.length){MP.push(first);MM[first]=first}}
  cur=first;
- var ORDER=MP.filter(function(k){return k!==first}).sort(function(a,b){return (MM[a]===MM[first])-(MM[b]===MM[first])});
+ /* ソロバトルロイヤル(60×60の大きなマップ)は、裏での先読みはしない(選んだ時に読み込む＝メモリを食わないように) */
+ var ORDER=MP.filter(function(k){return k!==first&&MM[k]!=='sd'}).sort(function(a,b){return (MM[a]===MM[first])-(MM[b]===MM[first])});
  var loading=0,nT=0,mt0=null;   /* mt0=メニューBGMが鳴り始めた時刻(ms)。切替時に「何秒目か」を新しいマップへ渡して曲を続ける */
  function url(m,bg){return BASE+'?map='+m+(bg?'&bg=1':'')+(rest?'&'+rest:'')}
  function mk(m,bg){

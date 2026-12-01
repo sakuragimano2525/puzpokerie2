@@ -3,14 +3,16 @@ try{document.fonts&&document.fonts.load('700 24px MiSans','あAa0')}catch(e){}
 const MAPS_=Array.isArray(window.MAPS)?window.MAPS:[],
 /* マップメーカーで削除した既存マップ(maps.js の MAPS_DELETED)は使わない */
 BASEMAPS=['gem','ko','hs'].filter(k=>!(window.MAPS_DELETED||[]).includes(k)),FIRSTMAP=BASEMAPS[0]||(MAPS_.find(m=>!m.builtin)||{}).id||'gem',
-MAPID=(()=>{try{const ok=q=>BASEMAPS.includes(q)||MAPS_.some(m=>m.id===q&&!m.builtin);const q=new URLSearchParams(location.search).get('map');if(ok(q)){if(!/[?&]bg=1/.test(location.search))localStorage.setItem('gemrush_map',q);return q}const s=localStorage.getItem('gemrush_map');return ok(s)?s:FIRSTMAP}catch(e){return FIRSTMAP}})(),CMAP=MAPS_.find(m=>m.id===MAPID&&!m.builtin),KO=(CMAP?CMAP.mode:MAPID)==='ko',HS=(CMAP?CMAP.mode:MAPID)==='hs',WO=(CMAP?CMAP.mode:MAPID)==='wo',
-THM=(()=>{const t=CMAP&&CMAP.theme;return t==='cave'||t==='desert'||t==='candy'?t:(KO?'desert':HS||WO?'candy':'cave')})(),THD=THM==='desert',THC=THM==='candy',KV=THD||THC;
+MAPID=(()=>{try{const ok=q=>BASEMAPS.includes(q)||MAPS_.some(m=>m.id===q&&!m.builtin);const q=new URLSearchParams(location.search).get('map');if(ok(q)){if(!/[?&]bg=1/.test(location.search))localStorage.setItem('gemrush_map',q);return q}const s=localStorage.getItem('gemrush_map');return ok(s)?s:FIRSTMAP}catch(e){return FIRSTMAP}})(),CMAP=MAPS_.find(m=>m.id===MAPID&&!m.builtin),KO=(CMAP?CMAP.mode:MAPID)==='ko',HS=(CMAP?CMAP.mode:MAPID)==='hs',WO=(CMAP?CMAP.mode:MAPID)==='wo',SD=(CMAP?CMAP.mode:MAPID)==='sd',
+THM=(()=>{const t=CMAP&&CMAP.theme;return t==='cave'&&SD?'desert':t==='cave'||t==='desert'||t==='candy'?t:(KO||SD?'desert':HS||WO?'candy':'cave')})(),THD=THM==='desert',THC=THM==='candy',KV=THD||THC;
 /* ★ルールと見た目は別々：KO=ノックアウトのルール / HS=強奪(ヘイスト)のルール / WO=殲滅のルール(どれでもなければエメラルドハント)
    THM=見た目のテーマ('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子)。マップごとに maps.js の "theme" で決める(無ければモードのもとのテーマ)
    KV=本家風カメラ・照明・草(砂漠とお菓子のテーマで共通) */
-const T=THREE,W=21,H=CMAP?CMAP.rows.length:KO?35:33,$=s=>document.querySelector(s);
+const T=THREE,W=SD&&CMAP.w>=30?Math.min(100,CMAP.w|0):21,H=CMAP?CMAP.rows.length:KO?35:33,$=s=>document.querySelector(s);
 /* マップメーカー(index.htm)で作ったマップの出撃位置。無い時は従来の固定位置 */
-const SPW=(()=>{const d=CMAP&&CMAP.spawn,df=THD?{b:H-1.5,t:1.5}:THC?{b:H-.75,t:.75}:{b:H-2.5,t:2.5},f=(a,z)=>{const p=(a&&a.length?a:[8.5,10.5,12.5].map(x=>[x,z])).slice(0,3);while(p.length<3)p.push(p[p.length-1]);return p};return{b:f(d&&d.blue,df.b),t:f(d&&d.red,df.t)}})();
+/* ソロバトルロイヤル：出撃位置は spawn.pts (10か所)。足りない分は円周上に自動で置く */
+const SDSP=(()=>{if(!SD)return[];const s=CMAP&&CMAP.spawn,a=s&&Array.isArray(s.pts)?s.pts.filter(p=>Array.isArray(p)&&p.length>=2).map(p=>[+p[0],+p[1]]):[];const cx=W/2,cz=H/2,r=Math.min(W,H)*.36;for(let i=a.length;i<10;i++){const t=i/10*Math.PI*2;a.push([Math.floor(cx+Math.cos(t)*r)+.5,Math.floor(cz+Math.sin(t)*r)+.5])}return a})();
+const SPW=SD?{b:SDSP.slice(0,3),t:SDSP.slice(3,6)}:(()=>{const d=CMAP&&CMAP.spawn,df=THD?{b:H-1.5,t:1.5}:THC?{b:H-.75,t:.75}:{b:H-2.5,t:2.5},f=(a,z)=>{const p=(a&&a.length?a:[8.5,10.5,12.5].map(x=>[x,z])).slice(0,3);while(p.length<3)p.push(p[p.length-1]);return p};return{b:f(d&&d.blue,df.b),t:f(d&&d.red,df.t)}})();
 /* ---------- キャラ定義 ---------- */
 const CH=[
 {id:0,n:'エルゼ',role:'ブイブイ言わせてる',col:'#b46bff',ic:'🔮',hp:3800,sp:3,rl:1.3,ch:.012,sf:'elzeShot',ss:'elzeStar',su:'スーパースター',a:{n:5,spr:.55,d:340,v:20,rng:7},s:{n:9,spr:.95,jit:.03,d:360,v:22,rng:7,size:.26,star:1,kb:3.4,brk:.3,air:5.5},da:'近距離で5発の散弾を放つ',ds:'障害物も敵も吹き飛ばす高威力。攻撃に耐えた敵も押し戻してしまう。'},
@@ -174,7 +176,7 @@ const MAPROWS=(()=>{const gm=[],ko=[];for(let r=0;r<17;r++){const a=hf[r],f=a+[.
 if(KO){g.length=0;for(let r=0;r<18;r++){g[r]=[...KOH[r]];if(r<17)g[34-r]=[...KOH[r]].reverse()}}
 if(HS){g.length=0;for(let r=0;r<17;r++){g[r]=[...HSH[r]];if(r<16)g[32-r]=[...HSH[r]].reverse()}}
 if(CMAP){g.length=0;for(const r of CMAP.rows)g.push([...r])}
-const tile=(x,z)=>x<0||z<0||x>=W||z>=H?'#':g[z][x],solid=(x,z)=>'#RKCBWF~SLMPY'.includes(tile(Math.floor(x),Math.floor(z))),bsolid=(x,z)=>'#RKCBW'.includes(tile(Math.floor(x),Math.floor(z))),inBush=(x,z)=>tile(Math.floor(x),Math.floor(z))=='b',MX=10.5,MZ=H/2,rnd=Math.random;
+const tile=(x,z)=>x<0||z<0||x>=W||z>=H?'#':g[z][x],solid=(x,z)=>'#RKCBWF~SLMPYX'.includes(tile(Math.floor(x),Math.floor(z))),bsolid=(x,z)=>'#RKCBW'.includes(tile(Math.floor(x),Math.floor(z))),inBush=(x,z)=>tile(Math.floor(x),Math.floor(z))=='b',MX=10.5,MZ=H/2,rnd=Math.random;
 /* 強奪の金庫の位置：マップの S のマス(下半分=自分チーム / 上半分=相手チーム)。置いていなければ従来の位置(真ん中の列・奥から4.5マス)に自動で置く。同じ側に2つ以上あれば余りは消す */
 const HSP=(()=>{const p=[null,null];if(!HS)return p;for(let z=0;z<H;z++)for(let x=0;x<W;x++)if(g[z][x]==='S'){const t=z+.5>=H/2?0:1;if(p[t])g[z][x]='.';else p[t]={x:x+.5,z:z+.5}}
  if(!p[0]){p[0]={x:10.5,z:H-4.5};g[H-5][10]='S'}if(!p[1]){p[1]={x:10.5,z:4.5};g[4][10]='S'}return p})();
@@ -321,7 +323,7 @@ const BLK=KV?(()=>{const leaf=(w,h,yaw,lean,ox,oz)=>{const v=[-w*.5,0,0,w*.5,0,0
 if(!KV){
 const fl2=new T.Mesh(new T.PlaneGeometry(W,H),std({map:FT,roughness:1}));fl2.rotation.x=-Math.PI/2;fl2.position.set(W/2,0,H/2);fl2.receiveShadow=true;gs.add(fl2);
 /* 出撃位置：暗い円盤＋光る輪(本家風) */
-[[SPW.b,0x3aa8ff,0x0a1c5c],[SPW.t,0xff4a4a,0x4c0c14]].forEach(([pp,c,d])=>pp.forEach(([x,z])=>{const m=new T.Mesh(new T.CircleGeometry(.8,32),new T.MeshBasicMaterial({color:dlin(d),transparent:true,opacity:.6,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);gs.add(m);const r=new T.Mesh(new T.RingGeometry(.66,.82,40),new T.MeshBasicMaterial({color:dlin(c),transparent:true,opacity:.95,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.set(x,.025,z);gs.add(r)}));
+(SD?[]:[[SPW.b,0x3aa8ff,0x0a1c5c],[SPW.t,0xff4a4a,0x4c0c14]]).forEach(([pp,c,d])=>pp.forEach(([x,z])=>{const m=new T.Mesh(new T.CircleGeometry(.8,32),new T.MeshBasicMaterial({color:dlin(d),transparent:true,opacity:.6,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);gs.add(m);const r=new T.Mesh(new T.RingGeometry(.66,.82,40),new T.MeshBasicMaterial({color:dlin(c),transparent:true,opacity:.95,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.set(x,.025,z);gs.add(r)}));
 }
 
 /* ===== マスごとの配置 ===== */
@@ -685,7 +687,7 @@ if(THC){
    x.lineWidth=3;x.strokeStyle='#2c6a74';x.beginPath();x.moveTo(128,22);x.lineTo(234,128);x.lineTo(128,234);x.lineTo(22,128);x.closePath();x.stroke()},W/2,H/2,0);
   const pl=new T.Mesh(new T.PlaneGeometry(W+.1,H+.1),std({map:FLT,roughness:1}));pl.rotation.x=-Math.PI/2;pl.position.set(W/2,0,H/2);pl.receiveShadow=true;gs.add(pl)}
  /* ---------- 出撃位置：暗い円盤＋ふちの輪(自陣=青 / 敵陣=ピンク) ---------- */
- [[SPW.b,0x3aa8ff,0x0a2a6c],[SPW.t,0xff5a8a,0x5a0f3a]].forEach(([pp,c,d])=>pp.forEach(([x,z])=>{const m=new T.Mesh(new T.CircleGeometry(.8,32),new T.MeshBasicMaterial({color:dlin(d),transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);gs.add(m);const r=new T.Mesh(new T.RingGeometry(.66,.84,40),new T.MeshBasicMaterial({color:dlin(c),transparent:true,opacity:.95,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.set(x,.025,z);gs.add(r)}));
+ (SD?[]:[[SPW.b,0x3aa8ff,0x0a2a6c],[SPW.t,0xff5a8a,0x5a0f3a]]).forEach(([pp,c,d])=>pp.forEach(([x,z])=>{const m=new T.Mesh(new T.CircleGeometry(.8,32),new T.MeshBasicMaterial({color:dlin(d),transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);gs.add(m);const r=new T.Mesh(new T.RingGeometry(.66,.84,40),new T.MeshBasicMaterial({color:dlin(c),transparent:true,opacity:.95,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.set(x,.025,z);gs.add(r)}));
  /* ---------- 壁(W)：オレンジのハート型クッキー(上面=ハート / 側面=オレンジの上にクリームの層) ---------- */
  {const hheart=(x,cx,cy,s)=>{x.beginPath();x.moveTo(cx,cy+s*.9);x.bezierCurveTo(cx-s*1.5,cy+s*.1,cx-s*1.1,cy-s*1.0,cx,cy-s*.35);x.bezierCurveTo(cx+s*1.1,cy-s*1.0,cx+s*1.5,cy+s*.1,cx,cy+s*.9);x.closePath()};
   const CKT=cv(256,256,x=>{x.fillStyle='#f7a31f';x.fillRect(0,0,256,256);x.fillStyle='#fbb23a';x.fillRect(12,12,232,232);
@@ -774,7 +776,7 @@ if(THC){
 }
 
 /* ---------- 中央の鉱山(ジェムの湧く所)は、エメラルドハントのルールの時だけ見せる(テーマには関係しない) ---------- */
-if(KO||HS||WO){mine.visible=false;beam.visible=false;ml.visible=false;MS.forEach(q=>{q.visible=false})}
+if(KO||HS||WO||SD){mine.visible=false;beam.visible=false;ml.visible=false;MS.forEach(q=>{q.visible=false})}
 
 /* ---------- 強奪のルールの時だけ作る金庫のモデル(テーマには関係しない) ---------- */
 if(HS){
@@ -1185,7 +1187,7 @@ function mk(id,team){
 let state='home',hT=0,sel=0,pv=null,U=[],B=[],G=[],FX=[],P0,tg=[0,0],cdv=[null,null],cdk=[12,12],tleft=180,gt=4,shake=0,tm=0,jv={x:0,z:0},aim={on:0};
 const kb={};
 const SPZ={b:SPW.b[0][1],t:SPW.t[0][1]};
-const spawn=(t,i)=>{const p=(t?SPW.t:SPW.b)[i];return{x:p[0],z:p[1]}};
+const spawn=(t,i)=>{if(SD){const q=SDSP[i%SDSP.length];return{x:q[0],z:q[1]}}const p=(t?SPW.t:SPW.b)[i];return{x:p[0],z:p[1]}};
 /* ノックアウト(本家ルール)：復活なし／相手を全滅させたらラウンド勝ち／最大3ラウンドで先に2勝／時間がたつと毒ガスが迫る
    RT=毒ガスが閉じきる秒数 GS=毒ガスが動き出す秒数 BRK=ラウンド終了後の余韻 PRE=次ラウンド開始前の「ラウンドN」表示 */
 const KR={RT:90,GS:60,GX:8,GZ:15,BRK:2.8,PRE:1.8,res:[],ph:0,pt:0,t:0,seq:0,lock:false,done:false,gas:0,gw:false,te:0,fs:0};
@@ -1402,14 +1404,14 @@ function mkUnit(ci,team,i,isP){const c=CH[ci],r=mk(ci,team);const s=spawn(team,i
  bg.scale.set(1.2,.18,1);bg.position.x=-.6;fg.position.set(-.55,0,.01);fg.scale.set(1.1,.12,1);bg.renderOrder=9;fg.renderOrder=10;hb.add(bg,fg);hb.position.y=2.1*(c.sc||1)+.2;r.add(hb);const gp0=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:false,toneMapped:false}));gspSize(gp0,GSP_S);gp0.position.y=hb.position.y+.203;gp0.visible=false;gp0.renderOrder=11;r.add(gp0);const nb=new T.Sprite(new T.SpriteMaterial({depthTest:false,transparent:true}));nb.scale.set(2.4,.9,1);nb.position.y=hb.position.y+.4;nb.renderOrder=12;r.add(nb);hb.visible=false;
  const u={c,team,x:s.x,z:s.z,hp:c.hp,mx:c.hp,ammo:c.a.am||3,sup:0,gems:0,dir:team?Math.PI/2:-Math.PI/2,root:r,mdl:r.mdl,body:r.body,hb,fg,alive:true,rt:0,q:[],rc:0,rv:0,lh:9,fl:0,isP,gsp:gp0,gl:0,nb,nm:isP?'あなた':c.n,bt:0,bk:'',at:0,cd:0,pk:{x:s.x,z:s.z},pt:.5,rn:0,fa:0,dash:null,si:i,fz:0,bn:0,bf:null,sl:0,lp:null,stt:{k:0,d:0,dm:0,hl:0}};{const ic=new T.Mesh(BX,new T.MeshBasicMaterial({color:0x9be8ff,transparent:true,opacity:.55,depthWrite:false}));ic.scale.set(1.1,1.7,1.1);ic.position.y=.85;ic.visible=false;r.add(ic);u.ice=ic;const sh=new T.Mesh(SP,VFX.shieldMat());sh.scale.setScalar(1.1*(c.sc||1));sh.position.y=.8;sh.visible=false;r.add(sh);u.shd=sh;const rb=new T.Mesh(SP,rsMat());rb.scale.setScalar(1.3*(c.sc||1));rb.position.y=.85;rb.renderOrder=3;rb.visible=false;r.add(rb);u.rsm=rb;u.rsh=0}U.push(u);return u}
 function startGame(){au();land();if(!W0)snapWorld();state='intro';$('#sup b').textContent=CH[sel].ic;$('#cl').hidden=true;$('#dt').hidden=true;$('#home').hidden=true;$('#mr').hidden=true;$('#hud').hidden=true;ps.remove(pv);
- if(MPG.on)MPG.makeUnits();else{P0=mkUnit(sel,0,1,true);mkUnit((sel+1)%CH.length,0,0);mkUnit((sel+3)%CH.length,0,2);for(let i=0;i<3;i++)mkUnit(Math.floor(Math.random()*CH.length),1,i);
+ if(MPG.on)MPG.makeUnits();else if(SD){SDM.units()}else{P0=mkUnit(sel,0,1,true);mkUnit((sel+1)%CH.length,0,0);mkUnit((sel+3)%CH.length,0,2);for(let i=0;i<3;i++)mkUnit(Math.floor(Math.random()*CH.length),1,i);
  U.forEach((u,i)=>{u.pn=['あなた','ボット4','ボット5','ボット1','ボット2','ボット3'][i]})}
  const am=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));am.visible=false;am.position.y=.06;gs.add(am);aim.m=am;{const f=new T.Mesh(fanGeo(.3),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.32,depthWrite:false,side:2}));f.visible=false;f.position.y=.06;gs.add(f);aim.f=f}{const t=new T.Mesh(dropGeo(9,1.5),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.32,depthWrite:false,side:2}));t.visible=false;t.position.y=.06;gs.add(t);aim.t=t}aim.c=[0,1,2,3,4].map(()=>{const g=new T.Group(),f=new T.Mesh(new T.CircleGeometry(1,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xff5a4a,transparent:true,opacity:.3,depthWrite:false})),r=new T.Mesh(new T.RingGeometry(.93,1,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}));g.add(f,r);g.position.y=.07;g.visible=false;gs.add(g);return g});introInit()}
 /* ---------- バトル前イントロ: 相手陣地 → 自陣へカメラが降りる → go.mp3 + BATTLE!! → 操作開始 ---------- */
 const IN={t:0,cz:3,go:0,h:null,vs:0,v0:0};
-function introInit(){IN.t=0;IN.cz=3;IN.go=0;IN.vs=0;$('#bt').hidden=true;$('#vs').hidden=true;vsBuild();IN.h=sfx('intro',1);U.forEach(u=>{u.bt=-9})}
+function introInit(){IN.t=0;IN.cz=3;IN.go=0;IN.vs=SD?2:0;$('#bt').hidden=true;$('#vs').hidden=true;if(!SD)vsBuild();IN.h=sfx('intro',1);U.forEach(u=>{u.bt=-9})}
 function introStep(dt){IN.t+=dt;if(MPG.on)IN.t=MPG.introT();
- const k=Math.min(1,Math.max(0,(IN.t-.5)/2.5)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;{const a0=KV?KCAM.zm:3,a1=KV?H-KCAM.zm:H-6.5;IN.cz=a0+(a1-a0)*e}
+ const k=Math.min(1,Math.max(0,(IN.t-(SD?.2:.5))/(SD?1.2:2.5))),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;if(SD)IN.cz=Math.min(H-KCAM.zm,Math.max(KCAM.zm,P0.z));else{const a0=KV?KCAM.zm:3,a1=KV?H-KCAM.zm:H-6.5;IN.cz=a0+(a1-a0)*e}
  for(const u of U){u.root.position.set(u.x,0,u.z);u.root.visible=true;u.mdl.rotation.y=Math.PI/2-u.dir;if(u.root.rig)GO.tick(u.root.rig,u,dt);u.hb.quaternion.copy(cam.quaternion);nbUpd(u)}
  /* カメラがマップ中央あたりを通る時に VS カットイン（baio.mp3） */
  if(!IN.vs&&IN.t>=1.35){IN.vs=1;IN.v0=IN.t;vsShow()}
@@ -1429,15 +1431,15 @@ function vsBuild(){
  row('#vsr .vpr',[5,4,3]);row('#vsb .vpr',[2,1,0])}
 function vsShow(){const v=$('#vs');v.classList.remove('on','out');v.hidden=false;void v.offsetWidth;v.classList.add('on');sfx('baio',1)}
 function vsHide(){const v=$('#vs');v.classList.add('out');setTimeout(()=>{if(v.classList.contains('out')){v.hidden=true;v.classList.remove('on','out')}},320)}
-function beginBattle(){cdv=[null,null];cdk=[12,12];step.pn=0;state='play';$('#bt').hidden=true;$('#vs').hidden=true;$('#hud').hidden=false;if(KO)koStart();else if(HS)hsStart();else if(WO)woStart();hud();bgm(btlBgm(),.5)}
-tap($('#hp'),()=>{sfx('ma',1);bgm(null);startGame()});tap($('#hmp'),()=>{sfx('cli',.9);if(window.MRUI)MRUI.open()});tap($('#hc'),()=>{sfx('cli',.9);setView('list')});
+function beginBattle(){cdv=[null,null];cdk=[12,12];step.pn=0;state='play';$('#bt').hidden=true;$('#vs').hidden=true;$('#hud').hidden=false;if(KO)koStart();else if(HS)hsStart();else if(WO)woStart();else if(SD)SDM.start();hud();bgm(btlBgm(),.5)}
+tap($('#hp'),()=>{sfx('ma',1);bgm(null);startGame()});tap($('#hmp'),()=>{sfx('cli',.9);if(SD){SDM.noMulti();return}if(window.MRUI)MRUI.open()});tap($('#hc'),()=>{sfx('cli',.9);setView('list')});
 function msg(t,ms){const m=$('#msg');m.textContent=t;m.style.opacity=1;clearTimeout(m.t);m.t=setTimeout(()=>m.style.opacity=0,ms)}
 
 /* ---------- 戦闘 ---------- */
 const hit=(x,z,r)=>solid(x-r,z-r)||solid(x+r,z-r)||solid(x-r,z+r)||solid(x+r,z+r);
 /* ---- ルー：凍結ゲージ（スノーコーン1発=15.73%、満タンで1.5秒凍結、2秒間受けないと毎秒5%減少）---- */
 const FZT=1.5;
-function addFrost(e,a){if(!e.alive||e.lp||e.fz>0||e.rem||e.rsh>0)return;e.frost=Math.min(1,(e.frost||0)+a);e.fq=2;if(e.frost>=1)freezeUnit(e)}
+function addFrost(e,a){if(e.isBox||!e.alive||e.lp||e.fz>0||e.rem||e.rsh>0)return;e.frost=Math.min(1,(e.frost||0)+a);e.fq=2;if(e.frost>=1)freezeUnit(e)}
 function freezeUnit(e){if(e.rem)return;e.frost=1;e.fz=FZT;e.fzF=1;e.q=[];e.dash=null;e.str=0;e.kn=null;e.iv={x:0,z:0};snd('freeze',e.x,e.z);fx(e.x,.9,e.z,0xbff6ff,16);fx(e.x,.5,e.z,0x79eaff,10);if(e.isP)msg('凍結！',900)}
 /* 氷の上では慣性が強く、急に曲がれない・止まれない */
 function drive(u,dt,vx,vz){const iv=u.iv||(u.iv={x:0,z:0});if(u.oi>0){const k=Math.min(1,dt*1.6);iv.x+=(vx-iv.x)*k;iv.z+=(vz-iv.z)*k}else{iv.x=vx;iv.z=vz}const sx=u.x,sz=u.z;mv(u,iv.x*dt,iv.z*dt);if(u.oi>0){if(Math.abs(u.x-sx)<Math.abs(iv.x*dt)*.4)iv.x*=-.25;if(Math.abs(u.z-sz)<Math.abs(iv.z*dt)*.4)iv.z*=-.25;if(Math.hypot(iv.x,iv.z)>.4)u.mvg=1}}
@@ -1480,9 +1482,9 @@ const vis=(e,v)=>{const d=Math.hypot(e.x-v.x,e.z-v.z);if(e.bf&&e.bf.k=='stealth'
 function fx(x,y,z,c,n){VFX.burst(x,y,z,c,n)}
 function flash(e){e.root.traverse(o=>{if(o.isMesh&&o.material.emissive&&!isOL(o)){o.material.emissive.setHex(0xffffff);o.material.emissiveIntensity=.9}});e.fl=.08}
 function unf(e){e.root.traverse(o=>{if(o.isMesh&&o.material.emissive&&!isOL(o)){o.material.emissive.copy(o.material.color);o.material.emissiveIntensity=o.userData.e||0}})}
-function dmg(e,d,o,nc,h){if(e.lp||KR.lock||e.cc)return;if(e.rsh>0){fx(e.x,1,e.z,0xffffff,3);return}   /* 復活バリア中は無敵 */
+function dmg(e,d,o,nc,h){if(e.isBox)return SDM.boxHit(e,d,o,nc,h);if(SD&&o&&o.cubes)d*=1+SDM.CFG.cubeDmg*o.cubes;if(e.lp||KR.lock||e.cc)return;if(e.rsh>0){fx(e.x,1,e.z,0xffffff,3);return}   /* 復活バリア中は無敵 */
  const er=e.rem,or=o.rem;if(o.c.rage)d*=1+(1-Math.max(0,o.hp)/o.mx)*o.c.rage;if(e.c.dr)d*=1-e.c.dr;if(e.bf&&e.bf.k=='guard')d*=.3;if(o.c.ls&&!or){const b0=o.hp;o.hp=Math.min(o.mx,o.hp+d*o.c.ls);o.stt.hl+=o.hp-b0}if(e.bf&&e.bf.k=='stealth')e.vf=.5;if(tm-(e.hs||0)>.08){e.hs=tm;snd(/Fist|punch/.test(o.c.sf)?'punch':'hit',e.x,e.z)}if(!or)o.stt.dm+=Math.max(0,Math.min(d,e.hp));if(!er)e.hp-=d;if(o===P0&&d>=1)dnum(e,d);if(!er)e.lh=0;if(!nc&&!or)o.sup=Math.min(100,o.sup+(h?100/o.c.sch:d*chr(o.c)));o.rv=1;flash(e);fx(e.x,1,e.z,0xffd23f,6);if(e.isP)shake=.25;if(!er&&e.hp<=0){if(e.alive&&o!==e){o.stt.k++;woKill(e,o)}die(e,o)}}
-function die(e,o,net){if(e.rem&&!net)return;if(MPG.on&&!e.rem&&e.alive)MPG.sendDie(e,o);if(e.alive&&!e.rem)e.stt.d++;deathSnd(e);e.rsh=0;e.alive=false;e.root.visible=false;e.rt=3.5;e.kn=null;e.bf=null;if(e.tf)tfEnd(e,1);if(e.cc)ccEnd(e,1);if(e.yoy)yyKill(e.yoy);e.fz=0;e.fzF=0;e.q=[];e.frost=0;e.fq=0;e.oi=0;e.iv=null;e.bn=0;e.lp=null;if(!e.rem)for(let i=0;i<e.gems;i++)sg(e.x,e.z);e.gems=0;e.gl=0;e.gsp.visible=false;fx(e.x,1,e.z,0xffffff,18);if(e.isP)msg('やられた！',1500)}
+function die(e,o,net){if(e.rem&&!net)return;if(SD&&!e.isBox&&e.alive)SDM.onDie(e,o);if(MPG.on&&!e.rem&&e.alive)MPG.sendDie(e,o);if(e.alive&&!e.rem)e.stt.d++;deathSnd(e);e.rsh=0;e.alive=false;e.root.visible=false;e.rt=3.5;e.kn=null;e.bf=null;if(e.tf)tfEnd(e,1);if(e.cc)ccEnd(e,1);if(e.yoy)yyKill(e.yoy);e.fz=0;e.fzF=0;e.q=[];e.frost=0;e.fq=0;e.oi=0;e.iv=null;e.bn=0;e.lp=null;if(!e.rem)for(let i=0;i<e.gems;i++)sg(e.x,e.z);e.gems=0;e.gl=0;e.gsp.visible=false;fx(e.x,1,e.z,0xffffff,18);if(e.isP)msg('やられた！',1500)}
 function sg(x,z,p){if(x===MX&&z===MZ)mineBurst();gemSnd(x,z);const a=Math.random()*6.28,s=2+Math.random()*2.5;p=p||{vx:Math.cos(a)*s,vz:Math.sin(a)*s,o:Math.random()*6};const m=mkGem();m.position.set(x,.5,z);gs.add(m);const q={x,z,vx:p.vx,vz:p.vz,m,o:p.o};if(p.id!=null)q.id=p.id;G.push(q);if(MPG.on&&p.id==null)q.id=MPG.gemNew(q)}
 /* ====== SFXE-BEGIN : キャラ別の効果音エンジン(下の snd() から使う) ====== */
 /* ====================================================================
@@ -2103,7 +2105,7 @@ const ZN=[],BL=[],BLM=new T.MeshBasicMaterial({color:0xbff6ff,transparent:true})
 const SPK=1.3,   /* 移動速度：キャラの sp は「マス/秒」(キャラ詳細・バランスツールと同じ数字)。ゲーム内の速さにするときだけ SPK 倍する */
  spd=u=>u.c.sp*SPK*(u.tf?u.c.tf.spd:1)*(u.sl>0?.55:1)*(u.bf&&u.bf.k=='blaze'?1.55:1)*(u.c.id===10&&ZN.some(q=>q.k=='ants'&&q.o.team===u.team&&Math.hypot(q.x-u.x,q.z-u.z)<q.r)?1.25:1)*(u.c.bs&&inBush(u.x,u.z)?u.c.bs:1);
 const useSup=(u,d)=>{const s=u.c.s;if(s.tf&&u.tf)return 0;if(s.rev)return U.some(a=>a.team==u.team&&a!=u&&(a.alive?a.hp<a.mx*.45&&Math.hypot(a.x-u.x,a.z-u.z)<s.r:1));return d<(s.air||s.rng)};
-function burn(e,o){if(e.rem||e.rsh>0)return;e.bn=2;e.bo=o}
+function burn(e,o){if(e.isBox||e.rem||e.rsh>0)return;e.bn=2;e.bo=o}
 function fpt(x,z,a,d){let px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;for(let i=0;i<16&&hit(px,pz,.4);i++){d=Math.max(0,d-.4);px=x+Math.cos(a)*d;pz=z+Math.sin(a)*d}return{x:px,z:pz}}
 function tgt(u,a,rng){let bd=1e9,d=rng*.8;for(const e of U){if(e.team==u.team||!e.alive||!vis(e,u))continue;const dx=e.x-u.x,dz=e.z-u.z,l=Math.hypot(dx,dz);if(l>rng+1.5)continue;let df=Math.atan2(dz,dx)-a;df=Math.abs(Math.atan2(Math.sin(df),Math.cos(df)));if(df<.45&&l<bd){bd=l;d=Math.min(l,rng)}}return fpt(u.x,u.z,a,d)}
 function bolt(p,q){VFX.bolt(p,q)}
@@ -2256,7 +2258,7 @@ function yoyoUpd(dt){for(let i=YY.length-1;i>=0;i--){const y=YY[i],o=y.o;
 function mkCocoon(sc){const g=new T.Group();P(g,SP,0xf6f0e2,0,.86*sc,0,[.64*sc,.86*sc,.64*sc],{e:.3,r:.8});
  [-.72,-.28,.2,.62].forEach(t=>{const r=.64*Math.sqrt(1-t*t)*1.03*sc;P(g,TR,0xbcaef0,0,(.86+t*.86)*sc,0,[r,r,.5*sc],{r2:[Math.PI/2,0,0],no:1,e:.25})});
  P(g,SP,0xffffff,-.2*sc,1.3*sc,.3*sc,[.1*sc,.16*sc,.05*sc],{no:1,e:.8});return g}
-function ccApply(e,o,s){if(!e.alive||e.cc||e.lp||e.rsh>0)return;
+function ccApply(e,o,s){if(e.isBox||!e.alive||e.cc||e.lp||e.rsh>0)return;
  const mx=s.chp||4200,sc=e.c.sc||1,m=mkCocoon(sc);
  e.cc={hp:mx,mx,o,dk:s.cdk||.25,rd:s.rd||800,m,t:0};
  e.fz=Math.max(e.fz,.2);e.dash=null;e.kn=null;e.q=[];e.str=0;e.bn=0;e.bf=null;e.iv={x:0,z:0};
@@ -2496,6 +2498,7 @@ if(HS){hsUiInit();hsInit()}
    キル数は各キャラの stt.k(撃破数)をチームごとに足したもの。マルチでも全員の画面で同じ値になる(撃破は全員へ配られるため) */
 const WOS={ot:false,done:false,KILL:10};
 if(WO)document.documentElement.classList.add('wo-mode');
+if(SD)document.documentElement.classList.add('sd-mode');
 /* ---- 殲滅のキルログ：自チームがキル＝左上(青) / 相手チームがキル＝右上(赤)。killm.mp3=自チームのキル / killt.mp3=自チームがやられた時 ---- */
 const KFI={
  sk:'<svg viewBox="0 0 32 32"><path d="M16 3C9.9 3 5 7.4 5 13.2c0 3.3 1.5 5.6 3.5 7V27h15v-6.8c2-1.4 3.5-3.7 3.5-7C27 7.4 22.1 3 16 3z" fill="#fff" stroke="#0a1840" stroke-width="2" stroke-linejoin="round"/><circle cx="11.5" cy="14" r="3" fill="#0a1840"/><circle cx="20.5" cy="14" r="3" fill="#0a1840"/><path d="M14 20h4l-2 3z" fill="#0a1840"/><path d="M12 27v-3M16 27v-3M20 27v-3" stroke="#0a1840" stroke-width="1.6"/></svg>',
@@ -2539,7 +2542,7 @@ function woStep(dt){
  return !!MPG.reqEnd(w)}
 
 function step(dt){tm+=dt;
- if(KO)koStep(dt);else if(HS)hsStep(dt);else if(WO){if(woStep(dt))return}else{
+ if(KO)koStep(dt);else if(HS)hsStep(dt);else if(WO){if(woStep(dt))return}else if(SD){if(SDM.step(dt))return}else{
  tleft-=dt;if(MPG.on)tleft=MPG.left();gt-=dt;if(gt<=0){gt=5;if(G.length<22&&(!MPG.on||MPG.isHost()))sg(MX,MZ)}
  tg=[0,0];for(const u of U){tg[u.team]+=u.gems}
  for(let t=0;t<2;t++){if(tg[t]>=10){if(cdv[t]==null){cdv[t]=cdk[t];msg(t?'敵がカウントダウン開始！':'カウントダウン開始！',1500)}cdv[t]-=dt;cdk[t]=cdv[t];if(cdv[t]<=0){if(!MPG.on)return end(t);if(MPG.reqEnd(t))return;cdv[t]=.001;cdk[t]=.001}}else cdv[t]=null}
@@ -2547,7 +2550,7 @@ function step(dt){tm+=dt;
  if(tleft<=0){const w=tg[0]>tg[1]?0:tg[1]>tg[0]?1:-1;if(!MPG.on)return end(w);if(MPG.reqEnd(w))return;tleft=.001}
  }
  for(const u of U){
-  if(!u.alive){if(u.rem||KO)continue;u.rt-=dt;if(u.rt<=0){const s=spawn(u.team,u.si);u.x=s.x;u.z=s.z;u.hp=u.mx;u.ammo=0;u.rsh=RSH_T;u.alive=true;u.root.visible=true;fx(u.x,1,u.z,0xffffff,12)}continue}
+  if(u.isBox)continue;if(!u.alive){if(u.rem||KO||SD)continue;u.rt-=dt;if(u.rt<=0){const s=spawn(u.team,u.si);u.x=s.x;u.z=s.z;u.hp=u.mx;u.ammo=0;u.rsh=RSH_T;u.alive=true;u.root.visible=true;fx(u.x,1,u.z,0xffffff,12)}continue}
   u.mvg=0;u.sl-=dt;u.fz-=dt;if(u.cc&&u.fz<.15)u.fz=.15;u.oi=(u.oi||0)-dt;if(u.fz>0&&u.fzF)u.frost=Math.max(0,u.fz/FZT);else{if(u.fzF&&u.fz<=0){u.fzF=0;u.frost=0}u.fq=(u.fq||0)-dt;if(u.fq<=0)u.frost=Math.max(0,(u.frost||0)-dt*.05)}if(u.bf){u.bf.t-=dt;if(u.bf.t<=0)u.bf=null}if(u.tf){u.tf.t-=dt;if(u.tf.t<=0)tfEnd(u);else VFX.tfTick(u,dt)}u.ice.visible=u.fz>0&&!u.cc;u.shd.visible=!!(u.bf&&u.bf.k=='guard');rsUpd(u,dt);VFX.auraTick(u,dt);if(u.bn>0){u.bn-=dt;if(!u.rem&&!u.cc){u.hp-=180*dt;if(u.bo&&u.bo.stt&&!u.bo.rem)u.bo.stt.dm+=180*dt;u.lh=0;if(u.bo&&!u.bo.rem)u.bo.sup=Math.min(100,u.bo.sup+180*dt*chr(u.bo.c))}u.bq=(u.bq||0)-dt;if(u.bq<=0){u.bq=.12;fx(u.x,.9,u.z,0xff8a2b,1)}if(u.hp<=0&&!u.rem){if(u.bo&&u.bo!==u&&u.bo.stt){u.bo.stt.k++;woKill(u,u.bo)}die(u,u.bo);continue}}u.fa-=dt;u.rv-=dt;u.vf=Math.max(0,(u.vf||0)-dt);u.lh+=dt;u.rc=Math.max(0,u.rc-dt);if(!u.rem&&u.hp<u.mx&&u.lh>(u.c.rgd||3)){u.hq=(u.hq||0)-dt;if(u.hq<=0){u.hq=1;const hv=Math.min(u.mx-u.hp,Math.round(u.mx*.13));u.hp+=hv;for(let i=0;i<4;i++)heal(u);healSnd(u);if(u.team==P0.team)hnum(u,Math.round(hv))}}else u.hq=0;
   u.acd=(u.acd||0)-dt;if(u.c.a.en)enUpd(u,dt);else if(!u.rem){if(!(u.c.a.yoyo&&u.yoy))u.ammo=Math.min(AMX(u),u.ammo+dt/u.c.rl)}
   for(const q of u.q){q.t-=dt;if(q.t<=0){q.f();q.done=1}}u.q=u.q.filter(q=>!q.done);
@@ -2576,7 +2579,7 @@ for(const e of U){if(b.mg)break;if(!e.alive||e.lp||e.cc||b.h.has(e)||e==b.o)cont
  B=B.filter(b=>{if(b.dead){gs.remove(b.m);if(b.lob)b.m.traverse(c=>{if(c.material&&c.material!==OL)c.material.dispose()});if(b.mk){gs.remove(b.mk);b.mk.children.forEach(c=>c.material.dispose())}}return!b.dead});
  for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t-=dt;f.vy-=12*dt;f.m.position.x+=f.vx*dt;f.m.position.y=Math.max(.05,f.m.position.y+f.vy*dt);f.m.position.z+=f.vz*dt;f.m.material.opacity=f.t*2;if(f.t<=0){gs.remove(f.m);f.m.material.dispose();FX.splice(i,1)}}zst(dt);ccUpd(dt);yoyoUpd(dt);clawUpd(dt);dyUpd(dt);byUpd(dt);VFX.update(dt);
  hud()}
-function hud(){if(KO)koHud();if(HS)hsHud();const p=P0,gb=String(tg[0]),gr=String(tg[1]);if(HUDUI.gb.textContent!==gb)HUDUI.gb.textContent=gb;if(HUDUI.gr.textContent!==gr)HUDUI.gr.textContent=gr;
+function hud(){if(KO)koHud();if(HS)hsHud();if(SD)SDM.hud();const p=P0,gb=String(tg[0]),gr=String(tg[1]);if(HUDUI.gb.textContent!==gb)HUDUI.gb.textContent=gb;if(HUDUI.gr.textContent!==gr)HUDUI.gr.textContent=gr;
  for(let i=0;i<HUDUI.bb.length;i++){const on=tg[0]>i;if(HUDUI.bb[i].classList.contains('l')!==on)HUDUI.bb[i].classList.toggle('l',on)}
  for(let i=0;i<HUDUI.br.length;i++){const on=tg[1]>i;if(HUDUI.br[i].classList.contains('l')!==on)HUDUI.br[i].classList.toggle('l',on)}
  const m=Math.max(0,Math.ceil(tleft)),clock=Math.floor(m/60)+':'+String(m%60).padStart(2,'0');if(HUDUI.clock.textContent!==clock)HUDUI.clock.textContent=clock;
@@ -2700,6 +2703,7 @@ function clearField(){
   BM.instanceMatrix.array.set(W0.bm);BM.instanceMatrix.needsUpdate=true;BS.instanceMatrix.array.set(W0.bs);BS.instanceMatrix.needsUpdate=true;bush.forEach(b=>{b.f=0;b.dead=0})}
  bp.material.opacity=0;bp.visible=false;}
 function resetWorld(){
+ if(window.SDM)SDM.clear();
  U.forEach(u=>{if(u.root.parent)u.root.parent.remove(u.root);disposeUnit(u)});U=[];
  clearField();
  if(aim.m)gs.remove(aim.m);if(aim.f)gs.remove(aim.f);if(aim.t)gs.remove(aim.t);(aim.c||[]).forEach(c=>gs.remove(c));aim={on:0};
@@ -2759,8 +2763,8 @@ function loop(n){
  const p=P0,cp=KO&&!p.alive?(U.find(u=>u.team==p.team&&u.alive)||p):p;shake=Math.max(0,shake-dt);
  /* ノックアウト：注視点(cx,cz)は自キャラに追従するが、マップ端で止まる(本家と同じ)。横幅が足りる画面ではx固定 */
  const it=state=='intro',kh=KCAM.d*Math.sin(KCAM.pt),kz=KCAM.d*Math.cos(KCAM.pt),
-  kp=Math.max(0,10.5+KCAM.mg-cam.aspect*Math.tan(cam.fov*Math.PI/360)*KCAM.d),
-  cx=KV?10.5+Math.max(-kp,Math.min(kp,cp.x-10.5)):10.5+(p.x-10.5)*.35,
+  kp=Math.max(0,W/2+KCAM.mg-cam.aspect*Math.tan(cam.fov*Math.PI/360)*KCAM.d),
+  cx=KV?W/2+Math.max(-kp,Math.min(kp,cp.x-W/2)):10.5+(p.x-10.5)*.35,
   cz=it?IN.cz:KV?Math.min(H-KCAM.zm,Math.max(KCAM.zm,cp.z)):Math.min(H-6.5,Math.max(6.5,p.z)),
   ch=KV?kh:15*CD,co=KV?kz:7*CD,cl=KV?kz:7*CD+1;
  if(it)cam.position.set(cx,ch,cz+co);else cam.position.lerp(cameraTarget.set(cx+(Math.random()-.5)*shake,ch,cz+co+(Math.random()-.5)*shake),Math.min(1,dt*8));cam.lookAt(cam.position.x,0,cam.position.z-cl);

@@ -1,12 +1,14 @@
 /* マップメーカー出力 (既存マップ + 作ったマップ)
-   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅   ← ルール
+   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅 / sd=ソロバトルロイヤル   ← ルール
    theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)
-   rows : 1行=横21マス、上から下へ
+   rows : 1行=横21マス、上から下へ(ソロバトルロイヤルだけは 60×60 など大きくできる。w に横のマス数)
    文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ
           (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵
           (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ
           S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)
-   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */
+          X パワーボックス(ソロバトルロイヤルのときだけ。壊すとパワーキューブが出る)
+   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心)
+          ソロバトルロイヤルは pts=[[x,z]×10か所](ゲームのたびにランダムに割り当て) */
 window.MAPS=[
  {"id":"ko","mode":"ko","theme":"desert","name":"ゴールドアームの渓谷","builtin":1,"w":21,"h":35,
   "rows":[
@@ -307,6 +309,70 @@ window.MAPS=[
    ".bbbbb........bbbb...",
    "FFFFFFFFFFFFFFFFFFFFF"
   ],
-  "spawn":{"blue":[[10.5,31.5],[11.5,31.5],[9.5,31.5]],"red":[[10.5,1.5],[9.5,1.5],[11.5,1.5]]}}
+  "spawn":{"blue":[[10.5,31.5],[11.5,31.5],[9.5,31.5]],"red":[[10.5,1.5],[9.5,1.5],[11.5,1.5]]}},
+ {"id":"sd_test","mode":"sd","theme":"desert","name":"テスト荒野(60×60)","w":60,"h":60,
+  "rows":[
+   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+   "F..........................................................F",
+   "F..................bbb................bbb..................F",
+   "F........bbb......Xbbb...WWW....WWW...bbbX......bbb........F",
+   "F........b.b.WWWWWXbb.bbb..c....c..bbb.bbXWWWWW.b.b........F",
+   "F........b.bc.......W.bbbWWWW..WWWWbbb.W.......cb.b........F",
+   "F.........C.......XXW.bbb..........bbb.WXX.......C.........F",
+   "F...................W....c.WWWWWW.c....W...................F",
+   "F.........C.........W.WWWW........WWWW.W.........C.........F",
+   "F.....C...........b.b..................b.b...........C.....F",
+   "F.................cbbWWWWW........WWWWWbbc.................F",
+   "F...WWW...B.......bbbbbbXX........XXbbbbbb.......B...WWW...F",
+   "F..bbb..bbb........~bbbbb.W......W.bbbbb~........bbb..bbb..F",
+   "F...bb.bbbbb..bb..~~~bbb..W......W..bbb~~~..bb..bbbbb.bb...F",
+   "F...bb..bbbbbbbbb.~~~cC.bbW......Wbb.Cc~~~.bbbbbbbbb..bb...F",
+   "F...WWWWWW.bbb.bb.~~~..bbbW......Wbbb..~~~.bb.bbb.WWWWWW...F",
+   "F.......XWcbbb.....~...bbbW......Wbbb...~.....bbbcWX.......F",
+   "F...X.W.XW.....WWW...WWWW..c....c..WWWW...WWW.....WX.W.X...F",
+   "F..W.BW..W......B....C....X......X....C....B......W..WB.W..F",
+   "F..W..Wc.WC.......WWWW.WWWWWW..WWWWWW.WWWW.......CW.cW..W..F",
+   "F..W..Wb...~~~~~..W......................W..~~~~~...bW..W..F",
+   "F.....bbb.~~~~~~~.W.WWWW............WWWW.W.~~~~~~~.bbb.....F",
+   "F...WWWbb.~~~~~~~.W.W..................W.W.~~~~~~~.bbWWW...F",
+   "F.....bbbb~~~~~~~bb.W..WWW.B....B.WWW..W.bb~~~~~~~bbbb.....F",
+   "F..WWWWbbbb~~~~~.bbbWc.W............W.cWbbb.~~~~~bbbbWWWW..F",
+   "F.......bbb.......bb..cWB.WWWWWWWW.BWc..bb.......bbb.......F",
+   "F.......bbb........B.C................C.B........bbb.......F",
+   "F........B.CWWWWW....C....WWWWWWWW....C....WWWWWC.B........F",
+   "F...........................X..X...........................F",
+   "F..........................................................F",
+   "F..........................................................F",
+   "F...........................X..X...........................F",
+   "F........B.CWWWWW....C....WWWWWWWW....C....WWWWWC.B........F",
+   "F.......bbb........B.C................C.B........bbb.......F",
+   "F.......bbb.......bb..cWB.WWWWWWWW.BWc..bb.......bbb.......F",
+   "F..WWWWbbbb~~~~~.bbbWc.W............W.cWbbb.~~~~~bbbbWWWW..F",
+   "F.....bbbb~~~~~~~bb.W..WWW.B....B.WWW..W.bb~~~~~~~bbbb.....F",
+   "F...WWWbb.~~~~~~~.W.W..................W.W.~~~~~~~.bbWWW...F",
+   "F.....bbb.~~~~~~~.W.WWWW............WWWW.W.~~~~~~~.bbb.....F",
+   "F..W..Wb...~~~~~..W......................W..~~~~~...bW..W..F",
+   "F..W..Wc.WC.......WWWW.WWWWWW..WWWWWW.WWWW.......CW.cW..W..F",
+   "F..W.BW..W......B....C....X......X....C....B......W..WB.W..F",
+   "F...X.W.XW.....WWW...WWWW..c....c..WWWW...WWW.....WX.W.X...F",
+   "F.......XWcbbb.....~...bbbW......Wbbb...~.....bbbcWX.......F",
+   "F...WWWWWW.bbb.bb.~~~..bbbW......Wbbb..~~~.bb.bbb.WWWWWW...F",
+   "F...bb..bbbbbbbbb.~~~cC.bbW......Wbb.Cc~~~.bbbbbbbbb..bb...F",
+   "F...bb.bbbbb..bb..~~~bbb..W......W..bbb~~~..bb..bbbbb.bb...F",
+   "F..bbb..bbb........~bbbbb.W......W.bbbbb~........bbb..bbb..F",
+   "F...WWW...B.......bbbbbbXX........XXbbbbbb.......B...WWW...F",
+   "F.................cbbWWWWW........WWWWWbbc.................F",
+   "F.....C...........b.b..................b.b...........C.....F",
+   "F.........C.........W.WWWW........WWWW.W.........C.........F",
+   "F...................W....c.WWWWWW.c....W...................F",
+   "F.........C.......XXW.bbb..........bbb.WXX.......C.........F",
+   "F........b.bc.......W.bbbWWWW..WWWWbbb.W.......cb.b........F",
+   "F........b.b.WWWWWXbb.bbb..c....c..bbb.bbXWWWWW.b.b........F",
+   "F........bbb......Xbbb...WWW....WWW...bbbX......bbb........F",
+   "F..................bbb................bbb..................F",
+   "F..........................................................F",
+   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+  ],
+  "spawn":{"pts":[[5.5, 5.5], [54.5, 5.5], [5.5, 54.5], [54.5, 54.5], [30.5, 3.5], [29.5, 56.5], [4.5, 30.5], [55.5, 29.5], [26.5, 29.5], [13.5, 18.5]]}}
 ];
 window.MAPS_DELETED=["gem"];

@@ -58,8 +58,8 @@ function sweep(u,x1,z1){const r=wr(u)+.05,dx=x1-u.x,dz=z1-u.z,d=hyp(dx,dz),n=Mat
 /* 目的地が壁・木箱・水の中だったら、いちばん近い歩けるマスの中心にずらす(ずらせなければ null) */
 function snapOK(x,z){const c=nearestOK(floor(x),floor(z),3);return c?{x:c[0]+.5,z:c[1]+.5}:null}
 /* 毒ガス(ノックアウト) */
-function gasP(){if(!KO)return 0;let p=KR.gas||0;if(p<=0&&KR.t>KR.GS-5&&KR.ph===0)p=.02;return p}
-function inGas(x,z,pad){const p=gasP();if(p<=0)return false;const ix=p*KR.GX+(pad||0),iz=p*KR.GZ+(pad||0);return x<ix||x>W-ix||z<iz||z>H-iz}
+function gasP(){if(SD)return 1;if(!KO)return 0;let p=KR.gas||0;if(p<=0&&KR.t>KR.GS-5&&KR.ph===0)p=.02;return p}
+function inGas(x,z,pad){if(SD)return SDM.inGas(x,z,pad);const p=gasP();if(p<=0)return false;const ix=p*KR.GX+(pad||0),iz=p*KR.GZ+(pad||0);return x<ix||x>W-ix||z<iz||z>H-iz}
 
 /* ---------- 経路探索(A*)：壁を避けて目的地まで ---------- */
 const DX=[1,-1,0,0,1,1,-1,-1],DZ=[0,0,1,-1,1,-1,1,-1];
@@ -246,7 +246,7 @@ function perceive(u,S){
   S.grp.add(b.grp);const m=S.mem.get(b.o);if(m&&!b.o.c.a.en)m.shots.push(now);
   if((!m||!m.vis)&&L.mem>0)hearShot(S,u,b,now)}
  for(const e of U){
-  if(e.team===u.team)continue;
+  if(e.team===u.team||e.isBox)continue;
   if(!e.alive){S.mem.delete(e);continue}
   const d=hyp(e.x-u.x,e.z-u.z),seen=d<=L.sight&&vis(e,u);   /* vis = ブッシュに隠れている敵は見えない */
   let m=S.mem.get(e);
@@ -433,10 +433,68 @@ function fire(u,S,dt,T){
   const pk=hsPick(u,S,T);
   if(pk==='safe'){hsShoot(u,S,dt);return}
   if(pk==='enemy'&&T){shootAt(u,S,T);return}}
- if(T)shootAt(u,S,T);else{tryHeal(u,S);tryProbe(u,S,dt)}}
+ if(T)shootAt(u,S,T);else if(SD&&sdShootBox(u,S)){}else{tryHeal(u,S);tryProbe(u,S,dt)}}
 
 /* ---------- 方針：どこへ向かい、どう戦うか ---------- */
 const ownBase=u=>spawn(u.team,u.si);
+
+/* =====================================================================
+   ソロバトルロイヤル(SD)：10人の撃ち合い。やることは本家と同じ
+     ① 毒ガスの外に出そう/出ていたら、まず安全地帯へ(plan の先頭)
+     ② 近くのパワーキューブを拾う(敵が近くにいるキューブは後回し)
+     ③ キューブが無ければ、パワーボックスを壊しに行く(射程と射線が通る所まで近づいて撃つ)
+     ④ どちらも無ければ、安全地帯の中を歩き回って敵を探す(出会ったら通常の戦闘AIが戦う)
+   ===================================================================== */
+/* 見えている敵と「戦う」か、それとも気づかないふりをして箱・キューブを優先するか */
+function sdEngaged(u,S,T){
+ const R=reach(u),calm=SDM.state.t<SDM.CFG.botCalm;
+ if(T.d<=(calm?6:R+3.5)||S.t-S.hurtAt<4||SDM.state.p>.55){S.sdEng=S.t;return true}   /* 近い・撃たれた・終盤(ガスが半分以上迫った)。開始直後は「近い」の基準がきびしい */
+ if(T.e.hp<T.e.mx*.45&&T.d<R*1.6){S.sdEng=S.t;return true}                                      /* 弱っている敵はチャンス */
+ return S.sdEng!=null&&S.t-S.sdEng<5                                                              /* 一度戦い始めたら少しは続ける */
+}
+function sdGoal(u,S){
+ S.sdHold=false;S.sdBox=null;
+ const R=reach(u),lob=!!u.c.a.lob;
+ /* ② パワーキューブ */
+ let best=null,bs=1e9;
+ for(const q of SDM.cubes){
+  if(isBad(S,q.x,q.z)||SDM.inGas(q.x,q.z,.8))continue;
+  const d=hyp(q.x-u.x,q.z-u.z);let sc=d*(los(u.x,u.z,q.x,q.z)?1:1.2);
+  for(const m of S.mem.values())if(m.vis||S.t-m.last<4){const dd=hyp(q.x-m.x,q.z-m.z);if(dd<5)sc+=(5-dd)*1.6}   /* 敵が近くにいるキューブは後回し */
+  if(S.sdC===q)sc-=2;
+  if(sc<bs){bs=sc;best=q}}
+ if(best&&bs<30){S.sdC=best;return{x:best.x,z:best.z}}
+ S.sdC=null;
+ /* ③ パワーボックス */
+ let bb=null,bd=1e9;
+ for(const e of SDM.boxes()){
+  if(!e.alive||SDM.inGas(e.x,e.z,.8)||isBad(S,e.x,e.z))continue;
+  const d=hyp(e.x-u.x,e.z-u.z);let sc=d-(S.sdB===e?3:0)-(e.hp<e.mx?2:0);
+  for(const m of S.mem.values())if(m.vis){const dd=hyp(e.x-m.x,e.z-m.z);if(dd<4)sc+=(4-dd)*1.2}
+  if(sc<bd){bd=sc;bb=e}}
+ if(bb){
+  S.sdB=bb;const d=hyp(bb.x-u.x,bb.z-u.z);
+  if(d<=R*.8&&(lob||los(u.x,u.z,bb.x,bb.z))){S.sdHold=true;S.sdBox=bb;return{x:u.x,z:u.z}}   /* 撃てる位置に着いた：止まって撃つ */
+  return{x:bb.x,z:bb.z}}
+ S.sdB=null;
+ /* ④ 安全地帯の中を探し歩く */
+ const Z=SDM.zone();
+ if(!S.pat||hyp(S.pat.x-u.x,S.pat.z-u.z)<1.8||S.t-S.patT>9||SDM.inGas(S.pat.x,S.pat.z,2)){
+  for(let i=0;i<6;i++){
+   const rx=(Z.x1-Z.x0)*.42,rz=(Z.z1-Z.z0)*.42,pt=snapOK(clamp(Z.cx+(rnd()*2-1)*rx,2.5,W-2.5),clamp(Z.cz+(rnd()*2-1)*rz,2.5,H-2.5));
+   if(pt&&!isBad(S,pt.x,pt.z)){S.pat=pt;break}}
+  if(!S.pat)S.pat={x:Z.cx,z:Z.cz};
+  S.patT=S.t}
+ return S.pat}
+/* 敵が見えていない時：射程内・射線の通るパワーボックスを撃つ(ついでに撃ちながら歩く)。スーパーは使わない */
+function sdShootBox(u,S){
+ let b=S.sdBox;
+ if(!b||!b.alive){
+  b=null;let bd=1e9;const R=reach(u);
+  for(const e of SDM.boxes()){if(!e.alive)continue;const d=hyp(e.x-u.x,e.z-u.z);if(d<R*.9&&d<bd&&(u.c.a.lob||los(u.x,u.z,e.x,e.z))){bd=d;b=e}}}
+ if(!b)return false;
+ shootAt(u,S,{e:b,vx:0,vz:0,d:hyp(b.x-u.x,b.z-u.z),empty:false,shots:[]});
+ return true}
 function gemGoal(u,S){
  const L=S.L;
  if(tg[u.team]>=10&&u.gems>0)return{x:MX,z:u.team?SPZ.t+.5:SPZ.b-.5};                  /* 10個そろったら自陣で守る(今まで通り) */
@@ -507,7 +565,7 @@ function planTravel(u,S){
   return}
  S.huntT=0;
  if(HS&&hsRest(u,S))return;                                                                   /* 強奪：体力が少ない → 下がって回復 */
- S.goal=KO?koGoal2(u,S):HS?hsGoal(u,S):WO?woGoal(u,S):gemGoal(u,S);S.mv='goal';
+ S.goal=SD?sdGoal(u,S):KO?koGoal2(u,S):HS?hsGoal(u,S):WO?woGoal(u,S):gemGoal(u,S);S.mv=(SD&&S.sdHold)?'hold':'goal';
  if(HS&&hsStrafe(u,S))return;                                                                 /* 強奪：金庫を撃ちながら少し左右に動く */
  /* 敵が見えていない道中：たまに足を止めて周りを見回す */
  if(L.look&&S.t-S.glanceT>7&&S.t-S.hurtAt>3&&!inGas(u.x,u.z,2)&&rnd()<L.look*S.dtPlan){S.pause=S.t+.25+rnd()*.35;S.glanceT=S.t}}
@@ -594,7 +652,9 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
 function plan(u,S,T){
  S.dtPlan=max(.05,S.t-(S.planT==null?S.t-.3:S.planT));S.planT=S.t;
  if(KO&&inGas(u.x,u.z,1.2)){S.mv='goal';S.goal={x:MX,z:MZ};S.goalKind='gas';S.sneak=false;return}   /* 毒ガスが最優先 */
+ if(SD&&inGas(u.x,u.z,SDM.CFG.botGasPad)){S.mv='goal';S.goal=SDM.safePoint(u);S.goalKind='gas';S.sneak=false;S.sdHold=false;return}   /* ソロバトルロイヤル：毒ガスの外にいる/迫っているなら、敵より先に安全地帯へ */
  if(T&&S.escape>S.t){S.mv='goal';S.goal=ownBase(u);S.goalKind='escape';S.sneak=false;return}
+ if(SD&&T&&!sdEngaged(u,S,T))T=null;   /* ソロバトルロイヤル：射程の近くに来るまでは、箱とキューブを優先する(出撃直後に全員が撃ち合わないように) */
  if(HS){S.hsRole=hsRoleOf(u);if(T&&!hsEngaged(u,S,T))T=null}   /* 強奪：遠くに見えているだけの敵は追わず、金庫(攻め)／守りの動きを続ける */
  if(T){
   S.huntT=0;
