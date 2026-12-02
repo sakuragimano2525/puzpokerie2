@@ -1,7 +1,8 @@
 /* ============================================================
    マルチプレイ：ルーム画面（ブロスタのパワーマッチ風）
-   ・ランダムマッチ：入れるルームがあればそこへ（最大6人）。いっぱいなら次の人は新しいルーム
-   ・上段 = Aチーム / 下段 = Bチーム。人がいない枠は「？」= BOT
+   ・ランダムマッチ：チーム戦は最大6人、ソロBRは最大10人
+   ・チーム戦は上段=A / 下段=B。ソロBRは10人全員が敵同士
+   ・空き枠はBOT。ソロBRではBOTも各自が独立して行動する
    ・BOT枠をタップ → そこへ移動 ／ 人のいる枠をタップ → 場所を交代 ／ 自分の枠をタップ → 名前変更
    ・リーダー（オレンジ）は「開始」、それ以外は「準備完了」
    ============================================================ */
@@ -37,17 +38,14 @@
   function build() {
     if (built) return;
     built = true;
-    [['#mra', 0], ['#mrb2', 3]].forEach(([sel, base]) => {
-      const row = $(sel);
-      for (let i = 0; i < 3; i++) {
-        const s = base + i, el = document.createElement('div');
-        el.className = 'mrc bot';
-        el.innerHTML = '<div class="mrp"></div><div class="mrn tx"></div><div class="mrbar tx"></div>';
-        row.append(el);
-        cards[s] = el;
-        tap(el, () => onCard(s));
-      }
-    });
+    for (let s = 0; s < 10; s++) {
+      // 配置先は render() でモードに応じて決める。
+      // 通常のチーム戦は3人ずつ、ソロBRだけ5人ずつ表示する。
+      const el = document.createElement('div');
+      el.className = 'mrc bot';
+      el.innerHTML = '<div class="mrp"></div><div class="mrn tx"></div><div class="mrbar tx"></div>';
+      cards[s] = el; tap(el, () => onCard(s));
+    }
   }
 
   function toast(t, ms) {
@@ -86,7 +84,7 @@
     const my = ++tok;
     const fail = m => { if (my !== tok || started) return; wait(m || '接続できませんでした。戻ってもう一度お試しください', true); };
     const wd = setTimeout(() => { if (my === tok && !L) { fail('接続できませんでした（通信状態を確認してください）'); n.leave(); } }, 16000);
-    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, map: MAPID }, onLobby).then(() => {
+    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, map: MAPID, mode: ((window.MAPS||[]).find(m=>m.id===MAPID)||{}).mode === 'sd' ? 'sd' : 'team' }, onLobby).then(() => {
       clearTimeout(wd);
       if (my !== tok) { n.leave(); return; }      // 待っている間に戻った
       wait(null);
@@ -195,9 +193,21 @@
     if (!built) return;
     const ps = (L && L.players) || {}, me = net ? net.pid : '', leader = L ? L.leader : null;
     const ids = Object.keys(ps);
+    const sdRoom = !!(L && L.mode === 'sd');
+    const panel = $('#mrpn'); if (panel) panel.classList.toggle('sdroom', sdRoom);
+    const topRow = $('#mra'), bottomRow = $('#mrb2');
+    const perRow = sdRoom ? 5 : 3;
+    // 通常モードの既存レイアウト(上3・下3)は維持し、
+    // ソロBRのときだけ上5・下5に切り替える。
+    for (let s = 0; s < 10; s++) {
+      const el = cards[s];
+      if (el) (s < perRow ? topRow : bottomRow).append(el);
+    }
     let humans = 0;
-    for (let s = 0; s < 6; s++) {
-      const el = cards[s], k = ids.find(q => ps[q].slot === s), p = k ? ps[k] : null;
+    for (let s = 0; s < 10; s++) {
+      const el = cards[s]; if (!el) continue;
+      el.hidden = !sdRoom && s >= 6;
+      const k = ids.find(q => ps[q].slot === s), p = k ? ps[k] : null;
       if (p) humans++;
       const key = p ? k + '|' + p.ch : 'bot';
       if (el.dataset.k !== key) { el.dataset.k = key; fillPortrait(el, p); }
@@ -246,7 +256,7 @@
     if (isLead) {
       btn.textContent = '開始';
       btn.classList.toggle('off', !allReady);
-      st.textContent = allReady ? humans + '人でバトル開始できます（残りはBOT）' : '全員の準備完了を待っています…';
+      st.textContent = allReady ? humans + '人で' + (sdRoom ? 'ソロバトルロイヤル' : 'バトル') + '開始できます（残りはBOT）' : '全員の準備完了を待っています…';
     } else {
       btn.textContent = ps[me].ready ? '準備取消' : '準備完了';
       btn.classList.remove('off');
@@ -289,7 +299,14 @@
       sfx('cli', .9);
       pickChar();
     });
-    tap($('#mri'), () => { sfx('cli', .9); $('#mrh').hidden = !$('#mrh').hidden; });
+    tap($('#mri'), () => {
+      sfx('cli', .9);
+      const h = $('#mrh .mrhc');
+      if (h) h.innerHTML = L && L.mode === 'sd'
+        ? '<b class="tx">あそびかた</b><p>・10人全員が敵同士。チームはありません</p><p>・空き枠はBOTになり、BOTもそれぞれ別々に行動します</p><p>・枠をタップすると参加位置を入れ替えられます</p><p>・左下のマップボタンからソロ用マップを選べます（リーダーのみ）</p><p>・全員の準備ができたらリーダーが「開始」します</p>'
+        : '<b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・左下のマップボタンからマップを選べます（リーダーのみ）</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p>';
+      $('#mrh').hidden = !$('#mrh').hidden;
+    });
     tap($('#mrh'), () => { $('#mrh').hidden = true; });
     tap($('#mrg'), async () => {
       if (!L || started) return;
@@ -326,7 +343,14 @@
 
   window.MRUI = {
     open, adopt, canReturn, returnToRoom, setChar,
-    pickMap(id) { picking = false; if (net && L && net.pid === L.leader && id !== (L.map || MAPID)) net.setMap(id); },
+    pickMap(id) {
+      picking = false;
+      if (!net || !L || net.pid !== L.leader || id === (L.map || MAPID)) return;
+      net.setMap(id).then(r => {
+        if (r === 'too_many') toast('参加人数が多いため、このモードには変更できません（チーム戦は最大6人です）', 3200);
+        else if (r !== 'ok' && r !== 'same') toast('マップを変更できませんでした', 2400);
+      }).catch(e => { console.error(e); toast('マップを変更できませんでした', 2400); });
+    },
     cancelPick() { picking = false; },
     map() { return (L && L.map) || MAPID; },
     refresh() { if (state === 'room' && built) { cards.forEach(c => { c.dataset.k = ''; }); render(); } },

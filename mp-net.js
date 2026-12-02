@@ -3,17 +3,18 @@
    ------------------------------------------------------------
    DBの形（すべて gr/ の下。別ゲームのデータとは混ざらない）
      gr/open                         … いま入れるルームの目印 { room, ts }
-     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', jo, players:{pid:{slot,jo,name,nc,ch,ready,lost}}, game:{t0,cfg[6]} }   nc＝名前の色の番号(0〜11)
+     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', mode:'team'|'sd', jo, players:{pid:{slot,jo,name,nc,ch,ready,lost}}, game:{t0,cfg[6|10]} }   nc＝名前の色の番号(0〜11)
      gr/rooms/{rid}/st/{pid}         … その人が持っているユニットの状態（位置・HPなど。約16回/秒）
      gr/rooms/{rid}/ev/{push}        … みんなに配るイベント（攻撃・ジェム・やられ・終了）
      gr/rooms/{rid}/gm/{gemId}       … ジェムの取り合い判定（先にtransactionで取った人の勝ち）
 
-   スロット：0〜2 = Aチーム(上段) / 3〜5 = Bチーム(下段)。人がいない枠はBOT。
+   スロット：チーム戦は0〜2=A / 3〜5=B、ソロBRは0〜9の全員別陣営。空き枠はBOT。
    ============================================================ */
 (function (root) {
   'use strict';
   const P = 'gr/';
-  const MAXP = 6;
+  let MAXP = 6;
+  let openPath = 'open';
   const START_DELAY = 1800;   // 「開始」から試合の頭までの猶予(ms)。全員の端末が準備する時間
   const STALE_MS = 8000;      // これ以上状態が来なければ「切断」とみなす
 
@@ -55,6 +56,7 @@
       const used = new Set(keys(ps).map(k => ps[k].slot));
       const cnt = [0, 0];
       used.forEach(s => cnt[s < 3 ? 0 : 1]++);
+      if (MAXP === 10) { for (let i = 0; i < 10; i++) if (!used.has(i)) return i; return -1; }
       const team = cnt[1] < cnt[0] ? 1 : 0;        // 人が少ないチームから埋める（同数ならA）
       for (const t of [team, 1 - team]) for (let i = 0; i < 3; i++) if (!used.has(t * 3 + i)) return t * 3 + i;
       return -1;
@@ -74,7 +76,7 @@
       return { state: v.state, players: ps, leader: leaderOf(ps), game: v.game || null, map: v.map || null, me: pid };
     }
     function freshLobby(profile) {
-      const o = { state: 'lobby', jo: 0, ts: N.now(), players: {} };
+      const o = { state: 'lobby', jo: 0, ts: N.now(), players: {}, mode: profile.mode || 'team' };
       if (profile.map) o.map = profile.map;          // ルームのマップ(リーダーが左下のボタンで変えられる)
       o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, ready: false };
       return o;
@@ -89,7 +91,7 @@
         await lr.once('value');
         for (let i = 0; i < 4; i++) {
           const res = await lr.transaction(cur => {
-            if (!cur || cur.state !== 'lobby' || !cur.players) return;
+            if (!cur || cur.state !== 'lobby' || !cur.players || (cur.mode || 'team') !== (profile.mode || 'team')) return;
             const ps = cur.players;
             if (keys(ps).length >= MAXP) return;
             const slot = pickSlot(ps);
@@ -101,7 +103,8 @@
           if (res.committed) return 'ok';
           const now = (await lr.once('value')).val();
           if (!now || !now.players || !keys(now.players).length) return 'dead';     // 誰もいない＝本当に死んだルーム
-          if (now.state !== 'lobby') return 'started';                              // 試合中（消してはいけない）
+          if (now.state !== 'lobby') return 'started';
+          if ((now.mode || 'team') !== (profile.mode || 'team')) return 'full';                              // 試合中（消してはいけない）
           if (keys(now.players).length >= MAXP) return 'full';
           // それ以外（取り合いに負けた等）は少し待ってもう一度
           await new Promise(r => setTimeout(r, 60 + Math.random() * 120));
@@ -114,19 +117,21 @@
 
     N.joinRandom = async function (profile, cb) {
       await N.leave(true);
+      MAXP = profile.mode === 'sd' ? 10 : 6;
+      openPath = profile.mode === 'sd' ? 'open_sd' : 'open';
       const deadline = Date.now() + 15000;
       while (Date.now() < deadline) {
-        const op = (await ref('open').once('value')).val();
+        const op = (await ref(openPath).once('value')).val();
         if (op && op.room) {
           const r = await tryJoin(op.room, profile);
           if (r === 'ok') return attach(op.room, cb);
           if (r === 'dead') ref('rooms/' + op.room).remove().catch(() => {});
-          await ref('open').transaction(c => (c && c.room === op.room) ? null : c, undefined, false);   // 閉じたルームの目印を外す
+          await ref(openPath).transaction(c => (c && c.room === op.room) ? null : c, undefined, false);   // 閉じたルームの目印を外す
           continue;
         }
         const rid = newRoomId();
         await ref('rooms/' + rid + '/lobby').set(freshLobby(profile));
-        const res = await ref('open').transaction(c => (c && c.room) ? undefined : { room: rid, ts: N.now() }, undefined, false);
+        const res = await ref(openPath).transaction(c => (c && c.room) ? undefined : { room: rid, ts: N.now() }, undefined, false);
         if (res.committed) return attach(rid, cb);
         await ref('rooms/' + rid).remove();       // 先に別の人が作っていた → そっちに入り直す
       }
@@ -148,6 +153,9 @@
           return;
         }
         first = false;
+        /* マップ変更でモードが切り替わった場合、参加者全員の上限・待機ルームを同期する */
+        MAXP = v.mode === 'sd' ? 10 : 6;
+        openPath = v.mode === 'sd' ? 'open_sd' : 'open';
         N.lobby = derive(v);
         if (N.lobby.state === 'playing' && N.lobby.game) gameT0 = N.lobby.game.t0;
         if (lobbyCb) lobbyCb(N.lobby);
@@ -186,12 +194,42 @@
       return cur;
     });
     // リーダーだけ：ルームのマップを変える(全員の端末に配られ、各自そのマップの画面へ移る)。変えたら全員の「準備完了」は外れる
-    N.setMap = id => lobbyTx(cur => {
-      if (cur.state !== 'lobby' || leaderOf(cur.players) !== pid || !/^[\w-]+$/.test(id || '') || cur.map === id) return;
-      cur.map = id;
-      keys(cur.players).forEach(k => { cur.players[k].ready = false; });
-      return cur;
-    });
+    N.setMap = async id => {
+      if (!/^[\w-]+$/.test(id || '')) return 'fail';
+      const selected = (root.MAPS || []).find(m => m && m.id === id);
+      const nextMode = selected && selected.mode === 'sd' ? 'sd' : 'team';
+      const nextMax = nextMode === 'sd' ? 10 : 6;
+      const oldPath = openPath;
+      const roomId = N.rid;
+      let reason = 'fail';
+      const res = await lobbyTx(cur => {
+        if (cur.state !== 'lobby' || leaderOf(cur.players) !== pid) return;
+        if (cur.map === id && (cur.mode || 'team') === nextMode) { reason = 'same'; return; }
+        const ids = keys(cur.players).filter(k => !cur.players[k].lost).sort((a, b) => (cur.players[a].jo || 0) - (cur.players[b].jo || 0));
+        if (ids.length > nextMax) { reason = 'too_many'; return; }
+        cur.mode = nextMode;
+        cur.map = id;
+        /* モード間で枠数が変わるため、参加者を入室順に並べ直す。チーム戦は3対3になる */
+        ids.forEach((k, i) => { cur.players[k].slot = i; });
+        keys(cur.players).forEach(k => { cur.players[k].ready = false; });
+        reason = 'ok';
+        return cur;
+      });
+      if (!res.committed) return reason;
+      MAXP = nextMax;
+      openPath = nextMode === 'sd' ? 'open_sd' : 'open';
+      /* 旧モードの募集札を外し、新モードの部屋として募集し直す */
+      try {
+        await ref(oldPath).transaction(c => (c && c.room === N.rid) ? null : c, undefined, false);
+        if (roomId) {
+          const current = (await ref('rooms/' + roomId + '/lobby').once('value')).val();
+          if (current && current.state === 'lobby' && keys(current.players).length < MAXP) {
+            await ref(openPath).transaction(c => (c && c.room) ? undefined : { room: roomId, ts: N.now() }, undefined, false);
+          }
+        }
+      } catch (e) { console.warn('[MP] room queue update failed', e); }
+      return 'ok';
+    };
     // 別のマップの画面(別の iframe / 再読み込み後のページ)へルームを引き継ぐ：DBは触らず、この端末の監視だけやめる
     N.detach = function () {
       const rid = N.rid, lr = lobbyRef, lis = lobbyListener;
@@ -224,7 +262,7 @@
         return cur;
       });
       if (!res.committed) return msg;
-      ref('open').transaction(c => (c && c.room === N.rid) ? null : c, undefined, false).catch(() => {});
+      ref(openPath).transaction(c => (c && c.room === N.rid) ? null : c, undefined, false).catch(() => {});
       return 'ok';
     };
 
@@ -313,7 +351,7 @@
         // 試合中は外してあった「入れるルーム」の目印を戻す(空きがあれば、また誰かが入ってこられる)
         const after = res.snapshot ? res.snapshot.val() : null;
         if (after && after.players && keys(after.players).length < MAXP) {
-          ref('open').transaction(c => (c && c.room) ? undefined : { room: N.rid, ts: N.now() }, undefined, false).catch(() => {});
+          ref(openPath).transaction(c => (c && c.room) ? undefined : { room: N.rid, ts: N.now() }, undefined, false).catch(() => {});
         }
       }
       return !!res.committed;
@@ -341,7 +379,7 @@
         const after = res.snapshot ? res.snapshot.val() : null;
         if (res.committed && (!after || !after.players)) {
           ref('rooms/' + rid).remove().catch(() => {});
-          ref('open').transaction(c => (c && c.room === rid) ? null : c, undefined, false).catch(() => {});
+          ref(openPath).transaction(c => (c && c.room === rid) ? null : c, undefined, false).catch(() => {});
         }
       } catch (e) {}
       try { lr.off('value', lis); } catch (e) {}

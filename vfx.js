@@ -136,7 +136,7 @@ class Layer{
    if(m==1){D[i3]=s[o+3];D[i3+1]=s[o+4];D[i3+2]=s[o+5]}else if(s[o+14]>0){D[i3]=-s[o+3]*s[o+14];D[i3+1]=-s[o+4]*s[o+14];D[i3+2]=-s[o+5]*s[o+14]}else{D[i3]=D[i3+1]=D[i3+2]=0}
    C[i4]=s[o+17]+(s[o+20]-s[o+17])*kk;C[i4+1]=s[o+18]+(s[o+21]-s[o+18])*kk;C[i4+2]=s[o+19]+(s[o+22]-s[o+19])*kk;C[i4+3]=a;
    Pp[i4]=sc;Pp[i4+1]=s[o+10]+s[o+11]*age;Pp[i4+2]=s[o+16];Pp[i4+3]=m==1||s[o+14]>0?1:m;n++}
-  this.n=n;this.g.instanceCount=n;this.A.forEach(at=>{at.updateRange.count=-1;at.needsUpdate=true})}}
+  this.n=n;this.g.instanceCount=n;const cn=Math.max(1,n);this.A.forEach(at=>{at.updateRange.count=cn*at.itemSize;at.needsUpdate=true})}}   /* 使っている粒子の分だけGPUへ送る(以前は上限数ぶん全部を毎フレーム送っていた) */
 let LA=null,LN=null,LC=null;   /* LA=加算 / LN=通常 / LC=カラー(絵そのまま) */
 const E=(L,t,x,y,z,vx,vy,vz,life,s0,s1,c0,c1,a0,a1,g,d,rot,rv,str,mode,fin)=>(L==2?LC:L?LN:LA).add(t,x,y,z,vx,vy,vz,life,s0,s1,c0,c1,a0,a1,g,d,rot,rv,str,mode,fin);
 /* EP: 毎フレーム出しっぱなしにする常駐スプライト用。フェードインなしで、60fpsでも30fpsでも同じ濃さに見える */

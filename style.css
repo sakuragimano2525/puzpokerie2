@@ -511,9 +511,10 @@ html.wo-mode .bar i.l{background:#37a3ff}
 html.wo-mode .bar.r i.l{background:#ff4a4a}
 html.wo-mode #clock{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 1.2vmin);transform:translateX(-50%);z-index:2;min-width:15vmin;padding:.7vmin 3.4vmin;border-radius:3vmin;background:#0009;color:#fff;font-size:5.4vmin;font-weight:800;text-align:center;line-height:1.2}
 
-/* ===== 殲滅のキルログ：左上=自チームのキル(青) / 右上=相手チームのキル(赤) ===== */
-.kfc{display:none;position:absolute;top:calc(env(safe-area-inset-top,0px) + 11.2vmin);flex-direction:column;gap:.8vmin;pointer-events:none;z-index:3}
-html.wo-mode .kfc{display:flex}
+/* ===== キルログ(全モード)：左上=自チームのキル(青) / 右上=相手チームのキル(赤) ===== */
+.kfc{display:flex;position:absolute;top:calc(env(safe-area-inset-top,0px) + 11.2vmin);flex-direction:column;gap:.8vmin;pointer-events:none;z-index:3}
+/* エメラルドハントは上のHUDが固定px(50px)なので、小さい画面でも重ならない高さまで下げる */
+html:not(.wo-mode):not(.ko-mode):not(.hs-mode):not(.sd-mode) .kfc{top:calc(env(safe-area-inset-top,0px) + max(11.2vmin,56px))}
 #kfL{left:0;align-items:flex-start}
 #kfR{right:0;align-items:flex-end}
 .kf{display:flex;align-items:center;gap:1.2vmin;height:11.6vmin;box-sizing:border-box;padding:.8vmin 3.2vmin .8vmin 0;background:linear-gradient(#1c5fe0,#0f3aa8);border-bottom:.6vmin solid #06163f;clip-path:polygon(0 0,100% 0,96% 100%,0 100%);animation:kfinL .28s ease-out both}
@@ -541,22 +542,13 @@ html.wo-mode .kfc{display:flex}
 html.sd-mode #top,html.sd-mode #cdb{display:none}
 #sdh{position:absolute;inset:0;pointer-events:none;z-index:3}
 #sdh,#sdh *{pointer-events:none!important}
-#sdp{position:absolute;top:calc(env(safe-area-inset-top,0px) + 1.6vmin);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1vmin;padding:.5vmin 3vmin .5vmin 1.2vmin;border-radius:3vmin;background:rgba(0,0,0,.58);border:.4vmin solid #000;box-shadow:0 .5vmin 0 rgba(0,0,0,.35)}
-#sdp i{display:block;width:6.6vmin;height:6.6vmin;flex:none}
-#sdp i svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .3vmin 0 #0008)}
-#sdp b{font-size:6.2vmin;font-weight:900;line-height:1;min-width:6.4vmin;text-align:center;color:#fff}
+#sdp{position:absolute;top:calc(env(safe-area-inset-top,0px) + 1.2vmin);left:calc(env(safe-area-inset-left,0px) + 2.6vmin);display:flex;align-items:baseline;gap:0;background:none;border:0;padding:0;box-shadow:none;transform:none;color:#fff;line-height:1;white-space:nowrap;transform-origin:left center}
+#sdp span,#sdp b{font-size:6vmin;font-weight:900;line-height:1;color:#fff}
+#sdp b{min-width:7vmin;text-align:left}
 #sdp.pop{animation:sdpop .35s ease-out}
-#sdc{position:absolute;top:calc(env(safe-area-inset-top,0px) + 1.6vmin);left:calc(env(safe-area-inset-left,0px) + 2.4vmin);display:flex;align-items:center;gap:.8vmin;padding:.4vmin 2.4vmin .4vmin 1vmin;border-radius:2.6vmin;background:rgba(48,12,92,.62);border:.4vmin solid #000;opacity:.55;transition:opacity .2s}
-#sdc.on{opacity:1}
-#sdc i{display:block;width:5.4vmin;height:5.4vmin;flex:none}
-#sdc i svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .3vmin 0 #0008)}
-#sdc b{font-size:5vmin;font-weight:900;line-height:1;min-width:3vmin;text-align:center;color:#fff}
-#sdc small{font-size:2.4vmin;font-weight:800;color:#e9c6ff;white-space:nowrap}
-#sdc small:empty{display:none}
-#sdc.pop{animation:sdpop2 .35s ease-out}
 #sdg{position:absolute;inset:0;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(130,230,40,0) 38%,rgba(110,210,30,.62) 100%)}
 #sdg.on{opacity:1;animation:sdgas 1s ease-in-out infinite}
-@keyframes sdpop{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.22)}100%{transform:translateX(-50%) scale(1)}}
+@keyframes sdpop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes sdpop2{0%{transform:scale(1)}40%{transform:scale(1.2)}100%{transform:scale(1)}}
 @keyframes sdgas{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
 /* 結果画面 */
@@ -571,7 +563,7 @@ html.sd-mode #top,html.sd-mode #cdb{display:none}
 #sdr .sdrs{display:flex;justify-content:center;gap:3.4vmin;margin-top:3vmin;animation:rfade .4s .5s both}
 #sdr .sdrs>div{display:flex;flex-direction:column;align-items:center;min-width:17vmin;padding:1.4vmin 2vmin;border-radius:1.6vmin;background:rgba(0,0,0,.5);border:.4vmin solid #000}
 #sdr .sdrs i{font-style:normal;font-size:6vmin;line-height:1;display:block;height:7vmin}
-#sdr .sdrs i.cb{width:6.4vmin;margin:0 auto;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 10v12L16 29 4 22V10z' fill='%239a46ff' stroke='%231b0a33' stroke-width='2.4' stroke-linejoin='round'/><path d='M16 3 28 10 16 17 4 10z' fill='%23d9b0ff'/><path d='M16 17v12' stroke='%231b0a33' stroke-width='2'/></svg>") center/contain no-repeat}
+#sdr .sdrs i.cb{width:6.4vmin;margin:0 auto;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 10v12L16 29 4 22V10z' fill='%233acd6b' stroke='%230b2a14' stroke-width='2.4' stroke-linejoin='round'/><path d='M16 3 28 10 16 17 4 10z' fill='%238ff0a8'/><path d='M16 17v12' stroke='%230b2a14' stroke-width='2'/><path d='M17.5 8l-4 5h3l-1.5 5 5-6.5h-3z' fill='%23ffd62e' stroke='%23a45e0a' stroke-width='.8' stroke-linejoin='round'/></svg>") center/contain no-repeat}
 #sdr .sdrs b{font-size:6vmin;font-weight:900;line-height:1.1}
 #sdr .sdrs small{font-size:2.4vmin;font-weight:800;color:#ddd}
 #sdr .sdrs .tro b{color:#ffe14a}
@@ -579,3 +571,13 @@ html.sd-mode #top,html.sd-mode #cdb{display:none}
 #sdrb:active{transform:translateY(.6vmin)}
 /* マップ選択のモードアイコン */
 .mi.sd svg{display:block}
+
+/* ソロバトルロイヤルの10人ロビー */
+#mrpn.sdroom .mrrow{left:1.5%;right:1.5%;gap:1.2vmin}
+#mrpn.sdroom #mra{top:3.2vmin}
+#mrpn.sdroom #mrb2{bottom:3.2vmin}
+#mrpn.sdroom .mrc{width:17vmin;min-width:0}
+#mrpn.sdroom .mrp{height:19vmin}
+#mrpn.sdroom .mrn{top:calc(19vmin - 4.2vmin);height:3.6vmin;line-height:3.6vmin;font-size:2.15vmin}
+#mrpn.sdroom .mrbar{height:4.7vmin;font-size:2.4vmin}
+#mrpn.sdroom .mrp .vp span{font-size:8.5vmin}

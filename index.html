@@ -182,7 +182,10 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
  var lim,KEEP,PQ=P.get('preload');
  /* 先読み数は設定(ホーム右上の歯車)で決める：高=全マップ(ブロスタ本家のようにすぐ切り替わる) / 中=1つ / 低=しない。?preload=数 で直接指定も可 */
  function pol(){var pl=2;try{var o=JSON.parse(localStorage.getItem('gemrush_cfg')||'{}');if(o.pl===0||o.pl===1)pl=o.pl}catch(e){}
-  lim=PQ!==null?Math.max(0,parseInt(PQ,10)||0):(pl==2?99:pl);KEEP=pl==2?99:pl==1?3:1}
+  /* WebGLコンテキスト喪失(画面左上の赤い「WebGL context LOST」)対策：先読みフレームは1つずつ WebGL を持つため、全マップを先読みすると
+   ブラウザの同時上限(スマホは約8個)を超えて、表示中のコンテキストが奪われる。→「すべて先読み」でも最大 MAXF 個までに制限する */
+  var MAXF=5;
+  lim=PQ!==null?Math.max(0,parseInt(PQ,10)||0):(pl==2?MAXF-1:pl);KEEP=pl==2?MAXF:pl==1?3:1}
  pol();
  var okId=function(s){return /^[\w-]+$/.test(s||'')};
  if(!okId(first)){try{var st=localStorage.getItem('gemrush_map');first=okId(st)?st:'gem'}catch(e){first='gem'}}

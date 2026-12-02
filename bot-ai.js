@@ -25,6 +25,15 @@
        ・撃つ相手：自分を撃ってくる／近い／倒せる敵 → 敵、それ以外 → 金庫
        ・守り：自分の金庫が攻められている(敵が近くにいる／HPが減った)時、金庫に近い味方が戻って迎え撃つ。遠くの味方は攻め続ける
        ・体力が減ったら敵のいない後ろへ下がって回復／金庫を撃つ位置で少し左右に動く
+   ■ 【ソロバトルロイヤル】見えた敵を「戦う／気にしない／避ける」で人間のように判断します（詳しくは下の「ソロバトルロイヤル(SD)」の説明と SDB）
+       ・敵に気づいてもすぐには撃たず、まず様子見。撃たれた／すぐ近くに来たら戦い、それ以外は強さ・体力・性格(攻撃的かどうか)で決める
+       ・「気にしない」間は箱とキューブを集め続ける（箱は壁の角に引っかからない位置まで行って壊す）。ほかの人が向かっている箱は後回し
+       ・不利なら壁の影に隠れる(最長 SDB.avoidMax 秒。そのあとは箱集めなどに戻る)／体力がかなり少ない時は隠れて回復／戦っている最中の敵を横取りすることもある
+       ・戦うつもりのない敵の近くは通らない・敵が近くにいる箱は後回し(うっかり鉢合わせしない)
+   ■ 【全モード共通】立ち止まりっぱなしの防止(idleGuard)：撃ってもいないのに同じ場所に約3秒いたら、隠れる・待つのをやめて動き出す
+       ・体力が少なくて隠れていた時は、敵から離れて見えない所まで下がる(隠れたまま動かなくならない)
+       ・攻撃したあと敵が離れても、敵の射程の外なら隠れて待たず、撃てる位置へ近づきながら弾を溜める
+       ・ノックアウトの開始直後に自陣の前で構える時間を短縮／ジェムが無い時は中央で立ち止まらず、中央付近を歩いて探す
    ■ エイムにはばらつきがあり、全弾は当たりません（数値は下の BOT）。
    ===================================================================== */
 (function(){
@@ -117,8 +126,11 @@ function resetTac(S,u){
  S.upT=null;S.upDelay=0;S.escape=0;S.rn=0;S.ra=0;S.sk=.5;S.px=u.x;S.pz=u.z;S.want=0;S.stuck=0;
  S.av=[];S.bad=[];S.stuckAll=0;S.stuckT=-9;S.prPath=null;S.prLen=0;S.hx=0;S.hz=0;S.hl=0;S.pause=0;S.glanceT=S.t;S.wph=rnd()*6.28;S.unreach=-9;S.noPath=0;
  S.lastShot=-9;S.push=0;S.engT=S.t;S.tgtT=null;
- S.hsP=null;S.hsD=null;S.hsF=0;S.pushT=6+rnd()*9;S.pat=null;S.patT=0;S.patI=0;S.huntT=0;
- S.hsRole='atk';S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null}
+ S.hsP=null;S.hsD=null;S.hsF=0;S.pushT=2.5+rnd()*4;S.pat=null;S.patT=0;S.patI=0;S.huntT=0;
+ S.hsRole='atk';S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null;
+ /* ソロバトルロイヤル用：性格(攻撃的かどうか。一度決めたらずっと同じ)／敵ごとの判断の記録／箱ごとの「行けなかった」記録 など */
+ if(S.sdAg==null)S.sdAg=.2+rnd()*.65;
+ S.sdSeen=new WeakMap();S.sdFight=false;S.sdDec=null;S.sdFightT=-9;S.badB=new Map();S.sdRest=0;S.sdRestT=0;S.sdRP=null;S.sdHunting=0;S.sdSp=null;S.sdBg=null;S.sdCamp=null;S.sdBias=new Map();S.sdBadSp=[];S.sdProg=null;S.gasHurtAt=-9;S.avAt=-99;S.ix=u.x;S.iz=u.z;S.it=S.t;S.brk=-9;S.wdT=-9}
 
 /* =====================================================================
    強奪(ヘイスト)：人間のプレイヤーのように「敵の金庫を壊しに行く／邪魔な敵は倒す／自分の金庫が攻められたら守る」
@@ -287,11 +299,11 @@ function guessHide(m){
  const sp=hyp(m.vx,m.vz);if(sp<.5)return;
  for(let k=.7;k<=2.8;k+=.7){const x=m.x+m.vx/sp*k,z=m.z+m.vz/sp*k;if(inBush(x,z)){m.hideB={x:Math.floor(x)+.5,z:Math.floor(z)+.5};return}}}
 /* 行けなかった目的地を少しの間おぼえて、そこを選び直さない */
-function markBad(S){const g=S.goal;if(!g)return;S.bad.push({x:g.x,z:g.z,t:S.t});if(S.bad.length>8)S.bad.shift()}
+function markBad(S){const g=S.goal;if(!g)return;if(SD&&S.sdB&&S.sdBg&&g===S.sdBg){S.badB.set(S.sdB,S.t);return}S.bad.push({x:g.x,z:g.z,t:S.t});if(S.bad.length>8)S.bad.shift()}
 function isBad(S,x,z){for(const b of S.bad)if(S.t-b.t<8&&hyp(b.x-x,b.z-z)<2.2)return true;return false}
 const killDmg=u=>{const a=u.c.a;return a.d*(a.n||a.sh||1)*.6};
 function enemyEmpty(m,now){const sh=m.shots;while(sh.length&&now-sh[0]>3)sh.shift();if(sh.length<3)return false;return now-sh[sh.length-1]<(m.e.c.rl||1.3)*.85}
-function trackHurt(u,S,dt){const d=S.hp-u.hp;if(d>0){S.hurt+=d;S.hurtAt=S.t}S.hp=u.hp;S.hurt*=max(0,1-dt*.9)}
+function trackHurt(u,S,dt){const d=S.hp-u.hp;if(d>0){if(SD&&inGas(u.x,u.z,.05)){S.gasHurtAt=S.t}else{S.hurt+=d;S.hurtAt=S.t}}S.hp=u.hp;S.hurt*=max(0,1-dt*.9)}   /* ソロBR：毒ガスのダメージは敵に撃たれたことにしない(ガスのたびに戦闘モードにならない) */
 
 /* ---------- 避ける：飛んでくる弾と、投げ物の着地点 ----------
    以前は「投げ物を見た瞬間に(反応時間ゼロで)、84%の確率で必ず爆風の外へ出る」ため、グレナーデやイヴクロースの攻撃が
@@ -433,27 +445,140 @@ function fire(u,S,dt,T){
   const pk=hsPick(u,S,T);
   if(pk==='safe'){hsShoot(u,S,dt);return}
   if(pk==='enemy'&&T){shootAt(u,S,T);return}}
- if(T)shootAt(u,S,T);else if(SD&&sdShootBox(u,S)){}else{tryHeal(u,S);tryProbe(u,S,dt)}}
+ if(T)shootAt(u,S,T);else if(SD&&sdShootBox(u,S)){}else{tryHeal(u,S);if(!SD||S.sdHunting)tryProbe(u,S,dt)}}
 
 /* ---------- 方針：どこへ向かい、どう戦うか ---------- */
 const ownBase=u=>spawn(u.team,u.si);
 
 /* =====================================================================
-   ソロバトルロイヤル(SD)：10人の撃ち合い。やることは本家と同じ
+   ソロバトルロイヤル(SD)：10人の撃ち合い。人間のプレイヤーのように動きます
      ① 毒ガスの外に出そう/出ていたら、まず安全地帯へ(plan の先頭)
      ② 近くのパワーキューブを拾う(敵が近くにいるキューブは後回し)
      ③ キューブが無ければ、パワーボックスを壊しに行く(射程と射線が通る所まで近づいて撃つ)
-     ④ どちらも無ければ、安全地帯の中を歩き回って敵を探す(出会ったら通常の戦闘AIが戦う)
+     ④ どちらも無ければ、安全地帯の中を歩き回って敵を探す
+   ■ 敵が見えた時(以前は「見えたらすぐ撃ち合い」で、箱を無視して人数が一気に減っていました)
+     見えた敵ごとに「戦う(fight)／気にしない(ignore)／避ける(avoid)」を決めます。一度決めたら少しの間は続けます。
+       ・まず様子見(気づいてすぐには撃たない)
+       ・撃たれた／すぐ近くまで来た → 戦う(ただし体力が少なくて不利なら逃げる)
+       ・それ以外は「自分と相手の強さ(体力・キューブ・火力)」「相手の体力」「自分の体力」「ほかの敵が近くにいるか」
+         「ほかの2人が戦っている(横取りのチャンス)」「バトル開始直後か」「ボットごとの性格(攻撃的かどうか)」で、確率で決める
+       ・「気にしない」の間は敵を撃たず、箱とキューブを集め続ける(箱は撃てる位置まで行って壊す)
+       ・「避ける」は壁の影に隠れる。体力が少ない時は隠れて回復を待つ
+       ・見失った敵は、戦っていた相手・撃ってきた相手・弱った敵だけ追う(遠くで見かけただけの敵は追わない)
+       ・毒ガスが迫ってきた終盤(または残り3人以下)は、逃げ場がないので戦う
+   ■ 数字は下の SDB で調整できます
    ===================================================================== */
-/* 見えている敵と「戦う」か、それとも気づかないふりをして箱・キューブを優先するか */
-function sdEngaged(u,S,T){
- const R=reach(u),calm=SDM.state.t<SDM.CFG.botCalm;
- if(T.d<=(calm?6:R+3.5)||S.t-S.hurtAt<4||SDM.state.p>.55){S.sdEng=S.t;return true}   /* 近い・撃たれた・終盤(ガスが半分以上迫った)。開始直後は「近い」の基準がきびしい */
- if(T.e.hp<T.e.mx*.45&&T.d<R*1.6){S.sdEng=S.t;return true}                                      /* 弱っている敵はチャンス */
- return S.sdEng!=null&&S.t-S.sdEng<5                                                              /* 一度戦い始めたら少しは続ける */
-}
+const SDB={
+ sense:.5,          /* 敵に気づいてから「どうするか」を決めるまでの様子見(秒。この0.7〜1.6倍) */
+ close:3.6,        /* この距離(マス)以内に来た敵とは必ず戦う(ぶつかった)。バトル開始直後は closeCalm */
+ closeCalm:2.4,
+ notice:3,          /* 自分の射程にこの距離(マス)を足した範囲の外にいる敵は、戦うか迷わない(遠くにいるだけの敵とは戦わない) */
+ commit:[3.5,6.5],  /* 「戦う」と決めたら、最低これだけの秒数は続ける */
+ hold:[3.5,7],      /* 「気にしない」と決めたら、この秒数のあいだは気にしない */
+ low:.45,           /* 体力がこの割合より少なくて不利なら、戦わずに逃げる */
+ fightBase:-.9,     /* 戦う気持ちの基準(小さいほど戦わない) */
+ calmPenalty:1.6,   /* バトル開始直後は、さらにこれだけ戦いにくくする */
+ camp:0,            /* 箱を壊し終わって敵も見えない時に、ブッシュで待つ人の割合の上限(0=待たない。.5くらいにすると、おとなしい性格のボットが待つ) */
+ avoidMax:4,        /* 「避ける」(隠れる)を続けてよい最長の秒数。これを過ぎたら隠れっぱなしにならず、箱集めなど別の行動に戻る */
+ avoidCd:10         /* 「避ける」を終えたあと、次に「避ける」を始められるまでの秒数 */
+};
+const dmgMul=x=>1+(SDM.CFG.cubeDmg||.1)*(x.cubes||0);
+const dpsOf=x=>{const a=x.c.a||{};return max(.3,(a.d||1)*(a.n||a.sh||1)*(a.en?3:1)/max(.55,x.c.rl||1.3))};
+/* 自分から見た有利さ(1=互角、2=自分が倍強い)。体力・キューブ・火力・射程を大まかに比べる */
+function sdAdv(u,e,R,Re){
+ let adv=(u.hp*dmgMul(u))/max(1,e.hp*dmgMul(e))*Math.sqrt(dpsOf(u)/dpsOf(e));
+ if(R>Re*1.25)adv*=1.12;else if(R<Re*.75)adv*=.88;
+ return clamp(adv,.25,4)}
+/* 0=開始直後(箱集め優先) 1=ふつう 2=終盤(ガスが迫っている／残りわずか) */
+function sdPhase(){const s=SDM.state;return s.t<SDM.CFG.botCalm?0:(s.p>.55||s.left<=3)?2:1}
+/* 敵が、ほかの誰かと戦っていそうか(体力が減っていて、すぐ近くに別の人がいる)＝横取りのチャンス */
+function sdBusy(u,e){
+ if(e.hp>=e.mx*.9)return false;
+ for(const o of U){if(o===u||o===e||o.isBox||!o.alive)continue;if(hyp(o.x-e.x,o.z-e.z)<9)return true}
+ return false}
+function sdDecide(u,S,T){
+ const e=T.e,d=T.d,R=reach(u),Re=reach(e),now=S.t,hpf=u.hp/u.mx,ehpf=e.hp/e.mx,ph=sdPhase();
+ let rec=S.sdSeen.get(e);
+ if(!rec||now-rec.last>6){rec={first:now,last:now,dec:null,until:0};S.sdSeen.set(e,rec)}
+ rec.last=now;
+ const adv=sdAdv(u,e,R,Re),low=hpf<SDB.low&&adv<1.25,hurt=now-S.hurtAt<3.5,cm=SDB.commit;
+ const fight=()=>{rec.dec='fight';rec.until=now+cm[0]+rnd()*(cm[1]-cm[0]);return'fight'};
+ /* 「避ける」は続けて avoidMax 秒まで。そのあと avoidCd 秒は避けない(敵が動かないまま、こちらも隠れて動かなくなるのを防ぐ)。避けられない時は null */
+ const avoid=t=>{
+  if(now-S.avAt>SDB.avoidMax+SDB.avoidCd)S.avAt=now;
+  if(now-S.avAt>SDB.avoidMax)return null;
+  rec.dec='avoid';rec.until=min(now+t+rnd()*2,S.avAt+SDB.avoidMax);return'avoid'};
+ if(ph===2)return low&&d>3?(avoid(2)||'fight'):'fight';                       /* 終盤：逃げ場がない → 戦う(瀕死で不利な時だけ逃げる) */
+ if(hurt)return low&&d>2.6?(avoid(2.5)||fight()):fight();                     /* 撃たれた → 撃ち返す */
+ if(d<=(ph===0?SDB.closeCalm:SDB.close))return low?(avoid(2.5)||fight()):fight();   /* すぐ近く → 戦う */
+ if(rec.dec&&now<rec.until)return rec.dec;                                    /* 一度決めたらしばらく続ける */
+ if(d>R+SDB.notice)return'ignore';                                            /* 射程から遠い敵は気にしない(追いかけない) */
+ if(now-rec.first<SDB.sense*(.7+rnd()*.9))return'ignore';                     /* まず様子見(気づいてすぐ撃ち始めない) */
+ let nv=0;for(const m of S.mem.values())if(m.vis&&m.e!==e&&!m.e.cc&&hyp(m.e.x-u.x,m.e.z-u.z)<11)nv++;   /* ほかにも敵が見えている */
+ let sc=(adv-1)*1.4+SDB.fightBase+(S.sdAg-.5)*1.6+(R+1.5-d)/max(3,R)*.8-nv*.9;
+ if(ehpf<.45)sc+=.8;if(ehpf<.25)sc+=.5;                                       /* 弱っている敵はチャンス */
+ if(sdBusy(u,e))sc+=.5;                                                       /* 戦っている最中の敵を横取り */
+ if((e.cubes||0)>(u.cubes||0)+1&&adv>1)sc+=.4;                                /* キューブをたくさん持っている敵 */
+ if(ph===0)sc-=SDB.calmPenalty;                                               /* 開始直後は箱集め */
+ if(hpf<.55)sc-=.9;if(hpf<.35)sc-=.8;
+ if(rnd()<1/(1+Math.exp(-sc*1.5)))return fight();
+ if(adv<.85||hpf<.5||nv>0){const av=avoid(2.5);if(av)return av}
+ rec.dec='ignore';rec.until=now+SDB.hold[0]+rnd()*(SDB.hold[1]-SDB.hold[0]);   /* 気にしない：箱とキューブを集め続ける */
+ return'ignore'}
+/* 「避ける」：敵から見えない壁の影へ隠れる(見つからなければ敵と逆向きへ) */
+function sdAvoid(u,S,T){
+ const e=T.e,d=max(.01,T.d),ux=(e.x-u.x)/d,uz=(e.z-u.z)/d;S.sneak=false;S.sdHold=false;
+ const others=[];for(const m of S.mem.values())if(m.vis&&m.e!==e)others.push({x:m.e.x,z:m.e.z,r:reach(m.e)+1});
+ const ctx={u,S,ex:e.x,ez:e.z,lo:0,hi:99,R:reach(e),lob:false,others};
+ const atCell=S.goalKind==='cover'&&S.goal&&hyp(S.goal.x-u.x,S.goal.z-u.z)<.55;
+ if(atCell&&!los(e.x,e.z,u.x,u.z)){S.mv='hold';return true}
+ if(S.sf<=0){S.sf=.3+rnd()*.5;S.side=-S.side||1}
+ const c=bestCell(ctx,'cover',S,u);
+ if(c){S.mv='goal';S.goal=c;S.goalKind='cover';return true}
+ if(d>reach(e)+2.5){S.mv='steer';S.vec={x:-ux-uz*S.side*.3,z:-uz+ux*S.side*.3};S.vk=1;return true}   /* 敵の射程から離れていれば、そのまま遠ざかる */
+ return false}                                                                                  /* 隠れ場所もなく、すぐ撃たれる距離 → 逃げずに戦う */
+/* 見失った敵を追ってよいか(ソロBR)：撃たれた直後／戦っていた相手／弱った敵／終盤 */
+function sdHuntOK(u,S,hp){
+ const e=hp.m.e,rec=S.sdSeen.get(e),hpf=u.hp/u.mx;
+ if(sdPhase()===2)return true;
+ if(S.t-S.hurtAt<4&&hpf>.45)return true;
+ if(rec&&rec.dec==='fight'&&S.t-S.sdFightT<8&&hpf>.4)return true;
+ if(e.hp<e.mx*.4&&hpf>.5&&S.sdAg>.35)return true;
+ return false}
+/* 体力が少ない時：敵のいない隠れやすい場所で回復を待つ(体力は撃たれずにいると回復する) */
+function sdRest(u,S){
+ const hpf=u.hp/u.mx,ph=sdPhase();
+ if(S.sdRest){if(hpf>=.8||S.t-S.sdRestT>6||ph===2||inGas(u.x,u.z,2)||S.t-S.hurtAt<.5){S.sdRest=0;S.sdRP=null}}
+ else if(hpf<.4&&S.t-S.hurtAt>1.2&&ph<2&&!inGas(u.x,u.z,3)){S.sdRest=1;S.sdRestT=S.t;S.sdRP=null}
+ if(!S.sdRest)return false;
+ if(!S.sdRP){
+  let best=null,bs=-1e9;
+  for(const q of flood(u,9)){
+   if(inGas(q.x,q.z,2)||isBad(S,q.x,q.z))continue;
+   let sc=-q.pl*.35+(inBush(q.x,q.z)?3:0)+rnd()*.8;
+   for(const m of S.mem.values())if(m.vis||S.t-m.last<8){sc+=min(hyp(q.x-m.x,q.z-m.z),10)*.35;if(!los(m.x,m.z,q.x,q.z))sc+=1.2}
+   if(sc>bs){bs=sc;best=q}}
+  S.sdRP=best?{x:best.x,z:best.z}:{x:u.x,z:u.z}}
+ S.sneak=true;S.goalKind='rest';S.goal=S.sdRP;
+ S.mv=hyp(S.sdRP.x-u.x,S.sdRP.z-u.z)<.6?'hold':'goal';
+ return true}
+/* 箱を撃つ位置：箱そのものは壁なので入れない。箱が見えて射程に入る「歩ける場所」の中で、いちばん近い所を選ぶ */
+function sdSpot(u,S,b,R){
+ const sp=S.sdSp;
+ if(sp&&sp.b===b&&S.t-sp.t<2.5&&okc(floor(sp.x),floor(sp.z)))return sp;
+ const lob=!!u.c.a.lob,rm=clamp(floor(R*.7),1,5);let best=null,bs=1e9;
+ for(let dz=-rm;dz<=rm;dz++)for(let dx=-rm;dx<=rm;dx++){
+  const cx=b.tx+dx,cz=b.tz+dz;if(!okc(cx,cz))continue;
+  const x=cx+.5,z=cz+.5,dB=hyp(x-b.x,z-b.z);
+  if(dB>R*.78||dB<.9||inGas(x,z,1.2))continue;
+  if(!lob&&!losM(x,z,b.x,b.z))continue;                              /* 壁の角ぎりぎりでなく、余裕を持って撃てる場所 */
+  if(S.sdBadSp.some(q=>S.t-q.t<20&&hyp(q.x-x,q.z-z)<.9))continue;     /* 着いたのに撃てなかった場所は除く */
+  let sc=hyp(x-u.x,z-u.z)+dB*.15+rnd()*.4;
+  for(const m of S.mem.values())if((m.vis||S.t-m.last<5)&&hyp(x-m.x,z-m.z)<5)sc+=3;   /* 敵の近くは避ける */
+  if(sc<bs){bs=sc;best={x,z,b,t:S.t}}}
+ S.sdSp=best;return best}
 function sdGoal(u,S){
- S.sdHold=false;S.sdBox=null;
+ S.sdHold=false;S.sdBox=null;S.sdBg=null;
  const R=reach(u),lob=!!u.c.a.lob;
  /* ② パワーキューブ */
  let best=null,bs=1e9;
@@ -468,32 +593,60 @@ function sdGoal(u,S){
  /* ③ パワーボックス */
  let bb=null,bd=1e9;
  for(const e of SDM.boxes()){
-  if(!e.alive||SDM.inGas(e.x,e.z,.8)||isBad(S,e.x,e.z))continue;
+  if(!e.alive||SDM.inGas(e.x,e.z,.8)||(S.badB.has(e)&&S.t-S.badB.get(e)<10))continue;
   const d=hyp(e.x-u.x,e.z-u.z);let sc=d-(S.sdB===e?3:0)-(e.hp<e.mx?2:0);
-  for(const m of S.mem.values())if(m.vis){const dd=hyp(e.x-m.x,e.z-m.z);if(dd<4)sc+=(4-dd)*1.2}
+  let bi=S.sdBias.get(e);if(bi==null){bi=rnd()*2.5;S.sdBias.set(e,bi)}sc+=bi;                        /* ボットごとの好み(全員が同じ箱に集まらない) */
+  for(const m of S.mem.values())if(m.vis||S.t-m.last<5){
+   const dd=hyp(e.x-m.x,e.z-m.z);if(dd<6.5)sc+=(6.5-dd)*(m.vis?2.6:1.2);                                  /* 敵が近くにいる箱は後回し */
+   if(m.vis&&m.e.ba&&m.e.ba.sdB===e)sc+=4}                                                            /* 敵が向かっている箱も後回し(ぶつかりたくない) */
   if(sc<bd){bd=sc;bb=e}}
  if(bb){
   S.sdB=bb;const d=hyp(bb.x-u.x,bb.z-u.z);
-  if(d<=R*.8&&(lob||los(u.x,u.z,bb.x,bb.z))){S.sdHold=true;S.sdBox=bb;return{x:u.x,z:u.z}}   /* 撃てる位置に着いた：止まって撃つ */
-  return{x:bb.x,z:bb.z}}
+  if(d<=R*.8&&(lob||losM(u.x,u.z,bb.x,bb.z))&&!S.sdBadSp.some(q=>S.t-q.t<20&&hyp(q.x-u.x,q.z-u.z)<.9)){   /* 撃てる位置に着いた(壁の角ぎりぎりでない)：止まって撃つ */
+   const pr=S.sdProg;
+   if(!pr||pr.b!==bb)S.sdProg={b:bb,hp:bb.hp,t:S.t};
+   else if(bb.hp<pr.hp-1){pr.hp=bb.hp;pr.t=S.t}
+   if(!S.sdProg||S.t-S.sdProg.t<6){S.sdHold=true;S.sdBox=bb;return{x:u.x,z:u.z}}
+   S.sdBadSp.push({x:u.x,z:u.z,t:S.t});if(S.sdBadSp.length>12)S.sdBadSp.shift();S.sdSp=null;S.sdProg=null}   /* 6秒撃っても箱が減らない：ここは撃てない場所。別の場所へ */
+  let sp=sdSpot(u,S,bb,R);
+  if(sp&&hyp(sp.x-u.x,sp.z-u.z)<.75){                                  /* 着いた(.45以内で「着いた」扱いになる)のに撃てない：この場所は捨てて別の場所へ */
+   S.sdBadSp.push({x:sp.x,z:sp.z,t:S.t});if(S.sdBadSp.length>12)S.sdBadSp.shift();S.sdSp=null;sp=sdSpot(u,S,bb,R)}
+  S.sdBg=sp?{x:sp.x,z:sp.z}:{x:bb.x,z:bb.z};return S.sdBg}
  S.sdB=null;
- /* ④ 安全地帯の中を探し歩く */
+ /* ④ 箱もキューブも無い：ときどきブッシュに隠れて待つ／それ以外は安全地帯の中を探し歩く */
  const Z=SDM.zone();
+ if(S.sdCamp){
+  if(S.t>S.sdCamp.until||SDM.inGas(S.sdCamp.x,S.sdCamp.z,2))S.sdCamp=null;
+  else if(hyp(S.sdCamp.x-u.x,S.sdCamp.z-u.z)<.6){S.sdHold=true;return{x:u.x,z:u.z}}
+  else return{x:S.sdCamp.x,z:S.sdCamp.z}}
  if(!S.pat||hyp(S.pat.x-u.x,S.pat.z-u.z)<1.8||S.t-S.patT>9||SDM.inGas(S.pat.x,S.pat.z,2)){
+  if(sdPhase()<2&&rnd()<SDB.camp*(1-S.sdAg)*1.4){                 /* ブッシュで待ち伏せ(攻撃的でない人ほどよく待つ) */
+   let cb=null,cs=-1e9;
+   for(const q of flood(u,10)){if(!inBush(q.x,q.z)||SDM.inGas(q.x,q.z,3)||isBad(S,q.x,q.z))continue;
+    const sc=-q.pl*.2+rnd()*2-hyp(q.x-Z.cx,q.z-Z.cz)*.05;if(sc>cs){cs=sc;cb=q}}
+   if(cb){S.sdCamp={x:cb.x,z:cb.z,until:S.t+6+rnd()*8};S.patT=S.t;return{x:cb.x,z:cb.z}}}
   for(let i=0;i<6;i++){
    const rx=(Z.x1-Z.x0)*.42,rz=(Z.z1-Z.z0)*.42,pt=snapOK(clamp(Z.cx+(rnd()*2-1)*rx,2.5,W-2.5),clamp(Z.cz+(rnd()*2-1)*rz,2.5,H-2.5));
    if(pt&&!isBad(S,pt.x,pt.z)){S.pat=pt;break}}
   if(!S.pat)S.pat={x:Z.cx,z:Z.cz};
   S.patT=S.t}
  return S.pat}
-/* 敵が見えていない時：射程内・射線の通るパワーボックスを撃つ(ついでに撃ちながら歩く)。スーパーは使わない */
+/* 敵を撃たない間：射程内・射線の通るパワーボックスを撃つ(歩きながらでも撃つ)。スーパーは使わない */
 function sdShootBox(u,S){
- let b=S.sdBox;
- if(!b||!b.alive){
-  b=null;let bd=1e9;const R=reach(u);
-  for(const e of SDM.boxes()){if(!e.alive)continue;const d=hyp(e.x-u.x,e.z-u.z);if(d<R*.9&&d<bd&&(u.c.a.lob||los(u.x,u.z,e.x,e.z))){bd=d;b=e}}}
+ const R=reach(u),lob=!!u.c.a.lob;let b=S.sdBox;
+ if(b&&(!b.alive||hyp(b.x-u.x,b.z-u.z)>R*.9||(!lob&&!los(u.x,u.z,b.x,b.z))))b=null;
+ if(!b){
+  let bd=1e9;
+  for(const e of SDM.boxes()){if(!e.alive)continue;const d=hyp(e.x-u.x,e.z-u.z);if(d<R*.9&&d<bd&&(lob||los(u.x,u.z,e.x,e.z))){bd=d;b=e}}}
  if(!b)return false;
- shootAt(u,S,{e:b,vx:0,vz:0,d:hyp(b.x-u.x,b.z-u.z),empty:false,shots:[]});
+ /* 箱との間にほかの人がいる時は撃たない(弾が当たって、いきなり撃ち合いになるのを防ぐ。人間も人の背中越しに箱は撃たない) */
+ const bx=b.x-u.x,bz=b.z-u.z,bl=hyp(bx,bz)||1;
+ for(const o of U){
+  if(o===u||o.isBox||!o.alive)continue;
+  const ox=o.x-u.x,oz=o.z-u.z,al=(ox*bx+oz*bz)/bl;
+  if(al<0||al>bl+.5)continue;
+  if(abs(ox*bz-oz*bx)/bl<.9)return false}
+ shootAt(u,S,{e:b,vx:0,vz:0,d:bl,empty:false,shots:[]});
  return true}
 function gemGoal(u,S){
  const L=S.L;
@@ -510,7 +663,11 @@ function gemGoal(u,S){
   if(sc<bs){bs=sc;best=q}}
  S.gemT=best;
  if(best)return{x:best.x,z:best.z};
- return{x:MX+(rnd()-.5)*2,z:MZ+(u.team?-1.5:1.5)}}
+ /* ジェムが1つも無い：中央で立ちっぱなしにならず、自陣側の中央付近を歩いて敵を探す(新しいジェムが出たら取りに行く) */
+  if(!S.pat||hyp(S.pat.x-u.x,S.pat.z-u.z)<1.2||S.t-S.patT>6){
+   const pt=snapOK(clamp(MX+(rnd()-.5)*8,2.5,W-2.5),MZ+(u.team?-1:1)*(.8+rnd()*2.8));
+   S.pat=pt||{x:MX,z:MZ};S.patT=S.t}
+  return S.pat}
 /* 殲滅：ジェムも金庫も無いので、敵を探して前へ出る。自陣の前→中央→敵陣の入口…とパトロールして、敵に出会ったら戦う(見失った敵は上の「見失った敵を探す」で追う) */
 function woGoal(u,S){
  const fwd=fwdOf(u),lx=MX+(u.si-1)*4.2;
@@ -557,14 +714,15 @@ function planTravel(u,S){
  if(S.unreach>S.t-1.2&&S.goal){markBad(S);S.pat=null;if(HS){S.hsP=null;S.hsD=null}S.unreach=-9;S.path=null}          /* 行ける所まで来たのに届かない目的地 → あきらめて別の所へ */
  const hp=huntPoint(u,S);
  if(hp&&isBad(S,hp.x,hp.z)){S.mem.delete(hp.m.e)}
- else if(hp&&(!HS||hsHuntOK(u,S,hp))){                                                        /* 見失った敵を探す */
-  S.goal={x:hp.x,z:hp.z};S.goalKind='hunt';S.mv='goal';
+ else if(hp&&(!HS||hsHuntOK(u,S,hp))&&(!SD||sdHuntOK(u,S,hp))){                              /* 見失った敵を探す(ソロBRは、戦っていた相手・撃ってきた相手・弱った敵だけ) */
+  S.goal={x:hp.x,z:hp.z};S.goalKind='hunt';S.mv='goal';S.sdHunting=1;
   const R=reach(u),d=hyp(hp.x-u.x,hp.z-u.z);
   if(d<1.8){S.huntT+=S.dtPlan;if(S.huntT>1.3){S.mem.delete(hp.m.e);S.huntT=0}}          /* 着いたのにいない → 探すのをやめる */
-  if(L.probe&&R>5.6&&hp.m.hideB&&d<R*.8&&(u.c.a.lob||los(u.x,u.z,hp.x,hp.z))){S.mv='hold';S.huntT+=S.dtPlan;if(S.huntT>3){S.mem.delete(hp.m.e);S.huntT=0}}   /* 射程内で止まって様子を見る */
+  if(L.probe&&R>5.6&&hp.m.hideB&&d<R*.8&&S.t>=S.brk&&(u.c.a.lob||los(u.x,u.z,hp.x,hp.z))){S.mv='hold';S.huntT+=S.dtPlan;if(S.huntT>3){S.mem.delete(hp.m.e);S.huntT=0}}   /* 射程内で止まって様子を見る */
   return}
- S.huntT=0;
- if(HS&&hsRest(u,S))return;                                                                   /* 強奪：体力が少ない → 下がって回復 */
+ S.huntT=0;S.sdHunting=0;
+ if(HS&&hsRest(u,S))return;
+ if(SD&&sdRest(u,S))return;                                                                   /* ソロBR：体力が少ない → 隠れて回復を待つ */                                                                   /* 強奪：体力が少ない → 下がって回復 */
  S.goal=SD?sdGoal(u,S):KO?koGoal2(u,S):HS?hsGoal(u,S):WO?woGoal(u,S):gemGoal(u,S);S.mv=(SD&&S.sdHold)?'hold':'goal';
  if(HS&&hsStrafe(u,S))return;                                                                 /* 強奪：金庫を撃ちながら少し左右に動く */
  /* 敵が見えていない道中：たまに足を止めて周りを見回す */
@@ -606,6 +764,16 @@ function bestCell(c,kind,S,u){
  if(S.goal&&S.goalKind===kind){const old=sc(c,{x:S.goal.x,z:S.goal.z,pl:hyp(S.goal.x-u.x,S.goal.z-u.z)});if(old>bs-1.2)return S.goal}   /* 今の目的地が十分良ければ変えない */
  return{x:best.x,z:best.z}}
 
+/* 体力が少なく、睨み合い・隠れっぱなしが続いた時：敵から離れて、見えない所まで下がる(そのまま動かなくならない)。下がれなければ false */
+function withdraw(u,S,e){
+ if(S.goalKind==='withdraw'&&S.goal&&S.t-S.wdT<3&&hyp(S.goal.x-u.x,S.goal.z-u.z)>.8){S.mv='goal';return true}
+ let best=null,bs=-1e9;
+ for(const q of flood(u,12)){
+  if(inGas(q.x,q.z,1.5)||isBad(S,q.x,q.z))continue;
+  const sc=min(hyp(q.x-e.x,q.z-e.z),16)-q.pl*.25+(hiddenM(e.x,e.z,q.x,q.z)?2:0)+(inBush(q.x,q.z)?.8:0)+rnd()*.6;
+  if(sc>bs){bs=sc;best=q}}
+ if(!best)return false;
+ S.mv='goal';S.goal={x:best.x,z:best.z};S.goalKind='withdraw';S.wdT=S.t;S.sneak=false;return true}
 function planCombat(u,S,T){                                   /* 壁に隠れて顔を出す／ヒット&アウェイ */
  const L=S.L,e=T.e,now=S.t,R=reach(u),a=u.c.a,lob=!!a.lob,short=R<=5.6;
  const d=max(.01,T.d),ux=(e.x-u.x)/d,uz=(e.z-u.z)/d,hpf=u.hp/u.mx,ammo=u.ammo*3/(u.c.a.am||3);
@@ -616,10 +784,11 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
   if(!((lob||los(u.x,u.z,e.x,e.z))&&d<=R*.7)){S.mv='goal';S.goal={x:e.x,z:e.z};S.goalKind='chase';S.ph='peek';return}
   if(S.sf<=0){S.sf=.3+rnd()*.5;S.side=-S.side||1}
   S.mv='steer';S.vec={x:-uz*S.side+ux*.25,z:ux*S.side+uz*.25};S.vk=.85;S.ph='peek';return}
+ if((S.push>S.t||S.t<S.brk)&&hpf<=rHp*.8&&withdraw(u,S,e)){S.ph='cover';return}   /* 体力が少ない：隠れっぱなしで動かなくならず、敵から離れて見えない所まで下がる */
  const emp=enemyEmpty(T,now);T.empty=emp;
  if(S.sf<=0){S.sf=.3+rnd()*.5;S.side=-S.side||1}
  /* ブッシュで待ち伏せ(近距離キャラ)：敵がこちらに気づいていないうちは動かず、射程に入ったら一気に攻める */
- if(L.ambush&&short&&!lob&&inBush(u.x,u.z)&&!vis(u,e)&&d>R+.6&&d<R+6.5&&ammo>=2&&hpf>rHp&&S.amb<4.5){S.mv='hold';S.amb+=S.dtPlan;return}
+ if(L.ambush&&short&&!lob&&inBush(u.x,u.z)&&!vis(u,e)&&d>R+.6&&d<R+6.5&&ammo>=2&&hpf>rHp&&S.amb<4.5&&S.t>=S.brk){S.mv='hold';S.amb+=S.dtPlan;return}
  /* フェーズ：peek(顔を出して撃つ) ⇔ cover(隠れて弾を溜める) */
  let ph=S.ph;
  if(ph==='peek'){
@@ -629,19 +798,22 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
   if(now-S.phT>.45&&ammo>=(a.en?.7:2)&&hpf>=rHp+.06&&S.hurt<u.mx*.1)ph='peek';
   else if(emp&&ammo>=1.5&&hpf>rHp)ph='peek';                  /* 敵が撃ち切った → 詰める */
   else if(now-S.phT>5||(d<lo&&ammo>=1))ph='peek'}
+ if(S.t<S.brk&&hpf>rHp*.8)ph='peek';                                  /* 立ち止まり防止の最中：隠れて待たずに出ていく */
  if(ph!==S.ph){S.ph=ph;S.phT=now;S.volley=0;S.volMax=2+(rnd()<.45?1:0)}
  const others=[];for(const m of S.mem.values())if(m!==T&&m.vis)others.push({x:m.e.x,z:m.e.z,r:(m.e.tf&&m.e.c.tf?m.e.c.tf.reach:m.e.c.a.rng)+1});
  const ctx={u,S,ex:e.x,ez:e.z,lo,hi,R,lob,others};
  if(ph==='cover'){
   const seen=los(e.x,e.z,u.x,u.z)||others.some(o=>hyp(u.x-o.x,u.z-o.z)<o.r&&los(o.x,o.z,u.x,u.z));
   const atCell=S.goalKind==='cover'&&S.goal&&hyp(S.goal.x-u.x,S.goal.z-u.z)<.55;
+  if(d>reach(e)+2.2&&now-S.hurtAt>1.8&&hpf>=rHp){                /* 敵の射程の外：隠れて待たずに、撃てる位置へ近づきながら弾を溜める(攻撃したあと敵が離れても止まらない) */
+    const c2=bestCell(ctx,'peek',S,u);if(c2&&hyp(c2.x-u.x,c2.z-u.z)>.6){S.mv='goal';S.goal=c2;S.goalKind='peek';return}}
   if(!seen||atCell){S.mv='hold';return}                         /* 隠れた(隠れ場所に着いた)。弾が溜まるまで待つ */
   const c=bestCell(ctx,'cover',S,u);
   if(c){S.mv='goal';S.goal=c;S.goalKind='cover'}else{S.mv='steer';S.vec={x:-ux-uz*S.side*.3,z:-uz+ux*S.side*.3};S.vk=1}
   return}
  const atkLos=lob||los(u.x,u.z,e.x,e.z);
  if(atkLos&&d>=lo&&d<=hi){                                    /* ここから撃てる */
-  if(coverNear(ctx,u.x,u.z)&&!lob){S.mv='hold'}               /* 角から覗いている位置：動かない */
+  if(coverNear(ctx,u.x,u.z)&&!lob&&S.t>=S.brk){S.mv='hold'}               /* 角から覗いている位置：動かない */
   else{S.mv='steer';S.vec={x:-uz*S.side,z:ux*S.side};S.vk=.7}  /* 左右に小さく動いて当たりにくく */
   return}
  if(atkLos&&d<lo&&!lob){S.mv='steer';S.vec={x:-ux-uz*S.side*.4,z:-uz+ux*S.side*.4};S.vk=1;return}   /* 近すぎ → 撃ちながら下がる */
@@ -654,7 +826,12 @@ function plan(u,S,T){
  if(KO&&inGas(u.x,u.z,1.2)){S.mv='goal';S.goal={x:MX,z:MZ};S.goalKind='gas';S.sneak=false;return}   /* 毒ガスが最優先 */
  if(SD&&inGas(u.x,u.z,SDM.CFG.botGasPad)){S.mv='goal';S.goal=SDM.safePoint(u);S.goalKind='gas';S.sneak=false;S.sdHold=false;return}   /* ソロバトルロイヤル：毒ガスの外にいる/迫っているなら、敵より先に安全地帯へ */
  if(T&&S.escape>S.t){S.mv='goal';S.goal=ownBase(u);S.goalKind='escape';S.sneak=false;return}
- if(SD&&T&&!sdEngaged(u,S,T))T=null;   /* ソロバトルロイヤル：射程の近くに来るまでは、箱とキューブを優先する(出撃直後に全員が撃ち合わないように) */
+ if(SD){                                                    /* ソロバトルロイヤル：見えた敵と「戦う／気にしない／避ける」を人間のように決める */
+  if(T){const dec=sdDecide(u,S,T);S.sdDec=dec;S.sdFight=dec==='fight';
+   if(dec==='avoid'){if(sdAvoid(u,S,T))return;S.sdDec='fight';S.sdFight=true}      /* 隠れる場所がなくて逃げきれない → 戦う */
+   else if(dec!=='fight')T=null}
+  else{S.sdFight=false;S.sdDec=null}
+  if(S.sdFight)S.sdFightT=S.t}
  if(HS){S.hsRole=hsRoleOf(u);if(T&&!hsEngaged(u,S,T))T=null}   /* 強奪：遠くに見えているだけの敵は追わず、金庫(攻め)／守りの動きを続ける */
  if(T){
   S.huntT=0;
@@ -672,6 +849,7 @@ function pathTo(u,S,g){
   let c=0;if(inGas(tx+.5,tz+.5,.8))c+=5;if(S.sneak&&inBush(tx+.5,tz+.5))c-=.3;
   if(!okc(tx+1,tz)||!okc(tx-1,tz)||!okc(tx,tz+1)||!okc(tx,tz-1))c+=.25;     /* 壁ぎわは少し遠回り扱い(角で引っかかりにくい道を選ぶ) */
   for(const a of S.av)if(S.t-a.t<6&&abs(tx+.5-a.x)<1.1&&abs(tz+.5-a.z)<1.1)c+=3;   /* さっき詰まった場所は避ける */
+  if(SD&&!S.sdFight&&S.mem.size)for(const m of S.mem.values()){if(!m.vis)continue;const dx=tx+.5-m.x,dz=tz+.5-m.z,dd=dx*dx+dz*dz;if(dd<20)c+=(4.5-Math.sqrt(dd))*1.2}   /* ソロBR：戦うつもりのない敵の近くは通らない(うっかり鉢合わせしない) */
   return c})}
 function remLen(u,P){let l=0,x=u.x,z=u.z;for(const p of P){l+=hyp(p.x-x,p.z-z);x=p.x;z=p.z}return l}
 function follow(u,S){
@@ -743,6 +921,11 @@ function move(u,S,dt){
  S.sk-=dt;if(S.sk<=0){S.sk=.5;watch(u,S)}
  drive(u,dt,vx,vz)}
 
+/* 立ち止まりっぱなし防止(全モード共通)：撃ってもいないのに、同じ場所に IDLE 秒いたら、隠れる・待つのをやめて動き出す(3秒間は待機系の行動を禁止) */
+const IDLE=2.8;
+function idleGuard(u,S){
+ if(hyp(u.x-S.ix,u.z-S.iz)>.45||S.t-S.lastShot<1.3||u.fz>0||u.lp||u.dash||u.kn||S.pause>S.t||S.t<S.brk){S.ix=u.x;S.iz=u.z;S.it=S.t;return}
+ if(S.t-S.it>IDLE){S.brk=S.t+3;S.it=S.t;S.tt=0;S.pat=null;S.path=null;S.sdCamp=null;S.sdRest=0;S.sdRP=null}}
 function runSmart(u,S,dt){
  const L=S.L;
  S.sf-=dt;
@@ -755,7 +938,8 @@ function runSmart(u,S,dt){
  const te=T?T.e:null;
  if(S.tt<=0||te!==S.lastT){S.tt=(L.cover?.35:.5)+rnd()*.15;S.lastT=te;plan(u,S,T)}
  move(u,S,dt);
- fire(u,S,dt,T)}
+ idleGuard(u,S);
+ fire(u,S,dt,SD&&!(S.sdFight||(S.sdDec==='avoid'&&S.t-S.hurtAt<2.5))?null:T)}   /* ソロBR：戦うと決めていない敵には撃たない(撃ち返す時だけ例外)。撃たない間は箱を撃つ */
 
 /* ---------- 入口 ---------- */
 function run(u,dt){

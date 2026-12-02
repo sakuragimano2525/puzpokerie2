@@ -137,8 +137,9 @@
       c.querySelector('.mcs').textContent = on ? '選択中' : '';
     });
     /* ソロバトルロイヤルはマルチプレイ(ルーム)では遊べないので、ルームのマップ選びでは出さない */
-    L.querySelectorAll('.mg[data-mode="sd"]').forEach(g => { g.style.display = roomMode !== null ? 'none' : ''; });
-    document.querySelectorAll('#msn .msi[data-mode="sd"]').forEach(b => { b.style.display = roomMode !== null ? 'none' : ''; });
+    /* マルチのルーム内でもソロバトルロイヤルのマップを選択できる */
+    L.querySelectorAll('.mg[data-mode="sd"]').forEach(g => { g.style.display = ''; });
+    document.querySelectorAll('#msn .msi[data-mode="sd"]').forEach(b => { b.style.display = ''; });
     const c = curEntry();
     document.querySelectorAll('#msn .msi').forEach(b => b.classList.toggle('on', b.dataset.mode === c.mode.id));
     const sel = L.querySelector('.mc.on');

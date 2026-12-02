@@ -17,7 +17,7 @@
 
   const CFG = {
     players: 10,          /* 参加人数(自分＋ボット) */
-    boxHp: 8000,          /* パワーボックスの体力 */
+    boxHp: 6000,          /* パワーボックスの体力 */
     boxR: 0.62,           /* パワーボックスの当たり判定の半径(マス) */
     cubesPerBox: 1,       /* 箱1つから出るパワーキューブの数 */
     cubeHp: 0.10,         /* キューブ1個ごとの体力アップ(元の体力に対する割合) */
@@ -77,74 +77,184 @@
   }
 
   /* ===================================================================== 3Dモデル */
-  function plateTex() {   /* 箱の側面：赤茶のプレートに黄色いイナズマ */
+  function plateTex() {   /* 箱の側面：茶色い四角いプレートに、うすいクリーム色のイナズマ */
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d');
-    x.fillStyle = '#5a1d12'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, 120, 120, 22) : x.rect(4, 4, 120, 120); x.fill();
-    x.fillStyle = '#c4381e'; x.beginPath(); x.roundRect ? x.roundRect(12, 12, 104, 104, 16) : x.rect(12, 12, 104, 104); x.fill();
-    const bolt = [[72, 14], [34, 70], [58, 70], [46, 116], [96, 52], [70, 52], [88, 14]];
-    x.lineJoin = 'round'; x.lineWidth = 7; x.strokeStyle = '#3a0e06';
+    x.fillStyle = '#4b1f0d'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, 120, 120, 14) : x.rect(4, 4, 120, 120); x.fill();
+    x.fillStyle = '#8b431d'; x.beginPath(); x.roundRect ? x.roundRect(12, 12, 104, 104, 9) : x.rect(12, 12, 104, 104); x.fill();
+    const bolt = [[72, 22], [36, 70], [58, 70], [48, 108], [92, 54], [70, 54], [86, 22]];
+    x.lineJoin = 'round'; x.lineWidth = 6; x.strokeStyle = '#3a1608';
     x.beginPath(); bolt.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.stroke();
-    x.fillStyle = '#ffd53a'; x.fill();
-    x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(72, 20); x.lineTo(50, 56); x.lineTo(60, 56); x.lineTo(78, 24); x.closePath(); x.fill();
+    x.fillStyle = '#ebe5d6'; x.fill();
+    x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.moveTo(72, 28); x.lineTo(52, 58); x.lineTo(61, 58); x.lineTo(77, 30); x.closePath(); x.fill();
     const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
   }
   function buildTpl() {
     if (TPL) return TPL;
+    /* 箱パーツ用 Q：このマップは照明が強い(合計およそ2倍)ので、ふつうの色だと白〜黄色に飛ぶ。
+       → 発光(e)を切る／光沢(gl)とふちの光(rim)をほぼ切る／色を暗めにする。まだ明るい時は BOX_DARK を小さく */
+    const BOX_DARK = .42;
+    /* ★軽量化：以前は箱1つにつき パーツ9個＋輪郭9個＋プレート3枚＝約25回の描画をしていた(箱44個で1000回以上)。
+       見た目はそのままに、パーツを「本体1つ・輪郭1つ・プレート1つ」の3つに結合して描画回数を約1/8にする。
+       ・色は頂点色(元の色×BOX_DARK)で表現。ライティング・ふちの光は元と同じ材質(tmat)をそのまま使う
+       ・輪郭は、元のシェーダーが「法線方向に w だけ押し出す」処理だったので、その位置を最初から結合ジオメトリに焼き込む */
     const root = new T.Group(), body = new T.Group(); root.add(body);
-    Q(body, gB(.92, .6, .92, .1), 0xf29a3c, 0, .3, 0, { e: .08 });                 /* 木箱の本体(オレンジ) */
-    Q(body, gB(.99, .13, .99, .05), 0xb85c1a, 0, .09, 0, { ol: .02 });             /* 下の帯 */
-    Q(body, gB(1.0, .24, 1.0, .08), 0xe85d2a, 0, .72, 0, { e: .1 });                /* ふた */
-    Q(body, gB(.27, .32, 1.05, .06), 0xff8cb8, 0, .72, 0, { e: .12, ol: .025 });   /* ピンクの帯(ふたをまたぐ) */
-    Q(body, gD(.13, .2, .04, 14), 0xff6fa6, 0, .58, .53, { r: [Math.PI / 2, 0, 0], e: .1, ol: .02 });   /* 錠前 */
-    Q(body, gT(.075, .026), 0xffc0da, 0, .69, .53, { e: .1, ol: .015 });
-    const tx = plateTex();
-    [[0, 0, .462], [Math.PI / 2, .462, 0], [-Math.PI / 2, -.462, 0]].forEach(([ry, px, pz]) => {   /* 前(+z)と左右(±x)にイナズマのプレート */
-      const m = new T.Mesh(new T.PlaneGeometry(.5, .5), new T.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
-      m.position.set(px, .3, pz); m.rotation.y = ry;
-      body.add(m);
+    /* 足もとの赤い輪(箱のまわりを赤いサークルで示す) */
+    const ringM = new T.MeshBasicMaterial({ color: 0xff5f58, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const ring = new T.Mesh(new T.CircleGeometry(1.0, 36).rotateX(-Math.PI / 2), ringM);
+    ring.position.y = .035; ring.renderOrder = 1; root.add(ring);
+    const ringE = new T.Mesh(new T.RingGeometry(.9, 1.0, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff4a46, transparent: true, opacity: .22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    ringE.position.y = .04; ringE.renderOrder = 2; root.add(ringE);
+    const PARTS = [];   /* [ジオメトリ, 色, x, y, z, 輪郭の太さ(0=なし)] */
+    const QB = (g, c, x, y, z, ol) => PARTS.push([g, c, x, y, z, ol == null ? .03 : ol]);
+    QB(gB(.92, .6, .92, .1), 0xf29a3c, 0, .3, 0);                 /* 木箱の本体(オレンジ) */
+    QB(gB(.99, .13, .99, .05), 0xb85c1a, 0, .09, 0, .02);         /* 下の帯 */
+    QB(gB(1.0, .24, 1.0, .08), 0xe8782f, 0, .72, 0);              /* ふた */
+    QB(gB(1.07, .3, .27, .06), 0xf59ac0, .0, .74, .14, .025);     /* ピンクの帯(ふたを左右にまたぐ) */
+    QB(gB(.07, .56, .27, .03), 0xf59ac0, .505, .46, .14, .02);    /* 帯が箱の右側面へ垂れる */
+    QB(gB(.07, .56, .27, .03), 0xf59ac0, -.505, .46, .14, .02);   /* 帯が箱の左側面へ垂れる */
+    QB(gB(.27, .25, .1, .04), 0xf3a9cb, 0, .6, .545, .02);        /* 錠前(本体) */
+    QB(gT(.075, .026), 0xffd0e3, 0, .77, .54, .015);              /* 錠前(つる) */
+    QB(gB(.06, .11, .02, .01), 0x9a4a68, 0, .6, .6, 0);           /* 錠前(かぎ穴) */
+    /* 結合：dst に (位置+色) と (輪郭用の押し出し済み位置) を溜める */
+    const mk = () => ({ p: [], n: [], c: [], i: [], v: 0 });
+    const MB = mk(), MO = mk(), col = new T.Color();
+    const addG = (D, g, x, y, z, w, rgb) => {
+      const P = g.attributes.position, N = g.attributes.normal, I = g.index, base = D.v;
+      for (let k = 0; k < P.count; k++) {
+        let px = P.getX(k), py = P.getY(k), pz = P.getZ(k);
+        const nx = N.getX(k), ny = N.getY(k), nz = N.getZ(k);
+        if (w) { const l = Math.hypot(nx, ny, nz) || 1; px += nx / l * w; py += ny / l * w; pz += nz / l * w; }
+        D.p.push(px + x, py + y, pz + z); D.n.push(nx, ny, nz);
+        if (rgb) D.c.push(rgb.r, rgb.g, rgb.b);
+      }
+      for (let k = 0; k < I.count; k++) D.i.push(I.getX(k) + base);
+      D.v += P.count;
+    };
+    const toGeo = (D, withColor) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(D.p, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(D.n, 3));
+      if (withColor) g.setAttribute('color', new T.Float32BufferAttribute(D.c, 3));
+      g.setIndex(D.v > 65000 ? new T.Uint32BufferAttribute(D.i, 1) : new T.Uint16BufferAttribute(D.i, 1));
+      return g;
+    };
+    PARTS.forEach(([g, c, x, y, z, ol]) => {
+      col.setHex(c).multiplyScalar(BOX_DARK);
+      addG(MB, g, x, y, z, 0, col);
+      if (ol) addG(MO, g, x, y, z, ol, null);
     });
-    const pg = new T.PlaneGeometry(1, 1); pg.translate(.5, 0, 0);
+    const bm = tmat(0xffffff, { e: 0, gl: 0, rim: .04 }); bm.vertexColors = true;
+    const bodyMesh = new T.Mesh(toGeo(MB, true), bm); bodyMesh.castShadow = true; body.add(bodyMesh);
+    const olMat = new T.MeshBasicMaterial({ color: 0x160a24, side: T.BackSide }); olMat.userData.ol = 1;
+    body.add(new T.Mesh(toGeo(MO, false), olMat));
+    const tx = plateTex();
+    const pm = new T.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }), PL = { p: [], n: [], c: [], i: [], v: 0 };
+    [[0, 0, .462], [Math.PI / 2, .462, 0], [-Math.PI / 2, -.462, 0]].forEach(([ry, px, pz]) => {   /* 前(+z)と左右(±x)にイナズマのプレート */
+      const g = new T.PlaneGeometry(.5, .5), o = new T.Object3D();
+      o.position.set(px, .3, pz); o.rotation.y = ry; o.updateMatrix(); g.applyMatrix4(o.matrix);
+      const P = g.attributes.position, N = g.attributes.normal, U2 = g.attributes.uv, base = PL.v;
+      for (let k = 0; k < P.count; k++) { PL.p.push(P.getX(k), P.getY(k), P.getZ(k)); PL.n.push(N.getX(k), N.getY(k), N.getZ(k)); PL.c.push(U2.getX(k), U2.getY(k)); }
+      for (let k = 0; k < g.index.count; k++) PL.i.push(g.index.getX(k) + base);
+      PL.v += P.count;
+    });
+    const pg = new T.BufferGeometry();
+    pg.setAttribute('position', new T.Float32BufferAttribute(PL.p, 3));
+    pg.setAttribute('normal', new T.Float32BufferAttribute(PL.n, 3));
+    pg.setAttribute('uv', new T.Float32BufferAttribute(PL.c, 2));
+    pg.setIndex(new T.Uint16BufferAttribute(PL.i, 1));
+    body.add(new T.Mesh(pg, pm));
     TPL = {
-      model: root, pg,
-      hlG: new T.BoxGeometry(1.04, .98, 1.04),
-      bgM: new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .6, depthTest: false }),
-      fgM: new T.MeshBasicMaterial({ color: 0x9bff4a, depthTest: false })
+      model: root,
+      hlG: new T.BoxGeometry(1.04, .98, 1.04)
     };
     return TPL;
+  }
+  /* 箱のHP表示：上に白い数字、下に「赤(残り)＋紺(減った分)」の丸いバー。数字が変わった時だけ描き直す */
+  function rrect(x, a, b, w, h, r, c) {
+    r = Math.min(r, w / 2, h / 2); x.fillStyle = c; x.beginPath(); x.moveTo(a + r, b);
+    x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r);
+    x.closePath(); x.fill();
+  }
+  function drawBoxHp(e) {
+    const n = Math.max(0, Math.ceil(e.hp));
+    if (e.hk === n) return; e.hk = n;
+    const x = e.hcv.getContext('2d'), W = 144, L = 56, Y = 68, H = 28, hr = clamp(e.hp / e.mx, 0, 1);
+    x.clearRect(0, 0, 256, 128);
+    rrect(x, L, Y, W, H, 12, '#141432');                       /* 濃い縁 */
+    rrect(x, L + 3, Y + 3, W - 6, H - 6, 9, '#2a2a56');        /* 減った分(紺) */
+    if (hr > 0) {
+      const w = Math.max(18, (W - 6) * hr);
+      rrect(x, L + 3, Y + 3, w, H - 6, 9, '#d3243a');          /* 残りHP(赤) */
+      rrect(x, L + 8, Y + 5, Math.max(8, w - 10), 6, 3, 'rgba(255,255,255,.3)');   /* ツヤ */
+    }
+    x.font = '900 40px MiSans,system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.lineWidth = 8; x.strokeStyle = '#14122a'; x.strokeText(n, 128, Y - 11);
+    x.fillStyle = '#ffffff'; x.fillText(n, 128, Y - 11);
+    e.htx.needsUpdate = true;
   }
   function mkBox(tx, tz) {
     const P = buildTpl(), root = P.model.clone(true);
     root.position.set(tx + .5, 0, tz + .5);
     const hl = new T.Mesh(P.hlG, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
-    hl.position.y = .48; root.add(hl);
-    const hb = new T.Group(), bg = new T.Mesh(P.pg, P.bgM), fg = new T.Mesh(P.pg, P.fgM);
-    bg.scale.set(1.2, .17, 1); bg.position.x = -.6; fg.scale.set(1.1, .11, 1); fg.position.set(-.55, 0, .01); bg.renderOrder = 9; fg.renderOrder = 10;
-    hb.add(bg, fg); hb.position.y = 1.55; hb.visible = false; root.add(hb);
+    hl.position.y = .48; hl.visible = false; root.add(hl);   /* 光っていない間は描かない(透明でも描画回数に数えられるため) */
+    const hcv = document.createElement('canvas'); hcv.width = 256; hcv.height = 128;
+    const htx = new T.CanvasTexture(hcv); htx.encoding = T.sRGBEncoding;
+    const hsp = new T.Sprite(new T.SpriteMaterial({ map: htx, transparent: true, depthTest: false, toneMapped: false }));
+    hsp.scale.set(2.4, 1.2, 1); hsp.renderOrder = 10;        /* 1px＝0.009375 → バーの幅144px＝約1.35マス */
+    const hb = new T.Group(); hb.add(hsp); hb.position.y = 1.45; hb.visible = false; root.add(hb);
     gs.add(root);
-    return {
+    const e = {
       isBox: true, team: -1, alive: true, x: tx + .5, z: tz + .5, tx, tz, hp: CFG.boxHp, mx: CFG.boxHp,
       c: { n: 'パワーボックス', hr: CFG.boxR, hv: 1, sc: 1, id: -1, a: { rng: 0 }, s: {} },
-      root, hl, hb, fg, hf: 0, rem: false, lp: null, cc: null, rsh: 0, bf: null, fz: 0, rv: 0, vf: 0, q: [], stt: { k: 0, d: 0, dm: 0, hl: 0 }, gems: 0, sup: 0
+      root, hl, hb, fg: { scale: { x: 1 } }, hcv, htx, hsp, hk: -1, hf: 0, rem: false, lp: null, cc: null, rsh: 0, bf: null, fz: 0, rv: 0, vf: 0, q: [], stt: { k: 0, d: 0, dm: 0, hl: 0 }, gems: 0, sup: 0
     };
+    drawBoxHp(e);
+    return e;
+  }
+  function cubeFaceTex() {   /* キューブの面：濃い緑のくぼみに、黄色いイナズマ(ふちはこげ茶がかった橙) */
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    rrect(x, 4, 4, 120, 120, 24, '#0c4a22');
+    rrect(x, 11, 11, 106, 106, 18, '#1c8f47');
+    rrect(x, 11, 11, 106, 40, 18, 'rgba(255,255,255,.10)');   /* 上側をほんの少し明るく */
+    const bolt = [[74, 16], [34, 70], [58, 70], [46, 114], [96, 52], [70, 52], [88, 16]];
+    x.lineJoin = 'round'; x.lineWidth = 8; x.strokeStyle = '#a45e0a';
+    x.beginPath(); bolt.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.stroke();
+    x.fillStyle = '#ffd62e'; x.fill();
+    x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.moveTo(74, 24); x.lineTo(52, 58); x.lineTo(61, 58); x.lineTo(79, 27); x.closePath(); x.fill();
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
   }
   function buildCubeTpl() {
     if (CTPL) return CTPL;
-    const g = new T.Group();
-    Q(g, gB(.36, .36, .36, .07), 0x9a46ff, 0, 0, 0, { e: .7, ol: .022 });
-    Q(g, gB(.2, .2, .2, .04), 0xe9c6ff, 0, 0, 0, { e: 1, ol: 0 });
-    g.rotation.set(.62, 0, .42);
+    const g = new T.Group(), k = new T.Group(); g.add(k);       /* g＝くるくる回る / k＝ななめに傾ける(ゆらゆら動かす) */
+    Q(k, gB(.42, .42, .42, .1), 0x3acd6b, 0, 0, 0, { e: .4, ol: .024 });     /* 緑の角丸キューブ */
+    const fm = new T.MeshBasicMaterial({ map: cubeFaceTex(), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const pg = new T.PlaneGeometry(.25, .25), h = .214;
+    /* [回転x, 回転y, 位置x, 位置y, 位置z] ＝ 前・後ろ・右・左・上・下 の6つの面すべてにイナズマ */
+    [[0, 0, 0, 0, h], [0, Math.PI, 0, 0, -h], [0, Math.PI / 2, h, 0, 0], [0, -Math.PI / 2, -h, 0, 0], [-Math.PI / 2, 0, 0, h, 0], [Math.PI / 2, 0, 0, -h, 0]].forEach(([rx, ry, px, py, pz]) => {
+      const m = new T.Mesh(pg, fm);
+      m.rotation.set(rx, ry, 0); m.position.set(px, py, pz);
+      k.add(m);
+    });
+    k.rotation.set(.62, 0, .42);
+    const soft = softTex();
     CTPL = {
       model: g,
-      ringG: new T.CircleGeometry(.46, 20).rotateX(-Math.PI / 2),
-      ringM: new T.MeshBasicMaterial({ color: 0xc27cff, transparent: true, opacity: .38, depthWrite: false })
+      glowM: new T.SpriteMaterial({ map: soft, color: 0xe4ff3a, transparent: true, opacity: .6, blending: T.AdditiveBlending, depthWrite: false }),   /* まわりの黄緑のひかり */
+      flatG: new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      shM: new T.MeshBasicMaterial({ map: soft, color: 0x3a1a08, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),   /* 足もとの影 */
+      gnM: new T.MeshBasicMaterial({ map: soft, color: 0xd6ff3c, transparent: true, opacity: .38, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })   /* 地面にうつる黄緑のひかり */
     };
     return CTPL;
   }
   function mkCube() {
     const P = buildCubeTpl(), m = new T.Group(), c = P.model.clone(true);
     m.add(c); m.userData.c = c;
-    const r = new T.Mesh(P.ringG, P.ringM); r.position.y = -.5; m.add(r);   /* 足もとの光の輪 */
+    const gl = new T.Sprite(P.glowM); gl.scale.set(1.5, 1.5, 1); gl.renderOrder = 5; m.add(gl); m.userData.gl = gl;
+    const sh = new T.Group(), s1 = new T.Mesh(P.flatG, P.shM), s2 = new T.Mesh(P.flatG, P.gnM);
+    s1.scale.set(.75, 1, .75); s1.renderOrder = 1; s2.scale.set(1.7, 1, 1.7); s2.renderOrder = 2;
+    sh.add(s2, s1); m.add(sh); m.userData.sh = sh; m.userData.s1 = s1;     /* 地面に置く部分(キューブが上下しても地面についたまま) */
     return m;
   }
 
@@ -160,7 +270,7 @@
     u.mx += add; u.hp += add;           /* 最大体力が増え、その分だけ回復する(本家と同じ) */
     u.gems = u.cubes;                   /* 名前の上のバッジ(ジェムの表示を流用) */
     gs.remove(q.m); CUBES.splice(i, 1);
-    snd('gem', u.x, u.z); fx(u.x, 1, u.z, 0xd08aff, 8);
+    snd('gem', u.x, u.z); fx(u.x, 1, u.z, 0x7dff6a, 8); fx(u.x, 1.1, u.z, 0xffe14a, 4);
     if (u.isP) S.cubeBump = .4;
   }
   function cubeStep(dt) {
@@ -170,8 +280,13 @@
       if (solid(nx, q.z)) q.vx *= -.4; else q.x = nx;
       if (solid(q.x, nz)) q.vz *= -.4; else q.z = nz;
       const f = 1 - 3 * dt; q.vx *= f; q.vz *= f;
-      q.m.position.set(q.x, .55 + Math.sin(tm * 3 + q.o) * .1, q.z);
-      q.m.userData.c.rotation.y += dt * 2.2;
+      const by = .55 + Math.sin(tm * 3 + q.o) * .1, ud = q.m.userData;
+      q.m.position.set(q.x, by, q.z);
+      ud.c.rotation.y += dt * 2.2;                                         /* くるくる回る */
+      ud.c.children[0].rotation.x = .62 + Math.sin(tm * 2.2 + q.o) * .16;  /* ゆらゆら傾く */
+      ud.sh.position.y = .04 - by;                                         /* 影とひかりは地面に置いたまま */
+      const sk = 1 - (by - .55) * .8; ud.s1.scale.set(.75 * sk, 1, .75 * sk);   /* 高い時は影が小さく */
+      const gk = 1.5 + Math.sin(tm * 4 + q.o) * .1; ud.gl.scale.set(gk, gk, 1);  /* ひかりがゆっくり脈打つ */
     }
     for (const u of U) {
       if (u.isBox || !u.alive || u.rem) continue;
@@ -194,8 +309,7 @@
     const hp0 = e.hp;
     e.hp -= d; e.hf = .16;
     if (o && !o.rem && o.stt) {
-      o.stt.dm += Math.max(0, Math.min(d, hp0));
-      if (!nc) o.sup = Math.min(100, o.sup + (h ? 100 / o.c.sch : d * chr(o.c)));   /* 箱を壊してもスーパーは溜まる(本家と同じ) */
+      o.stt.dm += Math.max(0, Math.min(d, hp0));   /* 箱を攻撃してもスーパー(ウルト)は溜まらない(ダメージ記録だけ残す) */
     }
     if (o === P0 && d >= 1) dnum(e, d);
     if (tm - S.hit > .09) { S.hit = tm; snd('hit', e.x, e.z); }
@@ -218,13 +332,13 @@
         e.hf = Math.max(0, e.hf - dt);
         const k = e.hf / .16;
         e.root.scale.set(1 + .1 * k, 1 - .09 * k, 1 + .1 * k);
-        e.hl.material.opacity = k * .55;
+        e.hl.material.opacity = k * .3;
+        e.hl.visible = e.hf > 0;
       }
       const dmgd = e.hp < e.mx;
-      if (dmgd) {
+      if (dmgd) {                                  /* ダメージを受けたらHP(数字＋バー)を出す */
         if (!e.hb.visible) e.hb.visible = true;
-        e.hb.quaternion.copy(cam.quaternion);
-        e.fg.scale.x = 1.1 * Math.max(0, e.hp / e.mx);
+        drawBoxHp(e);
       }
     }
   }
@@ -370,21 +484,25 @@
     S.leaving = true;
     sfx('cli', .9); bgm('menu', .6);
     hideResult();
+    /* マルチのソロBRは結果画面から同じルームへ戻す。通常のソロ戦だけホームへ戻る */
+    const toRoom = !!(MPG.on && !MPG.dropped && window.MRUI && MRUI.canReturn && MRUI.canReturn());
+    if (MPG.on) { if (toRoom) MPG.toLobby(); else MPG.leave(); }
     try { resetWorld(); } catch (e) { console.error(e); location.reload(); return; }
     RS.ph = 0; S.leaving = false;
-    setPv(sel); setView('home');
+    setPv(sel);
+    if (toRoom) { try { MRUI.returnToRoom(); } catch (e) { console.error(e); setView('home'); } }
+    else setView('home');
   }
 
   /* ===================================================================== 画面(HUD・結果) */
-  const CUBE_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 10v12L16 29 4 22V10z" fill="#9a46ff" stroke="#1b0a33" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 3 28 10 16 17 4 10z" fill="#d9b0ff"/><path d="M16 17v12" stroke="#1b0a33" stroke-width="2"/><path d="M17.5 8l-4 5h3l-1.5 5 5-6.5h-3z" fill="#fff4a8" stroke="#6a2bc0" stroke-width=".8" stroke-linejoin="round"/></svg>';
+  const CUBE_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 10v12L16 29 4 22V10z" fill="#3acd6b" stroke="#0b2a14" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 3 28 10 16 17 4 10z" fill="#8ff0a8"/><path d="M16 17v12" stroke="#0b2a14" stroke-width="2"/><path d="M17.5 8l-4 5h3l-1.5 5 5-6.5h-3z" fill="#ffd62e" stroke="#a45e0a" stroke-width=".8" stroke-linejoin="round"/></svg>';
   function mkUI() {
     if (S.ui) return;
     const h = $('#hud'); if (!h) return;
     const d = document.createElement('div'); d.id = 'sdh';
-    d.innerHTML = '<div id="sdp"><i>' + RIC.skull + '</i><b class="tx">10</b></div>' +
-      '<div id="sdc"><i>' + CUBE_SVG + '</i><b class="tx">0</b><small class="tx"></small></div><div id="sdg"></div>';
+    d.innerHTML = '<div id="sdp"><span class="tx">生存者：</span><b class="tx">10</b></div><div id="sdg"></div>';
     h.appendChild(d);
-    S.ui = { el: d, p: d.querySelector('#sdp b'), pw: d.querySelector('#sdp'), c: d.querySelector('#sdc b'), cw: d.querySelector('#sdc'), cs: d.querySelector('#sdc small'), g: d.querySelector('#sdg'), lp: -1, lc: -1, lg: -1 };
+    S.ui = { el: d, p: d.querySelector('#sdp b'), pw: d.querySelector('#sdp'), g: d.querySelector('#sdg'), lp: -1, lg: -1 };
   }
   function ensureResUI() {
     let el = document.getElementById('sdr');
@@ -398,13 +516,6 @@
   function hudUpdate() {
     const U0 = S.ui; if (!U0) return;
     if (U0.lp !== S.left) { U0.lp = S.left; U0.p.textContent = S.left; U0.pw.classList.remove('pop'); void U0.pw.offsetWidth; U0.pw.classList.add('pop'); }
-    const c = P0.cubes || 0;
-    if (U0.lc !== c) {
-      U0.lc = c; U0.c.textContent = c;
-      U0.cs.textContent = c ? '体力・ダメージ +' + Math.round(c * CFG.cubeHp * 100) + '%' : '';
-      U0.cw.classList.toggle('on', c > 0);
-      U0.cw.classList.remove('pop'); void U0.cw.offsetWidth; U0.cw.classList.add('pop');
-    }
     const ing = P0.alive && inGas(P0.x, P0.z, 0) ? 1 : 0;
     if (U0.lg !== ing) { U0.lg = ing; U0.g.classList.toggle('on', !!ing); }
   }
@@ -416,16 +527,17 @@
   /* startGame() から：10人を作る(自分＋ボット9人。全員が別々のチーム＝全員が敵) */
   function units() {
     resetState();
-    const spawns = shuffle([...SDSP.keys()]).slice(0, CFG.players);
+    const spawns = MPG.on ? [...SDSP.keys()].slice(0, CFG.players) : shuffle([...SDSP.keys()]).slice(0, CFG.players);
     while (spawns.length < CFG.players) spawns.push(spawns[spawns.length % Math.max(1, SDSP.length)] || 0);
-    const pool = shuffle([...CH.keys()].filter(i => i !== sel));
-    P0 = mkUnit(sel, 0, spawns[0], true);
-    for (let k = 1; k < CFG.players; k++) mkUnit(pool[(k - 1) % pool.length], k, spawns[k]);
+    if (MPG.on) MPG.makeUnits();
+    else { const pool = shuffle([...CH.keys()].filter(i => i !== sel)); P0 = mkUnit(sel, 0, spawns[0], true); for (let k = 1; k < CFG.players; k++) mkUnit(pool[(k - 1) % pool.length], k, spawns[k]); }
     U.forEach((u, i) => {
       const f = freeCell(u.x, u.z);
       u.x = f.x; u.z = f.z; u.pk = { x: f.x, z: f.z }; u.root.position.set(f.x, 0, f.z);
       u.dir = Math.atan2(H / 2 - u.z, W / 2 - u.x);
-      u.pn = i ? 'ボット' + i : 'あなた'; u.cubes = 0; u.bhp = u.c.hp;
+      const slot = MPG.on ? u.slot : i;
+      u.pn = slot === (MPG.on ? MPG.slot : 0) ? 'あなた' : (MPG.on && MPG.cfg[slot] && !MPG.cfg[slot].bot ? MPG.cfg[slot].name : 'ボット' + (slot + 1));
+      u.cubes = 0; u.bhp = u.c.hp;
     });
     buildBoxes();
     buildGas();
@@ -454,7 +566,7 @@
   /* 試合が終わってホームに戻る時、全部片づける(resetWorld の先頭から) */
   function clear() {
     for (let i = U.length - 1; i >= 0; i--) if (U[i].isBox) U.splice(i, 1);
-    for (const b of BOXES) { if (b.root.parent) b.root.parent.remove(b.root); b.hl.material.dispose(); }
+    for (const b of BOXES) { if (b.root.parent) b.root.parent.remove(b.root); b.hl.material.dispose(); b.htx.dispose(); b.hsp.material.dispose(); }
     BOXES.length = 0;
     for (const q of CUBES) gs.remove(q.m);
     CUBES.length = 0;

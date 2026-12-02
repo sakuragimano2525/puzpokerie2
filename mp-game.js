@@ -32,7 +32,7 @@
   M.begin = function (n, game) {
     net = n; M.net = n; cfg = game.cfg; M.cfg = cfg;
     myS = cfg.findIndex(e => e.pid === n.pid);
-    myT = myS < 3 ? 0 : 1; flip = myT === 1;
+    myT = SD ? myS : (myS < 3 ? 0 : 1); flip = !SD && myT === 1;
     M.slot = myS; M.myT = myT;
     M.t0 = game.t0; M.bt0 = game.t0 + 4400;      // 4.4秒 = イントロの長さ
     M.rt0 = M.bt0; M.rts = 0; M.rrT = 0; M.rrL = 0;
@@ -74,14 +74,15 @@
   M.isHost = () => !!net && M.hostPid === net.pid;
 
   M.makeUnits = function () {
+    const count = cfg.length;
     const order = [myS];
-    for (let s = 0; s < 6; s++) if (s !== myS && (s < 3 ? 0 : 1) === myT) order.push(s);
-    for (let s = 0; s < 6; s++) if ((s < 3 ? 0 : 1) !== myT) order.push(s);
+    if (SD) { for (let s = 0; s < count; s++) if (s !== myS) order.push(s); }
+    else { for (let s = 0; s < count; s++) if (s !== myS && (s < 3 ? 0 : 1) === myT) order.push(s); for (let s = 0; s < count; s++) if ((s < 3 ? 0 : 1) !== myT) order.push(s); }
     M.U = {};
     order.forEach(s => {
-      const e = cfg[s], t = (s < 3 ? 0 : 1) === myT ? 0 : 1;
+      const e = cfg[s], t = SD ? s : ((s < 3 ? 0 : 1) === myT ? 0 : 1);
       const ci = Math.max(0, Math.min(CH.length - 1, e.ch | 0));
-      const u = mkUnit(ci, t, s % 3, s === myS);
+      const u = mkUnit(ci, t, SD ? s : s % 3, s === myS);
       u.slot = s;
       u.pn = e.name;                                    // VSカットイン・結果画面の名前（自分もプロフィールの名前）
       if (!e.bot) {                                     // 人間：頭上の名前と名前の色
@@ -91,7 +92,7 @@
       if (s === myS) P0 = u;
       u.rem = ownerPid(s) !== net.pid;
       if (u.rem) {
-        const p = canonSpawn(s);
+        const p = SD ? spawn(s, s) : canonSpawn(s);
         u.x = cX(p.x); u.z = cZ(p.z);
         u.root.position.set(u.x, 0, u.z);
       }
