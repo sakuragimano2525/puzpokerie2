@@ -62,7 +62,9 @@ function AMX(u){return u.c.a.am||3}   /* 最大弾数(通常は3。チャーリ�
 /* ---------- 設定(ホーム右上の歯車)：解像度 / アンチエイリアス / 影 / マップ先読み ----------
    各項目 0=低 1=中 2=高(最高・初期値＝従来と同じ画質)。端末ごとに localStorage('gemrush_cfg') へ保存。
    解像度とマップ先読みはすぐ反映。アンチエイリアスと影は描画の作り直しが必要なので、変更したら再読み込みして反映する(settings.js)。 */
-const GCFG=(()=>{const K='gemrush_cfg',D={res:2,aa:2,sh:2,pl:2},rd=()=>{const c={...D};try{const o=JSON.parse(localStorage.getItem(K));if(o)for(const k in D){const v=+o[k];if(v===0||v===1||v===2)c[k]=v}}catch(e){}return c},boot=rd();let cur={...boot};
+const GCFG=(()=>{const K='gemrush_cfg',IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+ /* iPhone/iPad は Safari のメモリ上限が厳しく、初期値が全部「高」だと起動直後に落ちて「問題が繰り返し起きました」になる。→ 初めて開く時は軽め(解像度75%・AAなし・軽い影・先読みなし)から始める。設定画面で上げられる */
+ D=IOS?{res:1,aa:0,sh:1,pl:0}:{res:2,aa:2,sh:2,pl:2},rd=()=>{const c={...D};try{const o=JSON.parse(localStorage.getItem(K));if(o)for(const k in D){const v=+o[k];if(v===0||v===1||v===2)c[k]=v}}catch(e){}return c},boot=rd();let cur={...boot};
  return{K,D,boot,get:k=>cur[k],set(k,v){cur[k]=v;try{localStorage.setItem(K,JSON.stringify(cur))}catch(e){}},sync(){cur=rd()},need:()=>cur.aa!==boot.aa||cur.sh!==boot.sh}})();
 /* 解像度：描画サイズの倍率(低50% / 中75% / 高100%)。100%は従来の min(devicePixelRatio,1.75)。影：中=軽い影(1024) 高=従来(2048・なめらか) 低=なし */
 const RESM=[.5,.75,1],prOf=()=>Math.round(Math.min(devicePixelRatio||1,1.75)*RESM[GCFG.get('res')]*100)/100,

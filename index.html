@@ -181,10 +181,19 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
  var P=new URLSearchParams(Q),first=P.get('map');
  var lim,KEEP,PQ=P.get('preload');
  /* 先読み数は設定(ホーム右上の歯車)で決める：高=全マップ(ブロスタ本家のようにすぐ切り替わる) / 中=1つ / 低=しない。?preload=数 で直接指定も可 */
- function pol(){var pl=2;try{var o=JSON.parse(localStorage.getItem('gemrush_cfg')||'{}');if(o.pl===0||o.pl===1)pl=o.pl}catch(e){}
+ /* iPhone/iPad：メモリが厳しいので先読みの初期値は「しない」、「たくさん」にしても同時に持つフレームは最大2つまで(script.js の GCFG と同じ判定) */
+ var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ /* 落ちループ防止：前回の起動が最後まで安定しないまま終わっていたら(Safariが強制終了した)、画質を最低にして起動し直す。
+    起動から30秒たつか、ふつうにページを閉じたら印を消す */
+ (function(){var BK='gemrush_boot',clr=function(){try{localStorage.removeItem(BK)}catch(e){}};
+  try{var t=+localStorage.getItem(BK)||0;
+   if(t&&Date.now()-t<300000)localStorage.setItem('gemrush_cfg',JSON.stringify({res:0,aa:0,sh:0,pl:0}));
+   localStorage.setItem(BK,String(Date.now()))}catch(e){}
+  setTimeout(clr,30000);addEventListener('pagehide',clr)})();
+ function pol(){var pl=IOS?0:2;try{var o=JSON.parse(localStorage.getItem('gemrush_cfg')||'{}');if(o.pl===0||o.pl===1||o.pl===2)pl=o.pl}catch(e){}
   /* WebGLコンテキスト喪失(画面左上の赤い「WebGL context LOST」)対策：先読みフレームは1つずつ WebGL を持つため、全マップを先読みすると
    ブラウザの同時上限(スマホは約8個)を超えて、表示中のコンテキストが奪われる。→「すべて先読み」でも最大 MAXF 個までに制限する */
-  var MAXF=5;
+  var MAXF=IOS?2:5;
   lim=PQ!==null?Math.max(0,parseInt(PQ,10)||0):(pl==2?MAXF-1:pl);KEEP=pl==2?MAXF:pl==1?3:1}
  pol();
  var okId=function(s){return /^[\w-]+$/.test(s||'')};
