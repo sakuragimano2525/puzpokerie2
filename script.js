@@ -2200,7 +2200,7 @@ function kback(e,a,d){knock(e,a,d);fx(e.x,.6,e.z,0xffd23f,8)}
 function bul(u,s,a,ox,oz,grp){ox=ox==null?u.x:ox;oz=oz==null?u.z:oz;const sz=s.size||.2,m=s.cocoon?mkSilk():s.lob?(s.can?mkCan():s.gm?mkDie():s.melt?mkScoop():mkDyna(s.big)):s.cone?mkCone():s.cloud?mkCloud():new T.Mesh(s.blade?SHG:s.star?STG:SP,s.star?STM:bm(u));if(s.lob||s.cone||s.cloud||s.cocoon){}else if(s.blade){m.scale.setScalar(sz*2.3);const l=new T.Mesh(SHG,OL);l.scale.setScalar(1.22);m.add(l)}else if(s.star){m.scale.setScalar(sz*1.7);const l=new T.Mesh(STG,OL);l.scale.setScalar(1.18);m.add(l)}else m.scale.set(sz,sz,sz*(s.pierce?3.5:1.4));m.position.set(ox,.9,oz);m.rotation.y=Math.PI/2-a;gs.add(m);
  let mk=null,tx=0,tz=0;if(s.lob){tx=ox+Math.cos(a)*s.rng;tz=oz+Math.sin(a)*s.rng;const R=s.gm||s.melt?s.r:s.aoe+.4,f=new T.Mesh(MKF,new T.MeshBasicMaterial({color:s.can||s.melt?0x4ad0ff:s.gm?0x4a9cff:s.big?0xff2a1a:0xff4a3a,transparent:true,opacity:.34,depthWrite:false})),r=new T.Mesh(MKR,new T.MeshBasicMaterial({color:s.can||s.melt?0xd8f8ff:s.gm?0xcfe6ff:0xffb0a0,transparent:true,opacity:.9,depthWrite:false}));f.scale.set(.05,1,.05);mk=new T.Group();mk.add(f,r);mk.scale.set(R,1,R);mk.position.set(tx,.06,tz);mk.userData.f=f;gs.add(mk)}
  B.push({mk,tx,tz,big:s.big,nc:s.nc,x:ox,z:oz,vx:Math.cos(a)*s.v,vz:Math.sin(a)*s.v,l:s.rng,d:s.d,o:u,p:s.pierce,h:new Set(),m,r:(s.hr!=null?s.hr:sz+.15),lob:s.lob,aoe:s.aoe,cloud:s.cloud,ac:s.ac,can:s.can,ml:s.melt&&s.lob?s:null,zr:s.r,zt:s.t,zd:s.d,cone:s.cone,fr:s.frost,hl:s.heal,s0:s.rng,bn:s.bn||0,gh:s.gh,rp:s.ramp||0,brn:s.burn,kb:s.kb||0,brk:s.brk||0,star:s.star||s.blade,fl:s.fl,z0:sz,grp:grp||new Set(),mg:s.grav?1:0,gm:s.gm?1:0,hn:s.hn||0,hg:s.hg,hc:s.hc,cc:s.cocoon?s:null,sp:s.juice?s:null,chm:s.chm||1});VFX.bInit(B[B.length-1],u,s,a);if(s.cocoon){const bb=B[B.length-1];bb.vk='silk';bb.m.visible=true}}
-function atk(u,ang,sp,aimDist){if(u.fz>0||u.lp||KR.lock)return;let s=sp?u.c.s:atkSpec(u);if(!sp&&s.en){if(u.ammo<.05)return;u.str=Math.max(u.str||0,.3);u.sa=ang;u.dir=ang;u.fa=.4;return}if(sp){if(!u.rem){if(u.sup<100)return;if(s.shsum&&(MPG.on||(u.shs|0)<1))return;u.sup=0}}else{if(!u.rem){if((u.acd||0)>0)return;if(u.ammo<1)return;u.ammo-=1;u.acd=u.c.ad||.6}if(u.bf&&u.bf.k=='stealth')u.bf=null}if(MPG.on&&!u.rem)MPG.sendAtk(u,ang,sp,aimDist);if(!sp&&u.tf&&u.c.tf){u.dir=ang;u.fa=.45;u.rv=1.2;u.lh=0;sword(u,ang);return}
+function atk(u,ang,sp,aimDist){if(u.fz>0||u.lp||KR.lock)return;let s=sp?u.c.s:atkSpec(u);if(!sp&&s.en){if(u.ammo<.05)return;u.str=Math.max(u.str||0,.3);u.sa=ang;u.dir=ang;u.fa=.4;return}if(sp){if(!u.rem){if(u.sup<100)return;if(s.shsum&&(u.shs|0)<1)return;u.sup=0}}else{if(!u.rem){if((u.acd||0)>0)return;if(u.ammo<1)return;u.ammo-=1;u.acd=u.c.ad||.6}if(u.bf&&u.bf.k=='stealth')u.bf=null}if(MPG.on&&!u.rem)MPG.sendAtk(u,ang,sp,aimDist);if(!sp&&u.tf&&u.c.tf){u.dir=ang;u.fa=.45;u.rv=1.2;u.lh=0;sword(u,ang);return}
 
  if(!sp&&s.spin){u.dir=ang;u.fa=.3;u.rc=.22;u.q.push({t:s.wind||.22,f:()=>{snd(u.c.sf,u.x,u.z);fx(u.x,.65,u.z,0xd4a36a,18);for(const e of U){if(!e.alive||e.team==u.team)continue;const d=Math.hypot(e.x-u.x,e.z-u.z);if(d>s.aoe)continue;dmg(e,d<s.aoe*.48?s.d:s.edge,u)}mkZone({k:'ants',x:u.x,z:u.z,r:2,t:3,t0:3,o:u})}});return}
  u.dir=ang;u.fa=.4;u.rv=1.2;u.lh=0;
@@ -2356,7 +2356,7 @@ function binBoom(b){
  for(let i=1;i<(s.bn||1);i++){const c={x:b.x,z:b.z,o,d:b.d,aoe:b.aoe};o.q.push({t:.4*i,f:()=>{binPulse(c,0)}})}}
 function binHit(vol,o){if(!vol||vol.c||!o||o.rem||o.sow)return;vol.c=1;shAdd(o)}
 function shAdd(o){
- const S=o.c.s;if(!S||!S.shsum||MPG.on)return;
+ const S=o.c.s;if(!S||!S.shsum)return;
  if((o.shs|0)>=SHN){o.shc=0;o.sup=100;return}
  const need=S.hits||4;o.shc=(o.shc|0)+1;
  if(o.shc>=need){o.shc=0;o.shs=(o.shs|0)+1;fx(o.x,1,o.z,0x8a7cff,10)}
@@ -2377,7 +2377,8 @@ function shSummon(u,a,s){
  snd(u.c.ss,u.x,u.z);fx(u.x,.9,u.z,0x8a7cff,22);VFX.ring(u.x,u.z,.3,2.6,.5,0x8a7cff,.9);u.fa=Math.max(u.fa,.35);
  for(let i=0;i<n;i++)shMake(u,i,n,a);
  return 1}
-function shGo(o,x,z){
+function shGo(o,x,z,net){
+ if(MPG.on&&!net&&o&&!o.rem&&MPG.sendShGo)MPG.sendShGo(o,x,z);
  for(const u of shList(o))u.goto=x==null?null:{x,z};
  if(x!=null){VFX.ring(x,z,.3,1.4,.45,0xb9a8ff,.9);fx(x,.6,z,0xb9a8ff,10)}else for(const u of shList(o))fx(u.x,.9,u.z,0xb9a8ff,8)}
 function shShot(u,e,a,L){

@@ -136,7 +136,8 @@
       u.gems | 0, fl, Math.round(cA(u.sa || 0) * 100), Math.round(u.stt.dm), Math.round(u.stt.hl),
       Math.round(Math.max(0, Math.min(1, u.frost || 0)) * 100),      // 凍結ゲージ(アルタオーロ)
       Math.round(u.mx || 0), u.cubes | 0,
-      u.stg | 0];      // サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
+      u.stg | 0,
+      u.shs | 0];      // ジゴネビュラの影のストック数(他の人の画面でも頭上のバッジがそろう) / サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
   }
 
   function onState(pid, o) {
@@ -144,7 +145,7 @@
     const ts = o.t || net.now();
     for (const a of o.u) {
       if (!a) continue;
-      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0 };
+      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0, sh: a[17] | 0 };
       const u = M.U[a[0]];
       if (!u) { pend[a[0]] = e; continue; }      // まだユニットを作る前
       if (!u.rem) continue;                      // 自分が持ち主のユニットの情報は使わない
@@ -168,6 +169,7 @@
     }
     if (!al) return;
     u.hp = e.hp; u.ammo = e.am; u.gems = e.gm; u.stg = e.sg;
+    if (u.c.s && u.c.s.shsum) u.shs = e.sh | 0;
     if (e.mx > 0) u.mx = e.mx;                    // パワーキューブで増えた最大HPを反映(これが無いと他の人のHPバーが増えて見えない)
     if (SD) u.cubes = e.cb | 0;                   // パワーキューブの数(攻撃のダメージ倍率にも使う)
     u.stt.dm = e.dm; u.stt.hl = e.hl;
@@ -230,7 +232,14 @@
 
   /* ---------- イベント ---------- */
   M.sendAtk = function (u, ang, sp, d) {
-    net.sendEvent({ k: 'a', s: u.slot, a: Math.round(cA(ang) * 1000) / 1000, p: sp ? 1 : 0, d: d == null ? -1 : Math.round(d * 100) / 100 });
+    const ev = { k: 'a', s: u.slot, a: Math.round(cA(ang) * 1000) / 1000, p: sp ? 1 : 0, d: d == null ? -1 : Math.round(d * 100) / 100 };
+    if (sp && u.c.s && u.c.s.shsum) ev.n = Math.max(0, Math.min(3, u.shs | 0));      // ジゴネビュラ：解き放つシャドウの数(他の端末で同じ数だけ出す)
+    net.sendEvent(ev);
+  };
+  /* ジゴネビュラ：影の呼び戻し(x=null)/移動の指示を全員へ知らせる(座標は「Aチーム基準」に直して送る) */
+  M.sendShGo = function (u, x, z) {
+    if (!net || u.slot == null) return;
+    net.sendEvent(x == null ? { k: 'h', s: u.slot } : { k: 'h', s: u.slot, x: Math.round(cX(x) * 100) / 100, z: Math.round(cZ(z) * 100) / 100 });
   };
   M.sendDie = function (e, o) {
     net.sendEvent({ k: 'd', s: e.slot, b: (o && o !== e && o.slot != null) ? o.slot : -1 });
@@ -288,6 +297,12 @@
     switch (ev.k) {
       case 'r': koRoundEnd(ev.w < 0 ? -1 : (ev.w === myT ? 0 : 1), ev.ts, ev.q); break;
       case 'a': replay(ev); break;
+      case 'h': {      // ジゴネビュラ：他の人が影を呼び戻した/移動させた
+        const v = M.U[ev.s];
+        if (!v || !v.rem || state !== 'play') break;
+        if (ev.x == null) shGo(v, null, null, 1); else shGo(v, cX(ev.x), cZ(ev.z), 1);
+        break;
+      }
       case 's': if (typeof hsNet === 'function') hsNet(flip ? 1 - ev.t : ev.t, +ev.d || 0); break;   // 強奪：他の人が金庫に与えたダメージ
       case 'b': {      // 他の端末でブッシュが焼かれた：まだ残っているマスだけ、こちらでも焼く
         if (state !== 'play' || !Array.isArray(ev.t)) break;
@@ -339,6 +354,7 @@
     if (!u || !u.rem || !u.alive || state !== 'play') return;
     const lag = Math.min(.2, Math.max(0, (net.now() - ev.ts) / 1000));
     const n0 = B.length, q0 = u.q.length;
+    if (ev.p && ev.n != null && u.c.s && u.c.s.shsum) u.shs = ev.n | 0;      // ジゴネビュラ：持ち主が解き放った数だけ出す
     try { atk(u, cA(ev.a), !!ev.p, ev.d < 0 ? null : ev.d); } catch (e) { console.error(e); }
     for (let i = n0; i < B.length; i++) {
       const b = B[i];
