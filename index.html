@@ -105,12 +105,13 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
  <div id="mrs" class="tx"></div>
  <button id="mri" aria-label="説明">i</button>
  <button id="mrm" hidden aria-label="モード・マップ"><span class="mrmi"></span><span class="mrmt"><b class="tx"></b><small class="tx"></small></span><svg class="mrmc" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <button id="mrl" hidden aria-label="リーダーを譲る"><span class="mrci">👑</span><span class="mrct"><b class="tx">リーダーを譲る</b><small class="tx"></small></span></button>
  <button id="mrc" hidden aria-label="キャラ変更"><span class="mrci"></span><span class="mrct"><b class="tx">キャラ変更</b><small class="tx"></small></span></button>
  <div id="mrpn"><div id="mra" class="mrrow"></div><div id="mrb2" class="mrrow"></div></div>
  <button id="mrg" class="tx" hidden>準備完了</button>
  <div id="mrb3" class="tx" hidden></div>
  <div id="mrw" hidden><i class="spin"></i><b id="mrwt" class="tx"></b></div>
- <div id="mrh" hidden><div class="mrhc"><b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p><p>・自分の枠をタップすると名前を変えられます</p></div></div>
+ <div id="mrh" hidden><div class="mrhc"><b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p><p>・リーダーは左の「リーダーを譲る」から、ほかの人にリーダーを渡せます</p><p>・自分の枠をタップすると名前を変えられます</p></div></div>
 </div>
 <div id="mrt" class="tx"></div>
 <div id="hud" class="ov" hidden>
@@ -135,7 +136,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
 
  /* ===== ゲームモード（旧 game.html） ===== */
  if(!GF.wrap){
-  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','banner','banner2','banner3'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
+  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','banner','banner2','banner3'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
   var tpl=document.getElementById('game-markup'),html=tpl.textContent;tpl.parentNode.removeChild(tpl);
   /* 裏で先読みされるフレーム(bg=1)は動画を自動再生・事前読み込みしない(複数マップ分の動画デコードで重くなるのを防ぐ)。手前に出た時に script.js が再生する */
   if(/[?&]bg=1/.test(Q))html=html.replace(' autoplay','').replace('preload="auto"','preload="none"');

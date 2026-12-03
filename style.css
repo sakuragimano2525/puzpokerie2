@@ -443,6 +443,17 @@ html.ko-mode #top>.s,html.ko-mode #top>#clock{display:none}
 #mrm.lock{padding-right:3.4vmin}
 #mrc{position:absolute;right:3%;bottom:17vmin;z-index:7;width:25vmin;height:10.4vmin;display:flex;align-items:center;gap:1vmin;padding:0 1vmin 0 1.2vmin;border-radius:1.2vmin;background:linear-gradient(#3fa8ff,#1f6fd8);border:.55vmin solid #000!important;border-bottom:1.1vmin solid rgba(0,0,0,.55)!important;box-shadow:0 .6vmin 0 #0006;text-align:left}
 #mrc[hidden]{display:none}
+/* リーダーを譲る(左側・リーダーだけに出る。押したあと、譲る相手のカードをタップ) */
+#mrl{position:absolute;left:3%;bottom:17vmin;z-index:7;width:30vmin;height:10.4vmin;display:flex;align-items:center;gap:1vmin;padding:0 1vmin 0 1.2vmin;border-radius:1.2vmin;background:linear-gradient(#ffb23f,#f7931e);border:.55vmin solid #000!important;border-bottom:1.1vmin solid rgba(0,0,0,.55)!important;box-shadow:0 .6vmin 0 #0006;text-align:left}
+#mrl[hidden]{display:none}
+#mrl:active{transform:translateY(.5vmin)}
+#mrl.on{background:linear-gradient(#ffe85a,#ffbf00);box-shadow:0 0 0 .6vmin #fff,0 .6vmin 0 #0006}
+#mrl .mrci{display:flex;align-items:center;justify-content:center;width:6.6vmin;height:6.6vmin;flex:none;border-radius:50%;background:rgba(0,0,0,.28);font-size:4.4vmin;line-height:1}
+#mrl .mrct{min-width:0;flex:1}
+#mrl b{display:block;font-size:2.9vmin;line-height:1.1;white-space:nowrap;font-weight:inherit}
+#mrl small{display:block;font-size:2.4vmin;line-height:1.15;margin-top:.3vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.mrc.pk{animation:mrpk .7s ease-in-out infinite alternate}
+@keyframes mrpk{from{filter:brightness(1)}to{filter:brightness(1.35)}}
 #mrc:active{transform:translateY(.5vmin)}
 #mrc .mrci{display:flex;align-items:center;justify-content:center;width:6.6vmin;height:6.6vmin;flex:none;border-radius:50%;background:rgba(0,0,0,.28);font-size:4.4vmin;line-height:1}
 #mrc .mrct{min-width:0;flex:1}
@@ -503,6 +514,8 @@ html.wo-mode #top>.s.r{left:auto;right:0;flex-direction:row-reverse;padding:0 2.
 html.wo-mode .bar.r{flex-direction:row-reverse}
 html.wo-mode .hx,html.wo-mode .hx.r{width:auto;height:auto;clip-path:none;background:none;font-size:4.8vmin;font-weight:800;line-height:1;gap:.8vmin;white-space:nowrap;text-shadow:0 .3vmin 0 #000}
 html.wo-mode .hx::before{content:'💀';font-size:4.8vmin;line-height:1}
+html.has-solo .mi.sd{background:url(solo.png) center/contain no-repeat;filter:drop-shadow(0 .4vmin 0 #0007)}   /* ソロバトルロイヤルのアイコン=solo.png(無ければ描いたドクロ) */
+html.has-solo .mi.sd svg{display:none}
 html.has-sen.wo-mode .hx::before{content:'';width:6vmin;height:6vmin;background:url(sen.png) center/contain no-repeat}
 html.wo-mode .hx b::after{content:'/10'}
 html.wo-mode .bar,html.wo-mode .bar.r{height:2vmin;border:0;border-radius:1vmin;overflow:hidden;gap:.3vmin;background:rgba(0,0,0,.45)}
@@ -548,6 +561,11 @@ html.sd-mode #top,html.sd-mode #cdb{display:none}
 #sdp.pop{animation:sdpop .35s ease-out}
 #sdg{position:absolute;inset:0;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(130,230,40,0) 38%,rgba(110,210,30,.62) 100%)}
 #sdg.on{opacity:1;animation:sdgas 1s ease-in-out infinite}
+/* バトルロイヤル！(残り2人になった時に一瞬出る) */
+#sdroy{position:absolute;left:0;right:0;top:30%;display:flex;justify-content:center;opacity:0;pointer-events:none}
+#sdroy b{display:block;white-space:nowrap;font-size:13vmin;font-style:italic;letter-spacing:.5vmin;color:#ffd23f;text-shadow:-.7vmin -.7vmin 0 #000,.7vmin -.7vmin 0 #000,-.7vmin .7vmin 0 #000,.7vmin .7vmin 0 #000,0 1.3vmin 0 #000,0 0 4vmin #ff3b1a}
+#sdroy.on{animation:sdroy 2s both}
+@keyframes sdroy{0%{transform:scale(3.2) rotate(-4deg);opacity:0}14%{transform:scale(.92) rotate(-4deg);opacity:1}24%{transform:scale(1.06) rotate(-4deg)}34%{transform:scale(1) rotate(-4deg)}78%{transform:scale(1) rotate(-4deg);opacity:1}100%{transform:scale(1.15) rotate(-4deg);opacity:0}}
 @keyframes sdpop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes sdpop2{0%{transform:scale(1)}40%{transform:scale(1.2)}100%{transform:scale(1)}}
 @keyframes sdgas{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}

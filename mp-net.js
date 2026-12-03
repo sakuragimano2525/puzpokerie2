@@ -64,10 +64,22 @@
     function buildCfg(ps) {
       const cfg = [];
       let bn = 0;
+      /* バトロワ(10人)以外：ボットは人間プレイヤーともほかのボットとも別のキャラにする */
+      const uniq = MAXP !== 10;
+      const taken = new Set();
+      if (uniq) for (let s = 0; s < MAXP; s++) {
+        const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
+        if (k) taken.add(ps[k].ch | 0);
+      }
+      const pool = [];
+      if (uniq) {
+        for (let i = 0; i < chCount; i++) if (!taken.has(i)) pool.push(i);
+        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      }
       for (let s = 0; s < MAXP; s++) {
         const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
         if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0 });
-        else cfg.push({ bot: 1, name: 'ボット' + (++bn), ch: Math.floor(Math.random() * chCount) });
+        else cfg.push({ bot: 1, name: 'ボット' + (++bn), ch: (uniq && pool.length) ? pool.pop() : Math.floor(Math.random() * chCount) });
       }
       return cfg;
     }
@@ -229,6 +241,27 @@
         }
       } catch (e) { console.warn('[MP] room queue update failed', e); }
       return 'ok';
+    };
+    // リーダー(ホスト)だけ：リーダーの権限を、ルームにいる別の人へ譲る。
+    //  リーダー＝入室順(jo)が一番早い人、という決まりなので、譲る相手と jo を入れ替えるだけで全員の端末で同時に切り替わる。
+    //  譲ったあとは、元リーダーは「準備完了」を押す側になる。待機中(ロビー)だけ使える
+    N.transferLeader = async target => {
+      let reason = 'fail';
+      const res = await lobbyTx(cur => {
+        if (cur.state !== 'lobby') { reason = 'playing'; return; }
+        const ps = cur.players;
+        if (leaderOf(ps) !== pid) { reason = 'leader'; return; }
+        if (!target || target === pid || !ps[target] || ps[target].lost) { reason = 'target'; return; }
+        const j = ps[pid].jo || 0;
+        ps[pid].jo = ps[target].jo || 0;
+        ps[target].jo = j;
+        if (ps[pid].jo === ps[target].jo) ps[pid].jo = ps[target].jo + 1;     // 念のため(同じ値だと誰がリーダーか決まらない)
+        ps[pid].ready = false;
+        ps[target].ready = false;
+        reason = 'ok';
+        return cur;
+      });
+      return res.committed ? 'ok' : reason;
     };
     // 別のマップの画面(別の iframe / 再読み込み後のページ)へルームを引き継ぐ：DBは触らず、この端末の監視だけやめる
     N.detach = function () {

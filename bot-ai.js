@@ -27,6 +27,7 @@
        ・体力が減ったら敵のいない後ろへ下がって回復／金庫を撃つ位置で少し左右に動く
    ■ 【ソロバトルロイヤル】見えた敵を「戦う／気にしない／避ける」で人間のように判断します（詳しくは下の「ソロバトルロイヤル(SD)」の説明と SDB）
        ・敵に気づいてもすぐには撃たず、まず様子見。撃たれた／すぐ近くに来たら戦い、それ以外は強さ・体力・性格(攻撃的かどうか)で決める
+       ・【キューブ優先】近く(SDB.cubeNear)にパワーキューブが落ちていたら、戦う/避ける/回復待ち/敵探しより先に取りに行く(戦闘中は撃ちながら近いものだけ。敵が先に着くものは諦める)
        ・「気にしない」間は箱とキューブを集め続ける（箱は壁の角に引っかからない位置まで行って壊す）。ほかの人が向かっている箱は後回し
        ・不利なら壁の影に隠れる(最長 SDB.avoidMax 秒。そのあとは箱集めなどに戻る)／体力がかなり少ない時は隠れて回復／戦っている最中の敵を横取りすることもある
        ・戦うつもりのない敵の近くは通らない・敵が近くにいる箱は後回し(うっかり鉢合わせしない)
@@ -57,7 +58,7 @@ const BOT={think:.1,react:.16,sight:13.5,aimSd:.065,lead:.9,mem:8,los:1,cover:1,
 /* ---------- ちょっとした道具 ---------- */
 const okc=(tx,tz)=>tx>=0&&tz>=0&&tx<W&&tz<H&&!solid(tx+.5,tz+.5);   /* そのマスは歩ける？ */
 const wr=u=>u.c.wr!=null?u.c.wr:.34;
-const reach=u=>u.tf&&u.c.tf?u.c.tf.reach:u.c.a.rng;
+const reach=u=>atkRng(u);
 const roundId=()=>KO?KR.seq:0;
 const fwdOf=u=>u.team?1:-1;                                     /* 敵陣に向かう z の向き(上の赤チーム=+1 / 下の青チーム=-1) */
 /* 弾が壁(bsolid)に止められずに届くか。柵・水は弾が通る */
@@ -130,7 +131,7 @@ function resetTac(S,u){
  S.hsRole='atk';S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null;
  /* ソロバトルロイヤル用：性格(攻撃的かどうか。一度決めたらずっと同じ)／敵ごとの判断の記録／箱ごとの「行けなかった」記録 など */
  if(S.sdAg==null)S.sdAg=.2+rnd()*.65;
- S.sdSeen=new WeakMap();S.sdFight=false;S.sdDec=null;S.sdFightT=-9;S.badB=new Map();S.sdRest=0;S.sdRestT=0;S.sdRP=null;S.sdHunting=0;S.sdSp=null;S.sdBg=null;S.sdCamp=null;S.sdBias=new Map();S.sdBadSp=[];S.sdProg=null;S.gasHurtAt=-9;S.avAt=-99;S.ix=u.x;S.iz=u.z;S.it=S.t;S.brk=-9;S.wdT=-9}
+ S.sdSeen=new WeakMap();S.sdFight=false;S.sdDec=null;S.sdFightT=-9;S.badB=new Map();S.sdRest=0;S.sdRestT=0;S.sdRP=null;S.sdHunting=0;S.sdSp=null;S.sdBg=null;S.sdCamp=null;S.sdBias=new Map();S.sdBadSp=[];S.sdProg=null;S.gasHurtAt=-9;S.avAt=-99;S.ix=u.x;S.iz=u.z;S.it=S.t;S.brk=-9;S.wdT=-9;S.jg=null}
 
 /* =====================================================================
    強奪(ヘイスト)：人間のプレイヤーのように「敵の金庫を壊しに行く／邪魔な敵は倒す／自分の金庫が攻められたら守る」
@@ -396,6 +397,8 @@ function tryHeal(u,S){
 
 /* ---------- ウルト ---------- */
 function ultKind(s){
+ if(s.shsum)return'shsum';
+ if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
  if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
 const ultDmg=s=>(s.d||0)*(s.n||s.sh||1)*.6;
@@ -412,8 +415,12 @@ function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);
  if(wait<S.upDelay)return false;
  if(k==='heal')return useSup(u,0)?cast(u,S,null,k):false;
+ /* シリウス：ストックがあって敵が射程内なら、影を解き放つ(2体以上ためたか、近くで戦っているか、しばらく待った時) */
+ if(k==='shsum'){if(!T||(u.shs|0)<1)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0<=s.rng+1&&((u.shs|0)>=2||d0<8||wait>6))?cast(u,S,T,k):false}
  if(!T)return false;
  const e=T.e,d=hyp(e.x-u.x,e.z-u.z),airR=s.air||s.rng||6,R=reach(u);
+ /* サージ：近い敵には着地攻撃。まだ最大強化でなければ、少し離れていても早めに使って強化する */
+ if(k==='surge'){if(d<airR+1||((u.stg|0)<3&&d<R+3&&wait>1)||wait>8)return cast(u,S,T,k);return false}
  if(d>airR+(k==='guard'||k==='stealth'?R-airR+3:0))return false;
  const clean=()=>los(u.x,u.z,e.x,e.z);
  /* 使いどころを選ぶ */
@@ -479,6 +486,9 @@ const SDB={
  fightBase:-.9,     /* 戦う気持ちの基準(小さいほど戦わない) */
  calmPenalty:1.6,   /* バトル開始直後は、さらにこれだけ戦いにくくする */
  camp:0,            /* 箱を壊し終わって敵も見えない時に、ブッシュで待つ人の割合の上限(0=待たない。.5くらいにすると、おとなしい性格のボットが待つ) */
+ cubeNear:10,      /* この距離(マス)以内に落ちているパワーキューブは、何をしていても(様子見・隠れる・回復待ち・見失った敵探し)まず取りに行く */
+ cubeNearEnemy:8,  /* 敵が見えているが戦っていない時の、取りに行く距離 */
+ cubeNearFight:4.5,/* 戦っている最中でも、この距離以内のキューブは撃ちながら取りに行く */
  avoidMax:4,        /* 「避ける」(隠れる)を続けてよい最長の秒数。これを過ぎたら隠れっぱなしにならず、箱集めなど別の行動に戻る */
  avoidCd:10         /* 「避ける」を終えたあと、次に「避ける」を始められるまでの秒数 */
 };
@@ -577,6 +587,31 @@ function sdSpot(u,S,b,R){
   for(const m of S.mem.values())if((m.vis||S.t-m.last<5)&&hyp(x-m.x,z-m.z)<5)sc+=3;   /* 敵の近くは避ける */
   if(sc<bs){bs=sc;best={x,z,b,t:S.t}}}
  S.sdSp=best;return best}
+/* ソロBR：近くにパワーキューブが落ちていたら、ほかの行動より先に取りに行く
+   (戦う・避ける・体力回復・見失った敵探し・箱集めの最中でも。戦闘中は撃ちながら近いものだけ拾う)
+   ・敵のほうが先に着きそうなキューブ／毒ガスの中／行けないと分かったキューブは狙わない */
+function sdCubeNear(u,S,T){
+ if(S.unreach>S.t-1.2&&S.goal&&S.goalKind==='cube'){markBad(S);S.unreach=-9;S.path=null}   /* 行けないキューブは一度あきらめる */
+ if(!SDM.cubes.length)return false;
+ const fighting=!!(S.sdFight&&T),seen=!!T||(S.mem.size&&[...S.mem.values()].some(m=>m.vis));
+ const lim=fighting?SDB.cubeNearFight:seen?SDB.cubeNearEnemy:SDB.cubeNear;
+ let best=null,bs=1e9;
+ for(const q of SDM.cubes){
+  if(q.t<.2||isBad(S,q.x,q.z)||SDM.inGas(q.x,q.z,.8))continue;
+  const d=hyp(q.x-u.x,q.z-u.z);if(d>lim)continue;
+  let sc=d*(los(u.x,u.z,q.x,q.z)?1:1.25),lose=false;
+  for(const m of S.mem.values()){
+   if(!m.vis&&S.t-m.last>2)continue;
+   const de=hyp(q.x-m.x,q.z-m.z);
+   if(de<d-.6&&de<4.5){lose=true;break}                      /* 敵のほうが先に着く：ぶつかるので諦める */
+   if(de<3)sc+=(3-de)*1.2}
+  if(lose)continue;
+  if(S.sdC===q)sc-=1.5;                                        /* 一度狙ったら乗り換えにくい */
+  if(sc<bs){bs=sc;best=q}}
+ if(!best)return false;
+ S.sdC=best;S.sdBox=null;S.sdBg=null;S.sdHold=false;S.sneak=false;
+ S.goal={x:best.x,z:best.z};S.goalKind='cube';S.mv='goal';
+ return true}
 function sdGoal(u,S){
  S.sdHold=false;S.sdBox=null;S.sdBg=null;
  const R=reach(u),lob=!!u.c.a.lob;
@@ -800,7 +835,7 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
   else if(now-S.phT>5||(d<lo&&ammo>=1))ph='peek'}
  if(S.t<S.brk&&hpf>rHp*.8)ph='peek';                                  /* 立ち止まり防止の最中：隠れて待たずに出ていく */
  if(ph!==S.ph){S.ph=ph;S.phT=now;S.volley=0;S.volMax=2+(rnd()<.45?1:0)}
- const others=[];for(const m of S.mem.values())if(m!==T&&m.vis)others.push({x:m.e.x,z:m.e.z,r:(m.e.tf&&m.e.c.tf?m.e.c.tf.reach:m.e.c.a.rng)+1});
+ const others=[];for(const m of S.mem.values())if(m!==T&&m.vis)others.push({x:m.e.x,z:m.e.z,r:(atkRng(m.e))+1});
  const ctx={u,S,ex:e.x,ez:e.z,lo,hi,R,lob,others};
  if(ph==='cover'){
   const seen=los(e.x,e.z,u.x,u.z)||others.some(o=>hyp(u.x-o.x,u.z-o.z)<o.r&&los(o.x,o.z,u.x,u.z));
@@ -828,10 +863,11 @@ function plan(u,S,T){
  if(T&&S.escape>S.t){S.mv='goal';S.goal=ownBase(u);S.goalKind='escape';S.sneak=false;return}
  if(SD){                                                    /* ソロバトルロイヤル：見えた敵と「戦う／気にしない／避ける」を人間のように決める */
   if(T){const dec=sdDecide(u,S,T);S.sdDec=dec;S.sdFight=dec==='fight';
-   if(dec==='avoid'){if(sdAvoid(u,S,T))return;S.sdDec='fight';S.sdFight=true}      /* 隠れる場所がなくて逃げきれない → 戦う */
+   if(dec==='avoid'){if(sdCubeNear(u,S,T))return;if(sdAvoid(u,S,T))return;S.sdDec='fight';S.sdFight=true}      /* 隠れる前に、近くにキューブがあれば拾う／隠れる場所がなくて逃げきれない → 戦う */
    else if(dec!=='fight')T=null}
   else{S.sdFight=false;S.sdDec=null}
-  if(S.sdFight)S.sdFightT=S.t}
+  if(S.sdFight)S.sdFightT=S.t;
+  if(sdCubeNear(u,S,T))return}                                   /* 近くのキューブを最優先(戦闘中は撃ちながら近いものだけ) */
  if(HS){S.hsRole=hsRoleOf(u);if(T&&!hsEngaged(u,S,T))T=null}   /* 強奪：遠くに見えているだけの敵は追わず、金庫(攻め)／守りの動きを続ける */
  if(T){
   S.huntT=0;
@@ -896,6 +932,34 @@ function watch(u,S){
  S.path=null;S.av.push({x:u.x,z:u.z,t:S.t});if(S.av.length>6)S.av.shift();     /* 経路を引き直す(詰まった場所は避ける) */
  if(S.stuck>=2){S.rn=.3+rnd()*.3;S.ra=freeAngle(u,S);S.stuck=0}                   /* それでもダメなら少し脇へ抜ける */
  if(S.stuckAll>=4){markBad(S);S.stuckAll=0;S.pat=null;S.tt=0}}                    /* 何度も詰まる目的地はあきらめる */
+/* ---------- 立ち止まらない動き(jiggle) ----------
+   ブッシュの中で回復・待ち伏せ中 → ブッシュの中だけを歩き回る(外へは出ない＝見つからない)
+   撃たれている/敵が見えている → 敵に対して横へ左右に動く(止まった的にならない)
+   それ以外の待機 → 今いる場所のまわりを少しだけ歩く */
+const JG_BUSH=2.0,JG_OPEN=.9,JG_HURT=1.7;
+function jiggle(u,S){
+ const J=S.jg||(S.jg={on:0,ax:u.x,az:u.z,tx:u.x,tz:u.z,nt:0,side:rnd()<.5?1:-1});
+ if(!J.on){J.ax=u.x;J.az=u.z;J.nt=0}
+ J.on=1;
+ const bush=inBush(u.x,u.z),hurt=S.t-S.hurtAt<2.5,T=S.tgt&&S.tgt.vis&&S.tgt.e.alive?S.tgt:null;
+ const R=hurt?JG_HURT:bush?JG_BUSH:JG_OPEN;
+ if(S.t>=J.nt||hyp(J.tx-u.x,J.tz-u.z)<.25){
+  J.nt=S.t+(hurt||T?.3+rnd()*.35:.6+rnd()*.9);J.tx=u.x;J.tz=u.z;
+  const r=wr(u)+.05,exp0=T?los(T.e.x,T.e.z,u.x,u.z):0;
+  for(let i=0;i<12;i++){
+   let a;
+   if(T&&!bush){a=atan2(T.e.z-u.z,T.e.x-u.x)+J.side*(1+rnd()*.7);J.side=-J.side}   /* 敵に対して横へ */
+   else a=rnd()*6.2832;
+   const d=.5+rnd()*(R-.3),tx=u.x+cos(a)*d,tz=u.z+sin(a)*d;
+   if(hyp(tx-J.ax,tz-J.az)>R)continue;
+   if(hit(tx,tz,r)||!sweep(u,tx,tz))continue;
+   if(bush&&!inBush(tx,tz))continue;                                       /* ブッシュからは出ない */
+   if(inGas(tx,tz,1.5))continue;
+   if(T&&!hurt&&los(T.e.x,T.e.z,tx,tz)!==exp0)continue;                    /* 隠れ場所(角)から体を出さない */
+   J.tx=tx;J.tz=tz;break}}
+ const dx=J.tx-u.x,dz=J.tz-u.z;
+ if(hyp(dx,dz)<.12)return null;
+ return{x:dx,z:dz,k:hurt||T?1:.7}}
 function move(u,S,dt){
  const L=S.L;let mx=0,mz=0,k=0,snap=false;
  if(S.t<S.dodgeUntil){mx=S.dodgeVec.x;mz=S.dodgeVec.z;k=1;snap=true}
@@ -908,7 +972,10 @@ function move(u,S,dt){
   if(L.wob&&(gk==='travel'||gk==='hunt'||gk==='chase')&&hyp(mx,mz)>3.5&&hyp(S.goal.x-u.x,S.goal.z-u.z)>5){
    const a=atan2(mz,mx)+sin(S.t*1.15+S.wph)*L.wob,cx=cos(a),cz=sin(a),r=wr(u)+.05;
    if(!hit(u.x+cx*.8,u.z+cz*.8,r)&&!hit(u.x+cx*.4,u.z+cz*.4,r)){mx=cx;mz=cz}}}}
- const l=hyp(mx,mz);let vx=0,vz=0;
+ let l=hyp(mx,mz);let vx=0,vz=0,jg=false;
+ /* 立ち止まらない：待つ・回復する・睨み合う時も、スティックを止めっぱなしにせず小さく動き続ける */
+ if(!(k>0&&l>.02)&&!(u.fz>0||u.lp||u.dash||u.kn)){const w=jiggle(u,S);if(w){mx=w.x;mz=w.z;k=w.k;l=hyp(mx,mz);jg=true}}
+ if(!jg&&S.jg)S.jg.on=0;
  S.want=0;
  if(k>0&&l>.02){
   mx/=l;mz/=l;
@@ -916,7 +983,7 @@ function move(u,S,dt){
   if(!snap&&S.hl){const a=min(1,dt*L.turn),bx=S.hx+(mx-S.hx)*a,bz=S.hz+(mz-S.hz)*a,bl=hyp(bx,bz);if(bl>.25){mx=bx/bl;mz=bz/bl}}
   S.hx=mx;S.hz=mz;S.hl=1;
   const d=safeDir(u,S,mx,mz);
-  const s=spd(u)*L.spd*k;vx=d.x*s;vz=d.z*s;u.mvg=1;S.want=1;if(u.fa<=0)u.dir=atan2(d.z,d.x)}
+  const s=spd(u)*L.spd*k;vx=d.x*s;vz=d.z*s;u.mvg=1;S.want=jg?0:1;if(u.fa<=0)u.dir=atan2(d.z,d.x)}
  else S.hl=0;
  S.sk-=dt;if(S.sk<=0){S.sk=.5;watch(u,S)}
  drive(u,dt,vx,vz)}
@@ -924,7 +991,7 @@ function move(u,S,dt){
 /* 立ち止まりっぱなし防止(全モード共通)：撃ってもいないのに、同じ場所に IDLE 秒いたら、隠れる・待つのをやめて動き出す(3秒間は待機系の行動を禁止) */
 const IDLE=2.8;
 function idleGuard(u,S){
- if(hyp(u.x-S.ix,u.z-S.iz)>.45||S.t-S.lastShot<1.3||u.fz>0||u.lp||u.dash||u.kn||S.pause>S.t||S.t<S.brk){S.ix=u.x;S.iz=u.z;S.it=S.t;return}
+ if(hyp(u.x-S.ix,u.z-S.iz)>(S.jg&&S.jg.on?2.4:.45)||S.t-S.lastShot<1.3||u.fz>0||u.lp||u.dash||u.kn||S.pause>S.t||S.t<S.brk){S.ix=u.x;S.iz=u.z;S.it=S.t;return}
  if(S.t-S.it>IDLE){S.brk=S.t+3;S.it=S.t;S.tt=0;S.pat=null;S.path=null;S.sdCamp=null;S.sdRest=0;S.sdRP=null}}
 function runSmart(u,S,dt){
  const L=S.L;

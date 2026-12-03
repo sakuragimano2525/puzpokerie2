@@ -134,7 +134,9 @@
     return [u.slot, Math.round(cX(u.x) * 100), Math.round(cZ(u.z) * 100), Math.round(cA(u.dir || 0) * 100),
       Math.round(cV(n.vx) * 10), Math.round(cV(n.vz) * 10), Math.round(Math.max(0, u.hp)), Math.round(Math.max(0, u.ammo) * 10),
       u.gems | 0, fl, Math.round(cA(u.sa || 0) * 100), Math.round(u.stt.dm), Math.round(u.stt.hl),
-      Math.round(Math.max(0, Math.min(1, u.frost || 0)) * 100)];      // 最後＝凍結ゲージ(アルタオーロ)
+      Math.round(Math.max(0, Math.min(1, u.frost || 0)) * 100),      // 凍結ゲージ(アルタオーロ)
+      Math.round(u.mx || 0), u.cubes | 0,
+      u.stg | 0];      // サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
   }
 
   function onState(pid, o) {
@@ -142,7 +144,7 @@
     const ts = o.t || net.now();
     for (const a of o.u) {
       if (!a) continue;
-      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100 };
+      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0 };
       const u = M.U[a[0]];
       if (!u) { pend[a[0]] = e; continue; }      // まだユニットを作る前
       if (!u.rem) continue;                      // 自分が持ち主のユニットの情報は使わない
@@ -165,7 +167,9 @@
       die(u, null, true);
     }
     if (!al) return;
-    u.hp = e.hp; u.ammo = e.am; u.gems = e.gm;
+    u.hp = e.hp; u.ammo = e.am; u.gems = e.gm; u.stg = e.sg;
+    if (e.mx > 0) u.mx = e.mx;                    // パワーキューブで増えた最大HPを反映(これが無いと他の人のHPバーが増えて見えない)
+    if (SD) u.cubes = e.cb | 0;                   // パワーキューブの数(攻撃のダメージ倍率にも使う)
     u.stt.dm = e.dm; u.stt.hl = e.hl;
     // 凍結ゲージは持ち主の端末の値をそのまま映す(凍結中は「ゲージ＝残り時間」なので、残り凍結時間もそろう)
     if (e.fl & 2) { u.fz = Math.max(.05, e.fr * FZT); u.fzF = 1; u.frost = e.fr; }

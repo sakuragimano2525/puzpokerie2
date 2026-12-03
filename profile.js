@@ -113,6 +113,7 @@
     CH.forEach((c, i) => {
       const b = document.createElement('button');
       b.className = 'pit'; b.setAttribute('aria-label', c.n);
+      b.style.order = i === 14 ? 15 : i === 15 ? 14 : i;   /* 表示順だけ ラ・ゼロ(14)⇄カシオペア(15)。IDは変えない */
       b.innerHTML = '<div class="pic"></div><i class="pck"></i>';
       ig.append(b); tiles[i] = b;
       tap(b, () => { sfx('cli', .9); PF.setIcon(i); });

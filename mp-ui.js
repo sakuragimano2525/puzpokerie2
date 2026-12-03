@@ -10,7 +10,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const NAMEK = 'gemrush_name_v1';
-  let net = null, L = null, started = false, tok = 0, cards = [], built = false, toastT = 0, handing = false, picking = false, adopting = false, adT = 0, mapK = '', doneT0 = 0;
+  let net = null, L = null, started = false, tok = 0, cards = [], built = false, toastT = 0, handing = false, picking = false, adopting = false, adT = 0, mapK = '', doneT0 = 0, givePick = false, lastLead = null;
 
   function myName() {
     if (window.PF) return PF.name();          // プロフィール画面で決めた名前
@@ -75,7 +75,7 @@
     const n = getNet();
     if (!n) { toast('オンライン機能を読み込めませんでした。通信を確認してください', 3200); return; }
     build();
-    started = false; L = null;
+    started = false; L = null; givePick = false; lastLead = null;
     cards.forEach(c => { c.dataset.k = ''; });
     $('#mrh').hidden = true;
     setView('room');
@@ -98,7 +98,7 @@
   function back(silent) {
     tok++;
     const was = started;
-    started = false; L = null;
+    started = false; L = null; givePick = false; lastLead = null;
     if (!silent) sfx('cli', .9);
     try { if (was || MPG.on) MPG.leave(); } catch (e) { console.error(e); }
     if (net) net.leave();
@@ -115,6 +115,12 @@
     }
     if (adopting) { adopting = false; clearTimeout(adT); wait(null); }
     L = l;
+    /* リーダーが変わった(譲られた／リーダーが抜けた)時はお知らせ */
+    if (lastLead && l.leader && l.leader !== lastLead && net) {
+      const lp = l.players[l.leader];
+      toast(l.leader === net.pid ? 'あなたがリーダーになりました' : ((lp && lp.name) || 'ほかの人') + ' がリーダーになりました', 2600);
+    }
+    if (l.leader) lastLead = l.leader;
     /* ルームのマップが、この画面のマップと違う時は、そのマップの画面へルームごと引き継ぐ(再読み込みなし) */
     if (l.map && l.map !== MAPID && !started) { handoff(l.map); return; }
     render();
@@ -146,7 +152,7 @@
     const n = getNet(r.pid);
     if (!n) return;
     build();
-    handing = false; picking = false; started = false; L = null; adopting = true;
+    handing = false; picking = false; started = false; L = null; adopting = true; givePick = false; lastLead = null;
     cards.forEach(c => { c.dataset.k = ''; });
     $('#mrh').hidden = true;
     setView('room');
@@ -249,6 +255,21 @@
         cb.querySelector('small').textContent = c.n;
       }
     }
+    /* リーダーを譲るボタン(リーダーだけ・待機中だけ・ほかに人がいる時だけ) */
+    const gl = $('#mrl');
+    if (gl) {
+      const others = ids.filter(q => q !== me && !ps[q].lost);
+      const can = !!(L && ps[me] && me === leader && L.state === 'lobby' && !started && others.length);
+      if (!can) givePick = false;
+      gl.hidden = !can;
+      gl.classList.toggle('on', givePick);
+      gl.querySelector('small').textContent = givePick ? '譲る人のカードをタップ' : '押して、譲る人を選ぶ';
+      for (let s = 0; s < 10; s++) {
+        const el = cards[s]; if (!el) continue;
+        const k = ids.find(q => ps[q].slot === s);
+        el.classList.toggle('pk', givePick && !!k && k !== me && !ps[k].lost);
+      }
+    }
     const btn = $('#mrg'), st = $('#mrs');
     if (!L || !ps[me]) { btn.hidden = true; st.textContent = ''; return; }
     btn.hidden = false;
@@ -256,7 +277,7 @@
     if (isLead) {
       btn.textContent = '開始';
       btn.classList.toggle('off', !allReady);
-      st.textContent = allReady ? humans + '人で' + (sdRoom ? 'ソロバトルロイヤル' : 'バトル') + '開始できます（残りはBOT）' : '全員の準備完了を待っています…';
+      st.textContent = givePick ? 'リーダーを譲る人のカードをタップしてね（やめる時はもう一度ボタンを押す）' : allReady ? humans + '人で' + (sdRoom ? 'ソロバトルロイヤル' : 'バトル') + '開始できます（残りはBOT）' : '全員の準備完了を待っています…';
     } else {
       btn.textContent = ps[me].ready ? '準備取消' : '準備完了';
       btn.classList.remove('off');
@@ -268,6 +289,21 @@
   function onCard(s) {
     if (!L || started) return;
     const ps = L.players, k = Object.keys(ps).find(q => ps[q].slot === s);
+    if (givePick) {                 // リーダーを譲る相手を選んでいる最中
+      givePick = false;
+      if (k && k !== net.pid && !ps[k].lost) {
+        const nm = ps[k].name || 'その人';
+        sfx('cli', .9);
+        net.transferLeader(k).then(r => {
+          if (r === 'ok') toast(nm + ' にリーダーを譲りました', 2600);
+          else if (r === 'leader') toast('あなたはもうリーダーではありません');
+          else if (r === 'playing') toast('試合中はリーダーを譲れません');
+          else toast('リーダーを譲れませんでした。もう一度お試しください', 2600);
+        }).catch(e => { console.error(e); toast('リーダーを譲れませんでした', 2400); });
+      } else toast('リーダー交代をやめました');
+      render();
+      return;
+    }
     if (k === net.pid) {            // 自分の枠 → 名前変更
       const apply = v => {
         if (!v || !v.trim()) return;
@@ -297,14 +333,23 @@
     tap($('#mrc'), () => {
       if (!L || started || !net) return;
       sfx('cli', .9);
+      givePick = false;
       pickChar();
+    });
+    tap($('#mrl'), () => {
+      if (!L || started || !net || net.pid !== L.leader) return;
+      sfx('cli', .9);
+      if (!Object.keys(L.players).some(q => q !== net.pid && !L.players[q].lost)) { toast('ほかに人がいません'); return; }
+      givePick = !givePick;
+      if (givePick) toast('リーダーを譲る人のカードをタップしてね', 2400);
+      render();
     });
     tap($('#mri'), () => {
       sfx('cli', .9);
       const h = $('#mrh .mrhc');
       if (h) h.innerHTML = L && L.mode === 'sd'
-        ? '<b class="tx">あそびかた</b><p>・10人全員が敵同士。チームはありません</p><p>・空き枠はBOTになり、BOTもそれぞれ別々に行動します</p><p>・枠をタップすると参加位置を入れ替えられます</p><p>・左下のマップボタンからソロ用マップを選べます（リーダーのみ）</p><p>・全員の準備ができたらリーダーが「開始」します</p>'
-        : '<b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・左下のマップボタンからマップを選べます（リーダーのみ）</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p>';
+        ? '<b class="tx">あそびかた</b><p>・10人全員が敵同士。チームはありません</p><p>・空き枠はBOTになり、BOTもそれぞれ別々に行動します</p><p>・枠をタップすると参加位置を入れ替えられます</p><p>・左下のマップボタンからソロ用マップを選べます（リーダーのみ）</p><p>・全員の準備ができたらリーダーが「開始」します</p><p>・リーダーは左の「リーダーを譲る」で、ほかの人にリーダーを渡せます</p>'
+        : '<b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・左下のマップボタンからマップを選べます（リーダーのみ）</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p><p>・リーダーは左の「リーダーを譲る」で、ほかの人にリーダーを渡せます</p>';
       $('#mrh').hidden = !$('#mrh').hidden;
     });
     tap($('#mrh'), () => { $('#mrh').hidden = true; });

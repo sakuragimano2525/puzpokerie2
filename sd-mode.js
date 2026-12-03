@@ -23,8 +23,8 @@
     cubeHp: 0.10,         /* キューブ1個ごとの体力アップ(元の体力に対する割合) */
     cubeDmg: 0.10,        /* キューブ1個ごとのダメージアップ */
     cubePick: 0.9,        /* キューブを拾える距離(マス) */
-    gasDelay: 45,         /* バトル開始から毒ガスが動き出すまで(秒) */
-    gasDur: 150,          /* 動き出してから、安全地帯が最小になるまで(秒) */
+    gasDelay: 40,         /* バトル開始から毒ガスが動き出すまで(秒) ※以前は45 */
+    gasDur: 130,          /* 動き出してから、安全地帯が最小になるまで(秒) ※以前は150 */
     gasMin: 4.5,          /* 縮み切った時に残る安全地帯の「半分の幅」(マス)。4.5＝9マス四方 */
     gasDur2: 40,          /* そこからさらに安全地帯をゆっくり閉じていく時間(秒)。決着がつかない試合を防ぐ(サドンデス) */
     gasFinal: 0,          /* サドンデスの最後に残る安全地帯の「半分の幅」(マス)。0＝最後は全面がガスになる */
@@ -57,7 +57,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const S = { on: false, t: 0, left: CFG.players, over: false, endT: -1, rank: 0, p: 0, q: 0, w1: 0, w2: 0, rm: false, Z: null, ui: null, res: null, hit: -9 };
+  const S = { on: false, t: 0, roy: 0, royT: 0, left: CFG.players, over: false, endT: -1, rank: 0, p: 0, q: 0, w1: 0, w2: 0, rm: false, Z: null, ui: null, res: null, hit: -9 };
   const BOXES = [];
   const CUBES = API.cubes;          /* 同じ配列を使い続ける(ボットAIが参照している) */
   let GAS = null, TPL = null, CTPL = null;
@@ -289,7 +289,7 @@
       const gk = 1.5 + Math.sin(tm * 4 + q.o) * .1; ud.gl.scale.set(gk, gk, 1);  /* ひかりがゆっくり脈打つ */
     }
     for (const u of U) {
-      if (u.isBox || !u.alive || u.rem) continue;
+      if (u.isBox || u.sow || !u.alive || u.rem) continue;
       for (let i = CUBES.length - 1; i >= 0; i--) {
         const q = CUBES[i];
         if (q.t > .35 && hyp(q.x - u.x, q.z - u.z) < CFG.cubePick) collect(u, q, i);
@@ -441,7 +441,7 @@
   }
 
   /* ===================================================================== 順位・決着 */
-  function aliveUnits() { let n = 0; for (const u of U) if (!u.isBox && u.alive) n++; return n; }
+  function aliveUnits() { let n = 0; for (const u of U) if (!u.isBox && !u.sow && u.alive) n++; return n; }
   /* script.js の die() の先頭から呼ばれる(まだ alive=true の時) */
   function onDie(e, o) {
     const n = aliveUnits();           /* 自分を含めた残り人数＝この人の順位 */
@@ -449,6 +449,7 @@
     const c = e.cubes || 0; e.cubes = 0; e.gems = 0;   /* キューブは全部その場に落とす(die() のジェム落としは使わない) */
     for (let i = 0; i < c; i++) dropCube(e.x, e.z, 2.6);
     if (S.over || S.endT >= 0) return;
+    if (e !== P0 && S.left === 2 && P0.alive) royale();      /* 残り2人になった！(自分が生きている時だけ) */
     if (e === P0) { S.endT = CFG.endDelay; S.rank = n; }
     else if (S.left <= 1 && P0.alive) { S.endT = CFG.endDelay; S.rank = 1; }
   }
@@ -500,7 +501,7 @@
     if (S.ui) return;
     const h = $('#hud'); if (!h) return;
     const d = document.createElement('div'); d.id = 'sdh';
-    d.innerHTML = '<div id="sdp"><span class="tx">生存者：</span><b class="tx">10</b></div><div id="sdg"></div>';
+    d.innerHTML = '<div id="sdp"><span class="tx">生存者：</span><b class="tx">10</b></div><div id="sdg"></div><div id="sdroy"><b>バトルロイヤル！</b></div>';
     h.appendChild(d);
     S.ui = { el: d, p: d.querySelector('#sdp b'), pw: d.querySelector('#sdp'), g: d.querySelector('#sdg'), lp: -1, lg: -1 };
   }
@@ -520,9 +521,32 @@
     if (U0.lg !== ing) { U0.lg = ing; U0.g.classList.toggle('on', !!ing); }
   }
 
+  /* ===================================================================== バトルロイヤル！(残り2人) */
+  /* 残り2人になった瞬間に「バトルロイヤル！」を一瞬出して royal.mp3 を鳴らす。
+     royal.mp3 が鳴り終わったら、マップのテーマに関係なく BGM を panic.mp3 にする。
+     (royal.mp3 / panic.mp3 は index.html と同じフォルダに置く。無ければ、その部分だけ何もしない) */
+  function royale() {
+    if (S.roy || S.over) return;
+    S.roy = 1;
+    const el = document.getElementById('sdroy');
+    if (el) { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+    let dur = 2.4;                                        /* royal.mp3 が無い時の待ち時間(秒) */
+    if (mpHas('royal')) {
+      const b = (typeof mpBuf !== 'undefined') && mpBuf.royal;
+      if (b && b.duration) dur = clamp(b.duration, 1.2, 8);
+      if (mpHas('panic')) bgm(null);                      /* 今のBGMを止めて、royal を目立たせる */
+      sfx('royal', 1);
+    }
+    S.royT = dur;
+  }
+  function royaleBgm() {
+    if (S.over || !S.on || state !== 'play') return;
+    if (mpHas('panic')) bgm('panic', .6);
+  }
+
   /* ===================================================================== 試合の流れ */
   function resetState() {
-    S.on = false; S.t = 0; S.left = CFG.players; S.over = false; S.endT = -1; S.rank = 0; S.p = 0; S.q = 0; S.w1 = 0; S.w2 = 0; S.rm = false; S.Z = zone(); S.res = null; S.leaving = false; S.cubeBump = 0;
+    S.on = false; S.t = 0; S.roy = 0; S.royT = 0; S.left = CFG.players; S.over = false; S.endT = -1; S.rank = 0; S.p = 0; S.q = 0; S.w1 = 0; S.w2 = 0; S.rm = false; S.Z = zone(); S.res = null; S.leaving = false; S.cubeBump = 0;
   }
   /* startGame() から：10人を作る(自分＋ボット9人。全員が別々のチーム＝全員が敵) */
   function units() {
@@ -560,6 +584,7 @@
     S.Z = zone();
     if (S.rm) { S.rm = false; for (let i = U.length - 1; i >= 0; i--) if (U[i].isBox && !U[i].alive) U.splice(i, 1); }
     cubeStep(dt); boxAnim(dt); gasView(dt); gasDamage(dt);
+    if (S.royT > 0) { S.royT -= dt; if (S.royT <= 0) royaleBgm(); }   /* royal.mp3 が終わったら BGM を panic.mp3 に */
     if (S.endT >= 0) { S.endT -= dt; if (S.endT <= 0) { finish(S.rank || 1); return true; } }
     return false;
   }
