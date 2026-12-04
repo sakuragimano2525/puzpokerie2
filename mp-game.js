@@ -203,8 +203,15 @@
   M.tick = function (dt) {
     if (!net || !net.rid || M.dropped) return;
     if (state !== 'intro' && state !== 'play' && state !== 'end') return;
+    if (state === 'end' && net.pauseWatch) net.pauseWatch();      // 結果画面では状態を送らない → 切断判定を止める
     const L = net.lobby;
-    if (!L || (L.players[net.pid] && L.players[net.pid].lost)) { drop(); return; }
+    if (!L) { drop(); return; }
+    const me = L.players && L.players[net.pid];
+    if (me && me.lost) {
+      /* 自分が「切断」扱いにされた。つながっているなら取り消してもらって続行(読み込みが遅い・アプリが裏にいた等で誤判定されることがある)。取り消せないときだけ抜ける */
+      if (net.revive && net.revive()) return;
+      drop(); return;
+    }
     refreshHost();
     for (const s in M.U) {
       const u = M.U[s], own = ownerPid(+s) === net.pid;
@@ -226,6 +233,7 @@
   function drop() {
     if (M.dropped) return;
     M.dropped = true;
+    try { console.warn('[MP] 切断扱いになったので試合から抜けます'); } catch (_) {}
     try { msg('通信が切れました', 1800); } catch (_) {}
     if (state === 'play' || state === 'intro') { try { end(-1); } catch (e) { console.error(e); } }
   }

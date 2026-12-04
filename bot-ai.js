@@ -373,7 +373,7 @@ function tryProbe(u,S,dt){
  if(hp&&hp.m.hideB&&hp.age<5){                               /* 見失ったブッシュ */
   const d=hyp(hp.x-u.x,hp.z-u.z);
   if(d>2.6&&d<R*.95&&(a.lob||los(u.x,u.z,hp.x,hp.z))&&u.ammo>=1&&rnd()<.75){tx=hp.x;tz=hp.z;fast=true}}
- else if(u.ammo*3/(u.c.a.am||3)>=2.9&&!inGas(u.x,u.z,2)&&rnd()<.6){          /* 弾が満タンで余っている時だけ、ふつうのブッシュも撃つ */
+ else if(!a.mdash&&u.ammo*3/(u.c.a.am||3)>=2.9&&!inGas(u.x,u.z,2)&&rnd()<.6){          /* 弾が満タンで余っている時だけ、ふつうのブッシュも撃つ */
   const g=S.goal,gx=g?g.x-u.x:0,gz=g?g.z-u.z:fwdOf(u)*5,gl=hyp(gx,gz)||1,cand=[];let tot=0;
   const r=Math.ceil(R*.95);
   for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){
@@ -400,7 +400,7 @@ function ultKind(s){
  if(s.shsum)return'shsum';
  if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
- if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
+ if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
 const ultDmg=s=>(s.d||0)*(s.n||s.sh||1)*.6;
 function escapeAngle(u,e){
  const base=e?atan2(u.z-e.z,u.x-e.x):u.dir+Math.PI;let best=base,bd=-1;
@@ -440,7 +440,7 @@ function tryUlt(u,S,T){
   case'nova':ok=d<(s.r||3.7)&&(killable||nIn>=1);break;
   case'lob':ok=d>2.2&&(killable||nIn>=2||wait>4||hoard);break;
   case'oil':ok=d>1.5&&d<airR-.4&&clean()&&wait>1;break;
-  default:ok=clean()&&(killable||nIn>=2||pinch||wait>5||hoard)}
+  default:ok=(s.bats||clean())&&(killable||nIn>=2||pinch||wait>5||hoard)}
  return ok?cast(u,S,T,k):false}
 
 function fire(u,S,dt,T){

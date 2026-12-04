@@ -158,9 +158,9 @@ const EP=(...a)=>{a[21]=.001;return E(...a)};
 
 /* ---------- キャラ別パレット ---------- */
 const PL=[{c:0xb46bff,h:0xf2dcff},{c:0x3aa6ff,h:0xdaf1ff},{c:0xff8a2b,h:0xffe2b0},{c:0x4ff0e0,h:0xe6fffb},{c:0xff7a1a,h:0xffe27a},{c:0x9fe05a,h:0xfff0a8},{c:0xdfe8ff,h:0xffffff},{c:0x8ae8ff,h:0xffffff},{c:0xff7ab8,h:0xffe3f1},{c:0xb8c8ff,h:0xffffff},{c:0xffd23f,h:0xffffff},{c:0x8ae6ff,h:0xffffff},{c:0xffd45a,h:0xffffff},{c:0x5b9bff,h:0xdff0ff},{c:0x37d6c0,h:0xe8fffb},{c:0xa87bff,h:0xefe4ff},{c:0x6adfff,h:0xffd0ec},{c:0xff7a2a,h:0xffe6c0},{c:0x38d4ff,h:0xe6ffff}];   /* 18番=シリウス(水色) */
-const pal=id=>PL[id]||{c:0xffffff,h:0xffffff},tcol=u=>u&&u.team?0xff6a5a:0x6ac8ff;
+const pal=id=>(id===20?{c:0x4ad8ff,h:0xffc8f0}:id===19?{c:0x3a9cff,h:0xdff4ff}:PL[id])||{c:0xffffff,h:0xffffff},tcol=u=>u&&u.team?0xff6a5a:0x6ac8ff;
 /* マヒルの通常攻撃(分裂弾も)だけ氷のような水色。必殺技は元の色のまま */
-const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===17&&!ult?ICE:((id===13||id===14)&&u&&u.team)?RED:pal(id);   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
+const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===20&&ult?{c:0xb060ff,h:0xf0d8ff}:id===17&&!ult?ICE:((id===13||id===14||id===19)&&u&&u.team)?RED:pal(id);   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
 const cs=()=>cam?cam.quaternion:null;
 
 /* ---------- 基本パーツ ---------- */
@@ -183,8 +183,9 @@ function muzzle(u,a,s){if(!u||u._mf===fr)return;u._mf=fr;const id=u.c.id,ult=isU
  if(ult)ring(u.x,u.z,.3,2.4,.4,p.c,.7);
  if(id==4||id==2||id==9)return;flash(x,z,p.c,ult?1.4:.7)}
 function bInit(b,u,s,a){const id=u.c.id;b.vid=id;b.isS=isU(u,s);const p=pal2(id,b.isS,u);b.vc=p;b.ta=0;b.tc=tcol(u);
- const m=b.m;b.vk=s.orb?'orbit':s.grav?'grav':s.lob?(s.can||s.melt?'can':s.gm?'die':'lob'):s.cone?'cone':s.cloud?'cloud':s.blade?'blade':s.star?'star':s.fl?'flame':(id==2||id==9)?'punch':'orb';
- if(id===18)b.vk=s.lob?'shiriB':'shiriS';   /* シリウス：まっすぐ=シャドーストライク(三日月) / 山なり=スターボム(トゲ星) */
+ const m=b.m;b.vk=s.bats?'bats':s.orb?'orbit':s.grav?'grav':s.lob?(s.can||s.melt?'can':s.gm?'die':'lob'):s.cone?'cone':s.cloud?'cloud':s.blade?'blade':s.star?'star':s.fl?'flame':(id==2||id==9)?'punch':'orb';
+ if(id===18)b.vk=s.lob?'shiriB':'shiriS';
+ if(id===20)b.vk=s.bh?'taraC':'tarot';   /* タラ：通常=タロットカード / 必殺=紫のカード(山なり) */   /* シリウス：まっすぐ=シャドーストライク(三日月) / 山なり=スターボム(トゲ星) */
  if(b.vk=='orb'||b.vk=='flame'||b.vk=='punch'||b.vk=='orbit'||b.vk=='grav'||b.vk=='shiriS'||b.vk=='shiriB'){m.visible=false}
  if(b.vk=='punch'){b.pa=a}
  if(b.vk!='flame'&&!s.child)muzzle(u,a,s)}
@@ -288,8 +289,10 @@ function gmTick(q,dt){const age=q.t0-q.t,bn=Math.min(1,age*3+.05),ed=1-Math.pow(
  if(rnd()<dt*12*ed){const a=rnd()*TAU,rr=q.r*R(.1,.9);spk(q.x+Math.cos(a)*rr,R(.2,.9),q.z+Math.sin(a)*rr,R(.3,.5),rnd()<.5?0xffffff:0x9be8ff,R(.4,.7),0,R(.2,.6),0)}}
 function gmEnd(q){if(q.fx){gs.remove(q.fx);VM.delete(q.fx);q.fx.material.dispose();q.fx=null}ring(q.x,q.z,q.r*.5,q.r*1.1,.4,0x6ab4ff,.7);burst(q.x,.4,q.z,0x8ad0ff,10)}
 function bTick(b,dt){const p=b.vc;if(!p)return;const x=b.x,z=b.z,y=b.m.position.y,sc=b.m.scale.x,vk=b.vk,c=p.c,hc=p.h,id=b.vid,sp=Math.hypot(b.vx,b.vz),dx=b.vx/(sp||1),dz=b.vz/(sp||1);b.ta+=dt;const L=dt*1.7;
+ if(vk=='bats'){E(0,TILE.glow,x,y,z,0,0,0,L,2,2,c,c,.16,0,0,0,0,0,0,0);return}
  if(vk=='orbit'||vk=='grav'){orbitFx(b,dt,L);return}
  if(vk=='shiriS'||vk=='shiriB'){shiriFx(b,dt,L);return}
+ if(vk=='tarot'||vk=='taraC'){taraFx(b,dt,L);return}
  if(vk=='orb'){const k=Math.max(.12,sc/.2),pr=b.p?1:0;
   E(0,TILE.glow,x,y,z,0,0,0,L,.9*k*2.3,.9*k*2.3,c,c,.55,.55,0,0,0,0,0,0);
   E(0,TILE.glow,x,y,z,0,0,0,L,.9*k*4.4,.9*k*4.4,b.tc,b.tc,.16,.16,0,0,0,0,0,0);
@@ -339,8 +342,9 @@ function bHit(b,e,heal){if(b.vk=='flame'){for(let i=0;i<N(2);i++)E(0,TILE.flame,
  if(id==7||b.vk=='cone')for(let i=0;i<N(6);i++)E(0,TILE.shard,x,1,z,R(-3,3),R(1,4),R(-3,3),.5,.2,.04,0xffffff,0x7ad8ff,1,0,10,1,rnd()*TAU,R(-6,6),0,0);
  if(id==11)zapHit(x,z);
  if(b.vk=='shiriS'||b.vk=='shiriB')shiriPop(x,z,.85);
+ if(b.vk=='tarot')taraPop(x,z,1);
  flash(x,z,c,.6)}
-function bEnd(b,kind){if(b.vk=='flame')return;if(b.vk=='shiriS'){shiriPop(b.x,b.z,kind==1?1:.6);return}const p=b.vc||pal(-1),x=b.x,z=b.z;if(kind==1){sparks(x,.9,z,p.h,6,6,3,.06);E(0,TILE.flare,x,.9,z,0,0,0,.14,.9,.3,0xffffff,p.c,1,0,0,0,rnd()*TAU,0,0,0);E(1,TILE.smoke,x,.7,z,0,.4,0,.5,.3,.8,0xb0a8c0,0x8a8498,.3,0,0,1,rnd()*TAU,1,0,0)}
+function bEnd(b,kind){if(b.vk=='flame')return;if(b.vk=='shiriS'){shiriPop(b.x,b.z,kind==1?1:.6);return}if(b.vk=='tarot'){taraPop(b.x,b.z,kind==1?.9:.5);return}const p=b.vc||pal(-1),x=b.x,z=b.z;if(kind==1){sparks(x,.9,z,p.h,6,6,3,.06);E(0,TILE.flare,x,.9,z,0,0,0,.14,.9,.3,0xffffff,p.c,1,0,0,0,rnd()*TAU,0,0,0);E(1,TILE.smoke,x,.7,z,0,.4,0,.5,.3,.8,0xb0a8c0,0x8a8498,.3,0,0,1,rnd()*TAU,1,0,0)}
  else E(0,TILE.glow,x,.9,z,0,0,0,.2,.8,.2,p.c,p.c,.5,0,0,0,0,0,0,0)}
 
 /* ---------- シリウス：通常攻撃 ----------
@@ -401,6 +405,89 @@ function shiriBurst(X,Z,r){
  for(let i=0,n=N(24);i<n;i++){const a=rnd()*TAU,s=R(5,14);E(0,TILE.streak,X,.6,Z,Math.cos(a)*s,R(1,6),Math.sin(a)*s,R(.35,.8),.1,.02,0xffffff,SH_MID,1,0,16,.7,0,0,.09,0)}
  for(let i=0,n=N(6);i<n;i++)spk(X+R(-r,r)*.7,R(.5,1.8),Z+R(-r,r)*.7,R(.3,.6),rnd()<.4?0xffffff:0x9fe8ff,R(.4,.7),R(-1,1),R(.5,2),R(-1,1));
  scorch(X,Z,r*1.05,0x0a1a40,3,.5)}
+
+/* ---------- タラ ----------
+   通常攻撃「トリプルタロット」：水色に光るカード(script.js の mkTarot のスプライト)が進み、後ろにピンクと水色のキラキラが散る。当たると小さく弾ける。
+   必殺技「グラビティ」：紫のカードがくるくる回りながら山なりに飛ぶ → 着地点にうずまく黒い穴(紫の渦)ができ、粒が中心へ吸い込まれ、最後に爆発。
+   色を変えたいときは TA_C(カードの水色) / TA_P(ピンク) / TA_V(必殺技の紫) / TA_D(濃い紫) */
+const TA_C=0x4ad8ff,TA_P=0xff6adf,TA_V=0xb060ff,TA_D=0x5a1cc8;
+function taraFx(b,dt,L){
+ const sup=b.vk=='taraC',x=b.x,z=b.z,y=b.m.position.y,sp=Math.hypot(b.vx,b.vz)||1,dx=b.vx/sp,dz=b.vz/sp,nx=-dz,nz=dx,t=lt+b.x*.37,s=b.m.userData.spr;
+ if(s)s.material.rotation=sup?t*9:scrAng(dx,dz)-PI/2;   /* 通常=進む向きに長い辺を合わせる / 必殺=回転 */
+ if(sup){
+  EP(1,TILE.blot,x,.05,z,0,0,0,L,1,1,0x000000,0x000000,.28,.28,0,0,0,0,0,2);   /* 地面の影 */
+  EP(0,TILE.glow,x,y,z,0,0,0,L,3.2,3.2,TA_V,TA_V,.5,.5);
+  EP(0,TILE.glow,x,y,z,0,0,0,L,1.5,1.5,0xf0d8ff,0xf0d8ff,.4,.4);
+  if(b.ta>.03){b.ta=0;const a=rnd()*TAU,d=R(.3,.8);
+   spk(x+Math.cos(a)*d,y+R(-.3,.3),z+Math.sin(a)*d*.6,R(.2,.4),rnd()<.4?0xffffff:0xd8a8ff,R(.3,.5),-b.vx*.05,R(.1,.5),-b.vz*.05);
+   E(0,TILE.dot,x+R(-.3,.3),y+R(-.3,.3),z+R(-.3,.3),-b.vx*.1,R(-.1,.3),-b.vz*.1,R(.4,.7),.2,.03,TA_V,TA_D,.9,0)}}
+ else{
+  EP(0,TILE.glow,x,y,z,0,0,0,L,1.8,1.8,TA_C,TA_C,.4,.4);
+  EP(0,TILE.streak,x,y,z,b.vx,0,b.vz,L,.55,.55,0xffffff,TA_C,.4,.4,0,0,0,0,.11,0);
+  if(b.ta>.03){b.ta=0;const w=R(-.35,.35);
+   E(0,TILE.dot,x-dx*.35+nx*w,y+R(-.15,.15),z-dz*.35+nz*w,R(-.3,.3),R(.1,.5),R(-.3,.3),R(.35,.55),.17,.03,TA_P,0xb05cff,.95,0);
+   if(rnd()<.55)spk(x-dx*.2+nx*w,y+R(-.2,.3),z-dz*.2+nz*w,R(.16,.3),rnd()<.5?0xffffff:0x9fe8ff,R(.3,.5),-b.vx*.04,R(.1,.4),-b.vz*.04)}}}
+/* カードが当たった・壁にぶつかった時の小さな弾け。k=大きさ */
+function taraPop(x,z,k){k=k||1;
+ E(0,TILE.flare,x,.95,z,0,0,0,.18,1.5*k,.4,0xffffff,TA_C,1,0,0,0,rnd()*TAU,0,0,0);
+ E(0,TILE.glow,x,.9,z,0,0,0,.22,.5*k,2.2*k,TA_C,TA_P,.7,0);
+ ring(x,z,.15*k,1.15*k,.26,TA_P,.8);
+ for(let i=0,n=N(6);i<n;i++){const a=rnd()*TAU,s=R(2,5.5)*k;E(0,TILE.dot,x,.95,z,Math.cos(a)*s,R(.3,2.2),Math.sin(a)*s,R(.3,.5),.2*k,.03,i%2?TA_P:TA_C,0xffffff,1,0,7,1.5)}
+ for(let i=0,n=N(3);i<n;i++)spk(x+R(-.3,.3),R(.7,1.3),z+R(-.3,.3),R(.25,.45)*k,rnd()<.5?0xffffff:0x9fe8ff,R(.3,.5),R(-2,2),R(.5,2),R(-2,2))}
+/* 黒い穴 = うずまく紫の渦(1枚のシェーダ板)。円の半径 = 引き寄せる範囲 */
+const BVS=`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const BFS=`uniform float uT;uniform float uA;varying vec2 vP;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec2 p=vP;float d=length(p);if(d>1.15)discard;float a=atan(p.y,p.x);
+ float arm=.5+.5*sin(a*2.+d*7.-uT*2.4);arm=pow(arm,1.5);
+ float arm2=.5+.5*sin(a*3.-d*9.+uT*1.5+1.7);arm2*=arm2;
+ float fl=smoothstep(0.,.85,d);
+ vec3 col=vec3(.04,0.,.1);
+ col+=vec3(.34,.08,.74)*arm*(.3+.9*fl);
+ col+=vec3(.56,.2,.95)*arm2*(.16+.24*(1.-fl));
+ col+=vec3(.82,.45,1.)*pow(arm,4.)*.5*fl;
+ #ifndef LOW
+ vec2 g=floor(p*30.);vec2 fc=fract(p*30.)-.5+(vec2(hs(g+3.1),hs(g+9.7))-.5)*.5;float hh=hs(g);
+ col+=vec3(.95,.88,1.)*smoothstep(.15,0.,length(fc))*step(.94,hh)*(.5+.5*sin(uT*3.+hh*60.))*smoothstep(.06,.3,d);
+ #endif
+ col*=mix(.15,1.,smoothstep(.03,.42,d));
+ float inn=smoothstep(1.,.95,d);
+ float rim=exp(-pow((d-.97)/.04,2.));
+ float ha=exp(-pow((d-.98)/.14,2.));
+ vec3 C=col*inn*.95+vec3(.85,.7,1.)*rim*.9+vec3(.5,.25,.9)*ha*.3;
+ float A=clamp(inn*.93+rim+ha*.25,0.,1.);
+ gl_FragColor=vec4(C*uA,A*uA);}`;
+function bhMesh(){const m=new T.Mesh(vgeo||(vgeo=new T.PlaneGeometry(3,3)),new T.ShaderMaterial({uniforms:{uT:{value:0},uA:{value:0}},vertexShader:BVS,fragmentShader:(lowEnd?'#define LOW\n':'')+BFS,transparent:true,depthWrite:false,premultipliedAlpha:true,side:T.DoubleSide}));
+ m.rotation.x=-PI/2;m.renderOrder=-4;m.frustumCulled=false;VM.add(m);gs.add(m);return m}
+/* できた瞬間：紫の輪と閃光 */
+function bhInit(o){const x=o.x,z=o.z,r=o.r;flash(x,z,TA_V,3);
+ ring(x,z,r*.15,r*1.05,.35,0xd8b0ff,.9,.1);ring(x,z,r*.05,r*.7,.5,TA_V,.7,.11);
+ E(0,TILE.flare,x,.8,z,0,0,0,.3,.5,r*1.4,0xffffff,TA_V,1,0,0,0,rnd()*TAU,0,0,0);
+ for(let i=0,n=N(10);i<n;i++)spk(x+R(-r,r)*.6,R(.4,1.4),z+R(-r,r)*.6,R(.3,.5),rnd()<.5?0xffffff:0xd8a8ff,R(.4,.7),0,R(.2,.8),0)}
+/* 引き寄せている間：渦が一気に広がり、粒が中心へ吸い込まれ、爆発の直前に小さく縮んで白く光る */
+function bhTick(q,dt){const x=q.x,z=q.z,r=q.r,age=q.t0-q.t,bn=Math.min(1,age*7+.05),ed=1-Math.pow(1-bn,3),sh=.3+.7*Math.max(0,Math.min(1,q.t/.2)),f=ed,L=dt*1.7,pu=1+Math.sin(lt*14)*.015;
+ if(!q.fx){q.fx=bhMesh();q.fx.position.set(x,.05,z)}
+ const m=q.fx,sc=r*ed*sh*pu;m.scale.set(sc,sc,1);m.material.uniforms.uT.value=lt+q.x*.7;m.material.uniforms.uA.value=f;
+ if(rnd()<dt*60*f){const a=rnd()*TAU,rr=r*R(.5,1),life=R(.3,.5),sp=rr/life,c=rnd()<.5?0xd8b0ff:0x9a5cff;
+  E(0,TILE.dot,x+Math.cos(a)*rr,.15+R(0,.5),z-Math.sin(a)*rr,-Math.cos(a)*sp*.8-Math.sin(a)*rr*.9,R(0,.3),Math.sin(a)*sp*.8-Math.cos(a)*rr*.9,life,.15,.02,c,c,.9,0)}
+ if(rnd()<dt*22*f){const a=rnd()*TAU,rr=r*R(.6,1),life=R(.2,.35),sp=rr/life*.9;
+  E(0,TILE.streak,x+Math.cos(a)*rr,.4,z-Math.sin(a)*rr,-Math.cos(a)*sp,0,Math.sin(a)*sp,life,.07,.02,0xffffff,TA_V,.8,0,0,0,0,0,.08,0)}
+ if(rnd()<dt*14*f){const a=rnd()*TAU,rr=r*R(.2,.95);spk(x+Math.cos(a)*rr,R(.3,1),z-Math.sin(a)*rr,R(.3,.55),rnd()<.5?0xffffff:0xd8a8ff,R(.4,.7),-Math.cos(a)*rr*1.2,R(.2,.6),Math.sin(a)*rr*1.2)}
+ EP(0,TILE.glow,x,.5,z,0,0,0,L,r*.9*sh,r*.9*sh,0x2a0a5a,0x2a0a5a,.35*f,.35*f);
+ if(q.t<.2){const k=r*.4*(1-q.t/.2);EP(0,TILE.flare,x,.9,z,0,0,0,L,k,k,0xffffff,TA_V,.9,.9)}}
+/* 爆発：渦を消して、紫の衝撃波・光の筋・星のかけら。q.ex=爆発の半径 */
+function bhBoom(q){const X=q.x,Z=q.z,r=q.ex||1.8;
+ if(q.fx){gs.remove(q.fx);VM.delete(q.fx);q.fx.material.dispose();q.fx=null}
+ flash(X,Z,TA_V,5);
+ E(0,TILE.flare,X,.9,Z,0,0,0,.3,r*1.4,r*3.8,0xffffff,TA_V,1,0,0,0,rnd()*TAU,0,0,0);
+ E(0,TILE.glow,X,.8,Z,0,0,0,.5,r*1.5,r*3.6,0xf0d8ff,TA_D,.9,0);
+ ring(X,Z,r*.2,r*2.4,.45,0xe0c0ff,.95,.1);ring(X,Z,r*.1,r*1.6,.6,TA_V,.8,.11);ring(X,Z,q.r*.35,q.r*1.3,.5,0x8a50ff,.55,.12);
+ E(0,TILE.rays,X,.12,Z,0,0,0,.3,r*1.2,r*3.2,0xffffff,TA_V,.8,0,0,0,rnd()*TAU,0,0,2);
+ for(let i=0,n=N(26);i<n;i++){const a=rnd()*TAU,s=R(5,13);E(0,TILE.streak,X,.6,Z,Math.cos(a)*s,R(1,6),Math.sin(a)*s,R(.35,.8),.1,.02,0xffffff,TA_V,1,0,14,.7,0,0,.09,0)}
+ for(let i=0,n=N(8);i<n;i++){const a=rnd()*TAU,s=R(2,6);E(0,TILE.shard,X,.8,Z,Math.cos(a)*s,R(1,5),Math.sin(a)*s,R(.5,.9),.24,.04,0xffffff,0xb070ff,1,0,8,1,rnd()*TAU,R(-6,6),0,0)}
+ for(let i=0,n=N(8);i<n;i++)spk(X+R(-r,r)*.8,R(.4,1.8),Z+R(-r,r)*.8,R(.3,.6),rnd()<.4?0xffffff:0xd8a8ff,R(.4,.7),R(-1,1),R(.5,2),R(-1,1));
+ smoke(X,.5,Z,0x2a1050,6,1.5,1.4,r*.9,.45);
+ scorch(X,Z,r*1.15,0x16062e,3.5,.6)}
 
 /* ---------- 爆発 ---------- */
 function explode(b,Rd){const o=b.o,id=o&&o.c?o.c.id:-1,big=!!b.big,teal=id===3,hot=teal?0xffffff:0xffeaa0,mid=teal?0x4ff0e0:0xff8a1a,dk=teal?0x0a5a66:0x5a1408,X=b.x,Z=b.z,r=Rd;
@@ -479,7 +566,7 @@ let SHM=null;function shieldMat(){return SHM||(SHM=new T.ShaderMaterial({uniform
 
 /* ---------- ゾーン(オイル/炎/氷/時限爆弾) ---------- */
 const FL=new Set(['fire','ice']);   /* oil(燃料)は script.js 側の青いオイルの水たまり(canvas絵)をそのまま見せる。粒子だけだと暗くて見えなかった */
-function zInit(o){const m=o.m;if(!m)return;
+function zInit(o){const m=o.m;if(!m)return;if(o.k=='bh'){bhInit(o);return}
  m.children.forEach(c=>{const t=c.geometry&&c.geometry.type;if(!t)return;if(FL.has(o.k)&&(t=='CircleGeometry'||t=='RingGeometry'))c.visible=false;if(o.k=='pbomb'&&t=='CircleGeometry')c.visible=false});
  if(o.k=='ice'){const mt=new T.MeshStandardMaterial({color:0xbff4ff,emissive:0x4ac0ff,emissiveIntensity:.55,roughness:.15,metalness:.1,transparent:true,opacity:.82,flatShading:true});o.sk=[];
   for(let i=0,n=N(11);i<n;i++){const a=rnd()*TAU,d=Math.sqrt(rnd())*o.r*.92,h=R(.6,1.8)*(1-d/o.r*.5),s=new T.Mesh(new T.ConeGeometry(R(.12,.26),h,5),mt);s.position.set(Math.cos(a)*d,h/2,Math.sin(a)*d);s.rotation.set(R(-.25,.25),rnd()*TAU,R(-.25,.25));s.userData.h=h;m.add(s)}}
@@ -490,7 +577,7 @@ function zInit(o){const m=o.m;if(!m)return;
 function oilSpray(u,a){const x=u.x,z=u.z,ca=Math.cos(a),sa=Math.sin(a);
  for(let i=0,n=N(30);i<n;i++){const s=R(5,12),aa=a+R(-.26,.26);E(0,TILE.dot,x+ca*.5,R(.6,.95),z+sa*.5,Math.cos(aa)*s,R(1.2,3.2),Math.sin(aa)*s,R(.4,.75),.12,.04,0xbfe0ff,0x2a64ff,1,0,10,.3,0,0,0,0)}
  E(0,TILE.flare,x+ca*.5,.8,z+sa*.5,0,0,0,.18,.6,1.4,0xffffff,0x6aa8ff,.7,0,0,0,0,0,0,0)}
-function zTick(q,dt){const k=q.k,x=q.x,z=q.z,r=q.r,L=dt*1.6,tm2=lt;
+function zTick(q,dt){const k=q.k,x=q.x,z=q.z,r=q.r,L=dt*1.6,tm2=lt;if(k=='bh'){bhTick(q,dt);return}
  if(k=='oil'){const f=Math.min(1,(q.t0-q.t)*5+.2)*Math.min(1,q.t*1.2),rr=r*f,pu=.5+.5*Math.sin(tm2*3+q.x*2);
   /* 燃料 = 青黒くてかるオイル。水面のさざ波と立ちのぼる気化ガス(うす青)で「燃えるもの」だと分かる。本体の絵は script.js(oilTex) */
   E(0,TILE.glow,x,.05,z,0,0,0,L,rr*2.2,rr*2.2,0x3a78ff,0x3a78ff,(.1+.05*pu)*f,0,0,0,0,0,0,2);
@@ -554,4 +641,4 @@ function update(dt){fr++;lt+=dt;if(!LA)return;LA.update(dt);LN.update(dt);LC.upd
  if(light){let i=light.userData.i||0;light.intensity=i*.45*(lowEnd?.7:1);light.userData.i=Math.max(0,i-dt*9)}}
 function init(scene,camera){gs=scene;cam=camera;const t=atlas();LA=new Layer(Math.round(2600*Q),true,t,31);LN=new Layer(Math.round(900*Q),false,t,30);LC=new Layer(Math.round(620*Q),false,catlas(),32,1);gs.add(LN.mesh,LA.mesh,LC.mesh);
  light=new T.PointLight(0xffa050,0,11,2);light.position.set(0,1.6,0);light.userData.i=0;gs.add(light)}
-return{init,update,reset,burst,sparks,flash,ring,muzzle,bInit,bTick,bHit,bEnd,explode,nova,charge,bolt,zapHit,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,TILE}})();
+return{init,update,reset,burst,sparks,flash,ring,muzzle,bInit,bTick,bHit,bEnd,explode,nova,charge,bolt,zapHit,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,bhBoom,TILE}})();

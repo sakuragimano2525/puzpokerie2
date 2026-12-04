@@ -17,6 +17,7 @@
   let openPath = 'open';
   const START_DELAY = 1800;   // 「開始」から試合の頭までの猶予(ms)。全員の端末が準備する時間
   const STALE_MS = 8000;      // これ以上状態が来なければ「切断」とみなす
+  const FIRST_MS = 20000;     // まだ一度も状態が届いていない人(読み込み中・アプリが裏にいる等)には、もっと長く待つ
 
   function makeId() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -42,6 +43,10 @@
     let gameRefs = null, staleTimer = null;
     const lastRecv = {};
     let lastAny = 0, gameT0 = 0, grace = 0, lastChk = 0;
+    const seen = {};                      // その試合で、一度でも状態が届いた人
+    let watching = false;                 // 切断判定をするか(結果画面では状態を送らないので止める)
+    let reviveN = 0, reviveAt = 0;        // 「生きているのに切断扱い」を取り消した回数／次に判断してよい時刻
+    let healing = false;
 
     /* ---------- 小道具 ---------- */
     const keys = o => Object.keys(o || {});
@@ -168,8 +173,22 @@
         /* マップ変更でモードが切り替わった場合、参加者全員の上限・待機ルームを同期する */
         MAXP = v.mode === 'sd' ? 10 : 6;
         openPath = v.mode === 'sd' ? 'open_sd' : 'open';
+        /* 切断扱いが取り消された人は、「最後に状態が届いた時刻」をいまに戻す(すぐ再判定されないように) */
+        const prevPs = N.lobby && N.lobby.players;
+        if (prevPs) for (const k of keys(v.players)) if (prevPs[k] && prevPs[k].lost && !v.players[k].lost) lastRecv[k] = performance.now();
         N.lobby = derive(v);
         if (N.lobby.state === 'playing' && N.lobby.game) gameT0 = N.lobby.game.t0;
+        /* ロビーにいる(＝ちゃんと動いている)のに切断扱いのままなら、自分で取り消す。前の試合の結果画面で付けられた印が次の試合に残るのを防ぐ */
+        if (v.state === 'lobby' && v.players[pid].lost && !healing) {
+          healing = true;
+          Promise.resolve(lobbyTx(cur => {
+            if (cur.state !== 'lobby') return;
+            const me = cur.players[pid];
+            if (!me.lost) return;
+            delete me.lost;
+            return cur;
+          })).catch(() => {}).then(() => { healing = false; });
+        }
         if (lobbyCb) lobbyCb(N.lobby);
       });
       return rid;
@@ -303,11 +322,16 @@
     // h: { onState(pid, obj), onEvent(ev), onClaim(gemId, slot) }
     N.openGame = function (h) {
       const base = 'rooms/' + N.rid;
+      /* 万一 openGame が二重に呼ばれても、前の監視(タイマー・リスナー)を残さない */
+      clearInterval(staleTimer); staleTimer = null;
+      if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {} }
+      for (const k in seen) delete seen[k];
+      watching = true; reviveN = 0; reviveAt = 0;
       gameRefs = { st: ref(base + '/st'), ev: ref(base + '/ev'), gm: ref(base + '/gm') };
       const onSt = s => {
         if (s.key === pid) return;
         const now = performance.now();
-        lastRecv[s.key] = now; lastAny = now;
+        lastRecv[s.key] = now; lastAny = now; seen[s.key] = true;
         h.onState(s.key, s.val());
       };
       gameRefs.st.on('child_added', onSt);
@@ -328,17 +352,31 @@
         const L = N.lobby;
         const now = performance.now();
         const gap = now - lastChk; lastChk = now;
-        if (!L || !connected || now < grace) return;
+        if (!watching || !L || !connected || now < grace) return;
         if (gap > 2500) { grace = now + 4000; return; }       // 自分の端末が止まっていた直後は判定しない（相手が悪いとは限らない）
         for (const k of live(L.players)) {
           if (k === pid) continue;
-          if (now - (lastRecv[k] || t) > STALE_MS) N.markLost(k);
+          const gapMs = now - (lastRecv[k] || t);
+          if (gapMs > (seen[k] ? STALE_MS : FIRST_MS)) N.markLost(k, gapMs, !!seen[k]);
         }
       }, 1000);
     };
-    N.markLost = k => {
+    N.markLost = (k, gapMs, wasSeen) => {
       if (!lobbyRef) return;
+      try { console.warn('[MP] 切断扱いにします:', k, Math.round(gapMs || 0) + 'ms 状態が届かない', wasSeen ? '' : '(開始後ずっと一度も届いていない)'); } catch (e) {}
       lobbyRef.child('players/' + k).transaction(c => { if (!c || c.lost) return; c.lost = 1; return c; }, undefined, false).catch(() => {});
+    };
+    // 試合が終わった(結果画面)あとは、みんな状態を送らなくなる。そのまま監視を続けると全員が全員を「切断」にしてしまうので止める
+    N.pauseWatch = () => { watching = false; };
+    // 自分が「切断」にされたが、実際にはつながっている(読み込みが遅い・アプリが裏にいた等)とき、その印を取り消してもらう。true＝申請中/申請した
+    N.revive = () => {
+      const now = performance.now();
+      if (now < reviveAt) return true;
+      if (reviveN >= 3 || !connected || !lobbyRef) return false;
+      reviveN++; reviveAt = now + 2500;
+      try { console.warn('[MP] 切断扱いにされましたが、つながっているので取り消します (' + reviveN + '回目)'); } catch (e) {}
+      Promise.resolve(lobbyRef.child('players/' + pid).transaction(c => { if (!c || !c.lost) return; delete c.lost; return c; }, undefined, false)).catch(() => {});
+      return true;
     };
     N.sendState = obj => { if (gameRefs) { const r = gameRefs.st.child(pid).set(obj); if (r && r.catch) r.catch(() => {}); } };
     N.sendEvent = obj => {
@@ -358,7 +396,7 @@
        最初に戻った人が state を 'lobby' に戻す(全員の「準備完了」は外れる)。まだ結果画面にいる人はそのまま待たれる。
        ルームには残るので、また同じメンバーで「開始」できる */
     N.backToLobby = async function () {
-      clearInterval(staleTimer); staleTimer = null;
+      clearInterval(staleTimer); staleTimer = null; watching = false;
       const base = 'rooms/' + N.rid;
       if (gameRefs) {
         try { gameRefs.st.child(pid).remove(); } catch (e) {}
@@ -392,7 +430,7 @@
 
     /* ---------- 4. 退出 ---------- */
     N.leave = async function (silent) {
-      clearInterval(staleTimer); staleTimer = null;
+      clearInterval(staleTimer); staleTimer = null; watching = false;
       if (gameRefs) {
         try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {}
         gameRefs = null;
