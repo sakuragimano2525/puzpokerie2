@@ -55,7 +55,7 @@
     let reviveN = 0, reviveAt = 0;        // 「生きているのに切断扱い」を取り消した回数／次に判断してよい時刻
     let healing = false;
     let myRec = null;                     // ロビーで最後に見えた「自分のカード」(slot・jo・名前など)。通信の瞬断で消されても、これで元の場所へ戻る
-    let rejoining = false, leaving = false;
+    let rejoining = false, leaving = false, firstT = null;
     /* Firebase は undefined / NaN / Infinity が1つでも混ざると set()・push() が「その場で例外」を投げる。
        例外になると送信が止まり、相手の端末から「切断」と判定されて試合から外されるので、送る前に必ず0へ直す */
     const dbg = m => { try { console.warn(m); } catch (e) {} try { if (typeof DIAG !== 'undefined') DIAG.add(m); } catch (e) {} };     // 異常時だけ、画面左上の赤い文字にも出す(報告用)
@@ -184,6 +184,8 @@
       try { lobbyRef.child('players/' + pid).onDisconnect().remove(); } catch (e) {}
       startHeal();
       let first = true;
+      clearTimeout(firstT);
+      firstT = setTimeout(() => { if (first && !leaving && N.rid === rid) { dbg('[MP] ルームの情報が届きません: ' + rid); N.lobby = null; if (lobbyCb) lobbyCb(null); } }, 10000);
       lobbyListener = lobbyRef.on('value', s => {
         const v = s.val();
         if (!v || !v.players || !v.players[pid]) {
@@ -198,7 +200,7 @@
           if (lobbyCb) lobbyCb(null);
           return;
         }
-        first = false;
+        first = false; clearTimeout(firstT);
         try { const m = JSON.parse(JSON.stringify(v.players[pid])); delete m.lost; m.ready = false; myRec = m; } catch (e) {}
         /* マップ変更でモードが切り替わった場合、参加者全員の上限・待機ルームを同期する */
         MAXP = v.mode === 'sd' ? 10 : 6;
@@ -274,6 +276,17 @@
           if (r === 'dead' || r === 'started') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
           return;
         }
+        if (leaving || N.rid !== oldRid) {                       // 合流している間に自分から抜けた → 合流先に自分を残さない
+          try {
+            await ref('rooms/' + target + '/lobby').transaction(cur => {
+              if (!cur || !cur.players || !cur.players[pid]) return;
+              delete cur.players[pid];
+              if (!keys(cur.players).length) return null;
+              return cur;
+            }, undefined, false);
+          } catch (e) {}
+          return;
+        }
         dbg('[MP] 別々の部屋になっていたので、先に作られた部屋へ合流しました');
         stopHeal();
         leaving = true;                                          // 古い部屋の監視が「消えた」と騒がないようにする
@@ -297,15 +310,18 @@
       } finally { migrating = false; }
     }
     /* 通信の瞬断などでルームから自分のカードが消えていたら、元の場所(同じ試合・同じ枠)へ戻る。true＝いる/戻れた */
+    let rejoinP = null;
     N.rejoin = function () {
       if (!lobbyRef || !N.rid || leaving) return Promise.resolve(false);
       const lr = lobbyRef, rid = N.rid;
       try { lr.child('players/' + pid).onDisconnect().remove(); } catch (e) {}     // 切断時の自動削除は1回使うと消えるので張り直す
-      if (!myRec || rejoining) return Promise.resolve(!!rejoining);
+      if (!myRec) return Promise.resolve(false);
+      if (rejoinP) return rejoinP;      // すでに確認中なら、その結果を待つ(別々に走らせて「結果を誰も受け取らない」状態を作らない)
       rejoining = true;
       let back = false;
-      return Promise.resolve(lr.transaction(cur => {
+      rejoinP = Promise.resolve(lr.transaction(cur => {
         back = false;
+        if (leaving || lobbyRef !== lr) return;                // 確認している間に自分から抜けた → 戻さない
         if (!cur || !cur.players) return;                      // ルームごと無くなっている
         if (cur.players[pid]) return;                          // ちゃんといる(何もしない)
         const rec = Object.assign({}, myRec);
@@ -327,7 +343,12 @@
         let ok = false;
         try { const v = res && res.snapshot && res.snapshot.val(); ok = !!(v && v.players && v.players[pid]); } catch (e) {}
         return ok;
-      }).catch(() => false).then(ok => { rejoining = false; if (ok && lobbyRef === lr && N.rid === rid) { try { lr.child('players/' + pid).onDisconnect().remove(); } catch (e) {} } return ok; });
+      }).catch(() => false).then(ok => {
+        rejoining = false; rejoinP = null;
+        if (ok && lobbyRef === lr && N.rid === rid) { try { lr.child('players/' + pid).onDisconnect().remove(); } catch (e) {} }
+        return ok;
+      });
+      return rejoinP;
     };
     // 空き枠(BOT)をタップ → 移動／人のいる枠をタップ → 場所を交代
     N.moveTo = slot => lobbyTx(cur => {
@@ -412,7 +433,7 @@
     // 別のマップの画面(別の iframe / 再読み込み後のページ)へルームを引き継ぐ：DBは触らず、この端末の監視だけやめる
     N.detach = function () {
       const rid = N.rid, lr = lobbyRef, lis = lobbyListener;
-      leaving = true; myRec = null; stopHeal();
+      leaving = true; myRec = null; stopHeal(); clearTimeout(firstT);
       clearInterval(staleTimer); staleTimer = null;
       if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {} gameRefs = null; }
       N.rid = null; N.lobby = null; lobbyRef = null; lobbyCb = null; lobbyListener = null;
@@ -569,7 +590,7 @@
 
     /* ---------- 4. 退出 ---------- */
     N.leave = async function (silent) {
-      leaving = true; myRec = null; stopHeal();
+      leaving = true; myRec = null; stopHeal(); clearTimeout(firstT);
       clearInterval(staleTimer); staleTimer = null; watching = false;
       if (gameRefs) {
         try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {}
