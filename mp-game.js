@@ -39,7 +39,7 @@
     M.rt0 = M.bt0; M.rts = 0; M.rrT = 0; M.rrL = 0;
     claimed = {}; pend = {}; gseq = 0; lastSend = 0; lastJson = ''; spend = [0, 0]; lastSafe = 0;
     wset = new Set(); wDirty = false; wLast = 0; wRecv = {};
-    M.U = {}; M.dropped = false; M.reqT = 0; M.reqL = 0;
+    M.U = {}; M.dropped = false; M.reqT = 0; M.reqL = 0; M.noLobbyT = 0; M.rjT = 0;
     M.on = true;
     refreshHost();
     n.openGame({ onState, onEvent, onClaim, onWalls });
@@ -133,13 +133,15 @@
     }
     const bk = u.bf ? Math.max(0, KINDS.indexOf(u.bf.k)) : 0;
     const fl = (u.alive ? 1 : 0) | (u.fz > 0 ? 2 : 0) | (bk << 2) | (u.bn > 0 ? 16 : 0) | ((u.str > 0 && u.c.a.en) ? 32 : 0) | (u.kn ? 64 : 0);
-    return [u.slot, Math.round(cX(u.x) * 100), Math.round(cZ(u.z) * 100), Math.round(cA(u.dir || 0) * 100),
+    const out = [u.slot, Math.round(cX(u.x) * 100), Math.round(cZ(u.z) * 100), Math.round(cA(u.dir || 0) * 100),
       Math.round(cV(n.vx) * 10), Math.round(cV(n.vz) * 10), Math.round(Math.max(0, u.hp)), Math.round(Math.max(0, u.ammo) * 10),
       u.gems | 0, fl, Math.round(cA(u.sa || 0) * 100), Math.round(u.stt.dm), Math.round(u.stt.hl),
       Math.round(Math.max(0, Math.min(1, u.frost || 0)) * 100),      // 凍結ゲージ(アルタオーロ)
       Math.round(u.mx || 0), u.cubes | 0,
       u.stg | 0,
       u.shs | 0];      // ジゴネビュラの影のストック数(他の人の画面でも頭上のバッジがそろう) / サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
+    for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;     // NaN/undefined が混ざると送信が例外で止まり「切断」扱いになるので0へ直す
+    return out;
   }
 
   function onState(pid, o) {
@@ -207,9 +209,11 @@
     if (state !== 'intro' && state !== 'play' && state !== 'end') return;
     if (state === 'end' && net.pauseWatch) net.pauseWatch();      // 結果画面では状態を送らない → 切断判定を止める
     const L = net.lobby;
-    if (!L) {      // ルーム情報が一瞬取れないだけで試合から抜けない(再接続中など)。8秒続いた時だけ抜ける
+    if (!L) {      // ルーム情報が一瞬取れないだけで試合から抜けない(再接続中など)。通信が切れた直後はルームから自分のカードが消えるので、戻る
       const t0 = performance.now(); if (!M.noLobbyT) M.noLobbyT = t0;
-      if (t0 - M.noLobbyT > 8000) drop();
+      if (!M.rjT || t0 - M.rjT > 2000) { M.rjT = t0; try { if (net.rejoin) net.rejoin(); } catch (_) {} }
+      if (t0 - M.noLobbyT > 30000) drop('ルーム情報が30秒届かない');
+      else if (t0 - M.noLobbyT > 1500 && state === 'play') { try { msg('再接続中…', 700); } catch (_) {} }
       return;
     }
     M.noLobbyT = 0;
@@ -217,7 +221,7 @@
     if (me && me.lost) {
       /* 自分が「切断」扱いにされた。つながっているなら取り消してもらって続行(読み込みが遅い・アプリが裏にいた等で誤判定されることがある)。取り消せないときだけ抜ける */
       if (net.revive && net.revive()) return;
-      drop(); return;
+      drop('切断扱いを取り消せない'); return;
     }
     refreshHost();
     for (const s in M.U) {
@@ -227,15 +231,15 @@
       if (own) adopt(u);
     }
     const now = performance.now();
-    syncWalls(now);
-    if ((spend[0] > 0 || spend[1] > 0) && now - lastSafe > 90) flushSafe(now);
+    try { syncWalls(now); } catch (e) { console.error(e); }
+    if ((spend[0] > 0 || spend[1] > 0) && now - lastSafe > 90) { try { flushSafe(now); } catch (e) { console.error(e); } }
     if (now - lastSend < 60) return;
     const arr = [];
     for (const u of U) if (!u.rem && u.slot != null) arr.push(pack(u, now));
     const j = JSON.stringify(arr);
     if (j === lastJson && now - lastSend < 400) return;      // 変化がなければ0.4秒ごとの生存通知だけ
     lastSend = now; lastJson = j;
-    net.sendState({ t: net.now(), u: arr });
+    try { net.sendState({ t: net.now(), u: arr }); } catch (e) { console.error(e); }
   };
 
   /* ---------- 壊れた壁の突き合わせ ----------
@@ -271,10 +275,11 @@
     }
   }
 
-  function drop() {
+  function drop(why) {
     if (M.dropped) return;
     M.dropped = true;
     try { console.warn('[MP] 切断扱いになったので試合から抜けます'); } catch (_) {}
+    try { DIAG.add('MP切断: ' + (why || '?')); } catch (_) {}      // 左上の赤い文字に理由を出す(報告用)
     try { msg('通信が切れました', 1800); } catch (_) {}
     if (state === 'play' || state === 'intro') { try { end(-1); } catch (e) { console.error(e); } }
   }

@@ -32,7 +32,13 @@
     let offset = 0, connected = true;
     try { db.ref('.info/serverTimeOffset').on('value', s => { offset = +s.val() || 0; }); } catch (e) {}
     let offSince = 0;      // 通信が切れ始めた時刻(0=つながっている)。数秒の瞬断では試合から抜けない
-    try { db.ref('.info/connected').on('value', s => { const c = s.val() !== false; if (c && !connected) grace = performance.now() + 4000; connected = c; offSince = c ? 0 : (offSince || performance.now()); }); } catch (e) {}
+    try { db.ref('.info/connected').on('value', s => { const c = s.val() !== false; const was = connected; if (c && !connected) grace = performance.now() + 4000; connected = c; offSince = c ? 0 : (offSince || performance.now()); if (c && !was) setTimeout(() => { try { N.rejoin(); } catch (e) {} }, 300); }); } catch (e) {}
+    /* iPhone：アプリが裏へ行って戻った時・ネットが戻った時にも、ルームに自分が残っているか確かめる */
+    try {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { N.rejoin(); } catch (e) {} }, 600); });
+      addEventListener('online', () => setTimeout(() => { try { N.rejoin(); } catch (e) {} }, 600));
+      addEventListener('pageshow', () => setTimeout(() => { try { N.rejoin(); } catch (e) {} }, 600));
+    } catch (e) {}
 
     N.pid = pid;
     N.now = () => Date.now() + offset;
@@ -48,6 +54,18 @@
     let watching = false;                 // 切断判定をするか(結果画面では状態を送らないので止める)
     let reviveN = 0, reviveAt = 0;        // 「生きているのに切断扱い」を取り消した回数／次に判断してよい時刻
     let healing = false;
+    let myRec = null;                     // ロビーで最後に見えた「自分のカード」(slot・jo・名前など)。通信の瞬断で消されても、これで元の場所へ戻る
+    let rejoining = false, leaving = false;
+    /* Firebase は undefined / NaN / Infinity が1つでも混ざると set()・push() が「その場で例外」を投げる。
+       例外になると送信が止まり、相手の端末から「切断」と判定されて試合から外されるので、送る前に必ず0へ直す */
+    const scrub = v => {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+      if (v === undefined) return 0;
+      if (Array.isArray(v)) return v.map(scrub);
+      if (v && typeof v === 'object') { const o = {}; for (const k in v) if (v[k] !== undefined) o[k] = scrub(v[k]); return o; }
+      return v;
+    };
+    N.scrub = scrub;
 
     /* ---------- 小道具 ---------- */
     const keys = o => Object.keys(o || {});
@@ -160,17 +178,25 @@
       N.rid = rid;
       lobbyRef = ref('rooms/' + rid + '/lobby');
       lobbyCb = cb || null;
+      leaving = false;
       try { lobbyRef.child('players/' + pid).onDisconnect().remove(); } catch (e) {}
       let first = true;
       lobbyListener = lobbyRef.on('value', s => {
         const v = s.val();
         if (!v || !v.players || !v.players[pid]) {
           if (first) return;                       // 入った直後の一瞬は無視
+          /* 通信が一瞬切れると、サーバーが「切断した人」として自分のカードを消す。つながり直したら、すぐ元の場所へ戻る。
+             戻れた時はロビーの更新がもう一度届くので、ここでは何も知らせない(試合から外れない) */
+          if (v && v.players && !leaving && myRec) {
+            N.rejoin().then(ok => { if (!ok && !leaving && N.rid === rid) { N.lobby = null; if (lobbyCb) lobbyCb(null); } });
+            return;
+          }
           N.lobby = null;
           if (lobbyCb) lobbyCb(null);
           return;
         }
         first = false;
+        try { const m = JSON.parse(JSON.stringify(v.players[pid])); delete m.lost; m.ready = false; myRec = m; } catch (e) {}
         /* マップ変更でモードが切り替わった場合、参加者全員の上限・待機ルームを同期する */
         MAXP = v.mode === 'sd' ? 10 : 6;
         openPath = v.mode === 'sd' ? 'open_sd' : 'open';
@@ -203,6 +229,39 @@
         return fn(cur);
       }, undefined, false);
     }
+    /* 通信の瞬断などでルームから自分のカードが消えていたら、元の場所(同じ試合・同じ枠)へ戻る。true＝いる/戻れた */
+    N.rejoin = function () {
+      if (!lobbyRef || !N.rid || leaving) return Promise.resolve(false);
+      const lr = lobbyRef, rid = N.rid;
+      try { lr.child('players/' + pid).onDisconnect().remove(); } catch (e) {}     // 切断時の自動削除は1回使うと消えるので張り直す
+      if (!myRec || rejoining) return Promise.resolve(!!rejoining);
+      rejoining = true;
+      let back = false;
+      return Promise.resolve(lr.transaction(cur => {
+        back = false;
+        if (!cur || !cur.players) return;                      // ルームごと無くなっている
+        if (cur.players[pid]) return;                          // ちゃんといる(何もしない)
+        const rec = Object.assign({}, myRec);
+        if (cur.state === 'playing' && cur.game && cur.game.cfg) {
+          const si = cur.game.cfg.findIndex(e => e && e.pid === pid);
+          if (si < 0) return;                                  // この試合の参加者ではない
+          rec.slot = si;
+        } else {
+          if (keys(cur.players).length >= MAXP) return;
+          const used = new Set(keys(cur.players).map(k => cur.players[k].slot));
+          if (used.has(rec.slot)) { rec.slot = pickSlot(cur.players); if (rec.slot < 0) return; }
+        }
+        delete rec.lost;
+        cur.players[pid] = rec;
+        back = true;
+        return cur;
+      }, undefined, false)).then(res => {
+        if (res && res.committed && back) { try { console.warn('[MP] 通信が戻ったので、ルームへ戻りました'); } catch (e) {} }
+        let ok = false;
+        try { const v = res && res.snapshot && res.snapshot.val(); ok = !!(v && v.players && v.players[pid]); } catch (e) {}
+        return ok;
+      }).catch(() => false).then(ok => { rejoining = false; if (ok && lobbyRef === lr && N.rid === rid) { try { lr.child('players/' + pid).onDisconnect().remove(); } catch (e) {} } return ok; });
+    };
     // 空き枠(BOT)をタップ → 移動／人のいる枠をタップ → 場所を交代
     N.moveTo = slot => lobbyTx(cur => {
       if (cur.state !== 'lobby') return;
@@ -286,6 +345,7 @@
     // 別のマップの画面(別の iframe / 再読み込み後のページ)へルームを引き継ぐ：DBは触らず、この端末の監視だけやめる
     N.detach = function () {
       const rid = N.rid, lr = lobbyRef, lis = lobbyListener;
+      leaving = true; myRec = null;
       clearInterval(staleTimer); staleTimer = null;
       if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {} gameRefs = null; }
       N.rid = null; N.lobby = null; lobbyRef = null; lobbyCb = null; lobbyListener = null;
@@ -333,7 +393,7 @@
         if (s.key === pid) return;
         const now = performance.now();
         lastRecv[s.key] = now; lastAny = now; seen[s.key] = true;
-        h.onState(s.key, s.val());
+        try { h.onState(s.key, s.val()); } catch (e) { console.error(e); }
       };
       gameRefs.st.on('child_added', onSt);
       gameRefs.st.on('child_changed', onSt);
@@ -341,11 +401,11 @@
         const v = s.val();
         if (!v || v.f === pid) return;
         lastAny = performance.now();
-        h.onEvent(v);
+        try { h.onEvent(v); } catch (e) { console.error(e); }
       });
-      gameRefs.gm.on('child_added', s => h.onClaim(s.key, s.val()));
+      gameRefs.gm.on('child_added', s => { try { h.onClaim(s.key, s.val()); } catch (e) { console.error(e); } });
       /* 壊れた壁の一覧(各自が「いま壊れていると知っているマス」を丸ごと書く)。1回きりの知らせ(ev)が取りこぼされても、最新の一覧は必ず届くので、あとから追いつける */
-      const onWl = s => { if (s.key === pid || !h.onWalls) return; h.onWalls(s.key, s.val()); };
+      const onWl = s => { if (s.key === pid || !h.onWalls) return; try { h.onWalls(s.key, s.val()); } catch (e) { console.error(e); } };
       gameRefs.wl.on('child_added', onWl);
       gameRefs.wl.on('child_changed', onWl);
       const t = performance.now();
@@ -378,20 +438,22 @@
       const now = performance.now();
       if (now < reviveAt) return true;
       if (!lobbyRef) return false;
-      /* 通信が一時的に切れているだけなら、15秒までは待つ(つながり直したら取り消せる)。本当に切れたままの時だけ抜ける */
-      if (!connected) return !!offSince && now - offSince < 15000;
+      /* 通信が一時的に切れているだけなら、40秒までは待つ(つながり直したら取り消せる)。本当に切れたままの時だけ抜ける */
+      if (!connected) return !!offSince && now - offSince < 40000;
       if (reviveN >= 60) return false;      // 取り消しの回数に実質上限はつけない(iPhoneのフリーズで何度か誤判定されても試合を続ける)
       reviveN++; reviveAt = now + 2500;
       try { console.warn('[MP] 切断扱いにされましたが、つながっているので取り消します (' + reviveN + '回目)'); } catch (e) {}
       Promise.resolve(lobbyRef.child('players/' + pid).transaction(c => { if (!c || !c.lost) return; delete c.lost; return c; }, undefined, false)).catch(() => {});
       return true;
     };
-    N.sendState = obj => { if (gameRefs) { const r = gameRefs.st.child(pid).set(obj); if (r && r.catch) r.catch(() => {}); } };
-    N.sendWalls = str => { if (gameRefs) { const r = gameRefs.wl.child(pid).set(str); if (r && r.catch) r.catch(() => {}); } };
+    N.sendState = obj => { if (gameRefs) { try { const r = gameRefs.st.child(pid).set(scrub(obj)); if (r && r.catch) r.catch(() => {}); } catch (e) { console.error('[MP] sendState', e); } } };
+    N.sendWalls = str => { if (gameRefs) { try { const r = gameRefs.wl.child(pid).set(str); if (r && r.catch) r.catch(() => {}); } catch (e) { console.error('[MP] sendWalls', e); } } };
     N.sendEvent = obj => {
       if (!gameRefs) return;
-      const r = gameRefs.ev.push(Object.assign({ f: pid, ts: N.now() }, obj));
-      if (r && r.catch) r.catch(() => {});
+      try {
+        const r = gameRefs.ev.push(scrub(Object.assign({ f: pid, ts: N.now() }, obj)));
+        if (r && r.catch) r.catch(() => {});
+      } catch (e) { console.error('[MP] sendEvent', e); }
     };
     // ジェムの取り合い：先にDBへ書けた人の勝ち（結果は Promise<boolean>）
     N.claimGem = (id, slot) => {
@@ -440,6 +502,7 @@
 
     /* ---------- 4. 退出 ---------- */
     N.leave = async function (silent) {
+      leaving = true; myRec = null;
       clearInterval(staleTimer); staleTimer = null; watching = false;
       if (gameRefs) {
         try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {}
