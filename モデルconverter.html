@@ -177,7 +177,7 @@ function readGOD(s){const gi=s.indexOf(MK_GOD);if(gi<0)return null;const ge=s.in
  if(cur.geo){const k=Object.keys(cur.anim.animations),f=x=>k.find(n=>n.endsWith('.'+x))||'';
   cur={2:{...cur,cfg:{sc:.024,idle:f('idle'),walk:f('walk'),atk:f('physical'),a0:.85,a1:1.5,skip:'flame'}}}}
  return cur}
-const EXTRA=[{id:'12t',n:'セイリュウ（変身後）',after:'12'}];   /* 変身後モデル用の追加スロット(ゲーム側は GOD['12t'] を読む) */
+const EXTRA=[{id:'12t',n:'セイリュウ（変身後）',after:'12'},{id:'22t',n:'ジェシー（タレット）',after:'22'}];   /* 変身後モデル用の追加スロット(ゲーム側は GOD['12t'] を読む) */
 function setGame(t,name){S.game=t;S.gn=name;try{localStorage.setItem('bconv-game',JSON.stringify({t,name}))}catch(e){}
  S.chars=[...t.matchAll(/\{id:(\d+),n:'([^']*)'/g)].map(m=>({id:m[1],n:m[2]}));
  for(const x of EXTRA){const i=S.chars.findIndex(m=>m.id==x.after);if(i>=0)S.chars.splice(i+1,0,{id:x.id,n:x.n})}

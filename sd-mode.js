@@ -9,6 +9,8 @@
      ・時間がたつと毒ガスが外側から迫ってきて、ガスの中にいるとダメージを受け続ける
      ・最後まで生き残った1人の勝ち。やられた時点の「残り人数」がそのまま順位になる
      ・自分がやられたら、その順位でリザルトを出す(1位なら勝利)
+     ・マルチ：自分がやられても、ほかの人間のプレイヤーがまだ生きていて勝負が続いているあいだは「観戦モード」になる
+       (移動スティックで自由に動かせるカメラ)。最後の1人が決まる／人間のプレイヤーが全滅したら、元の順位でリザルトへ
 
    ■ 数字の調整は下の CFG だけでできます
    ===================================================================== */
@@ -34,6 +36,7 @@
     botCalm: 35,          /* バトル開始からこの秒数までは、ボットは遠くの敵と撃ち合わず箱集めを優先する(6マス以内に来た/撃たれたら戦う) */
     botGasPad: 1.6,       /* ボットが「ガスが近い」と感じて内側へ逃げる距離(マス) */
     endDelay: 1.6,        /* 決着(自分がやられた/最後の1人)から結果画面までの余韻(秒) */
+    specSpeed: 14,        /* 観戦カメラの最高速度(マス/秒)。スティックいっぱいで、この速さで動く */
     trophy: [10, 8, 6, 4, 2, 0, -2, -3, -4, -5]   /* 順位ごとのトロフィー増減(1位〜10位) */
   };
 
@@ -46,7 +49,8 @@
     zone: () => ({ x0: 0, x1: 21, z0: 0, z1: 33, cx: 10.5, cz: 16.5 }),
     safePoint: () => ({ x: 10.5, z: 16.5 }),
     units() {}, start() {}, step() { return false; }, hud() {},
-    boxHit() {}, onDie() {}, clear() {}, noMulti() {}
+    boxHit() {}, onDie() {}, clear() {}, noMulti() {}, netBreak() {}, netClaim() {},
+    spec: () => null
   };
   window.SDM = API;
   if (typeof SD === 'undefined' || !SD) return;
@@ -57,7 +61,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  const S = { on: false, t: 0, roy: 0, royT: 0, left: CFG.players, over: false, endT: -1, rank: 0, p: 0, q: 0, w1: 0, w2: 0, rm: false, Z: null, ui: null, res: null, hit: -9 };
+  const S = { on: false, t: 0, roy: 0, royT: 0, left: CFG.players, over: false, endT: -1, rank: 0, p: 0, q: 0, w1: 0, w2: 0, rm: false, Z: null, ui: null, res: null, hit: -9, spec: { on: false, x: 0, z: 0 } };
   const BOXES = [];
   const CUBES = API.cubes;          /* 同じ配列を使い続ける(ボットAIが参照している) */
   let GAS = null, TPL = null, CTPL = null;
@@ -205,7 +209,7 @@
     const hb = new T.Group(); hb.add(hsp); hb.position.y = 1.45; hb.visible = false; root.add(hb);
     gs.add(root);
     const e = {
-      isBox: true, team: -1, alive: true, x: tx + .5, z: tz + .5, tx, tz, hp: CFG.boxHp, mx: CFG.boxHp,
+      isBox: true, id: tz * W + tx, team: -1, alive: true, x: tx + .5, z: tz + .5, tx, tz, hp: CFG.boxHp, mx: CFG.boxHp,
       c: { n: 'パワーボックス', hr: CFG.boxR, hv: 1, sc: 1, id: -1, a: { rng: 0 }, s: {} },
       root, hl, hb, fg: { scale: { x: 1 } }, hcv, htx, hsp, hk: -1, hf: 0, rem: false, lp: null, cc: null, rsh: 0, bf: null, fz: 0, rv: 0, vf: 0, q: [], stt: { k: 0, d: 0, dm: 0, hl: 0 }, gems: 0, sup: 0
     };
@@ -259,19 +263,47 @@
   }
 
   /* ===================================================================== パワーキューブ */
-  function dropCube(x, z, spread) {
-    const m = mkCube(); m.position.set(x, .55, z); gs.add(m);
-    const a = rnd() * 6.283, s = (spread || 2) + rnd() * 2.2;
-    CUBES.push({ x, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, m, o: rnd() * 6, t: 0 });
+  /* ★マルチ：キューブには全員で同じ「ID」をつける(箱から出る分＝箱の位置、やられた人から出る分＝その人の番号)。
+     出る向き・速さも、そのIDから決まる値(乱数ではなく)にして、どの端末でも同じ場所に同じキューブが落ちるようにする。
+     (以前は端末ごとに別々の乱数で落としていて、拾った印も共有されず、「相手の画面にだけ残っていて拾える」状態になっていた) */
+  function seeded(id) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return function () { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  function collect(u, q, i) {
+  function dropCube(x, z, spread, id) {
+    if (id != null) {
+      if (CUBES.some(q => q.id === id)) return;                              /* もう出ている(別の知らせで先に出した) */
+      if (MPG.on && MPG.isClaimed && MPG.isClaimed(id)) return;              /* もう誰かに拾われている */
+    }
+    const r = id != null ? seeded(id) : rnd;
+    const m = mkCube(); m.position.set(x, .55, z); gs.add(m);
+    const a = r() * 6.283, s = (spread || 2) + r() * 2.2;
+    CUBES.push({ id, x, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, m, o: r() * 6, t: 0 });
+  }
+  function removeCube(q) {
+    const i = CUBES.indexOf(q);
+    if (i >= 0) { gs.remove(q.m); CUBES.splice(i, 1); }
+  }
+  /* 拾った人に効果を与える(キューブ自体を消すのは removeCube) */
+  function credit(u, q) {
     u.cubes = (u.cubes || 0) + 1;
     const add = (u.bhp || u.c.hp) * CFG.cubeHp;
     u.mx += add; u.hp += add;           /* 最大体力が増え、その分だけ回復する(本家と同じ) */
     u.gems = u.cubes;                   /* 名前の上のバッジ(ジェムの表示を流用) */
-    gs.remove(q.m); CUBES.splice(i, 1);
     snd('gem', u.x, u.z); fx(u.x, 1, u.z, 0x7dff6a, 8); fx(u.x, 1.1, u.z, 0xffe14a, 4);
     if (u.isP) S.cubeBump = .4;
+  }
+  function collect(u, q) {
+    if (!MPG.on || q.id == null) { removeCube(q); credit(u, q); return; }
+    /* マルチ：先にサーバーへ書けた人だけが取れる(宝石と同じ取り合い)。結果が返るまで他の人は触れない */
+    if (q.pend) return;
+    q.pend = 1;
+    MPG.claimCube(q.id, u).then(won => {
+      q.pend = 0;
+      removeCube(q);                                   /* 勝っても負けても、このキューブはもう無い */
+      if (won && u.alive && S.on && !S.over) credit(u, q);
+    }, () => { q.pend = 0; });
   }
   function cubeStep(dt) {
     for (const q of CUBES) {
@@ -292,7 +324,7 @@
       if (u.isBox || u.sow || !u.alive || u.rem) continue;
       for (let i = CUBES.length - 1; i >= 0; i--) {
         const q = CUBES[i];
-        if (q.t > .35 && hyp(q.x - u.x, q.z - u.z) < CFG.cubePick) collect(u, q, i);
+        if (q.t > .35 && !q.pend && hyp(q.x - u.x, q.z - u.z) < CFG.cubePick) collect(u, q);
       }
     }
   }
@@ -316,14 +348,17 @@
     fx(e.x, .9, e.z, 0xffb347, 5);
     if (e.hp <= 0) breakBox(e);
   }
-  function breakBox(e) {
+  /* net=true：ほかの端末から「壊れた」と知らせが来た時(知らせ直さない)。どの端末で先に壊れても全員で同じ箱が壊れる */
+  function breakBox(e, net) {
+    if (!e.alive) return;
+    if (MPG.on && !net && MPG.sendBox) MPG.sendBox(e.id);
     e.alive = false; e.hp = 0; S.rm = true;
     gs.remove(e.root);
     if (g[e.tz] && g[e.tz][e.tx] === 'X') g[e.tz][e.tx] = '.';     /* 通れるようになる */
     fx(e.x, .6, e.z, 0xf29a3c, 18); fx(e.x, .9, e.z, 0xffd23f, 10); fx(e.x, .5, e.z, 0xff8cb8, 6);
     snd('boom', e.x, e.z);
     if (hyp(e.x - P0.x, e.z - P0.z) < 10) shake = Math.max(shake, .3);
-    for (let i = 0; i < CFG.cubesPerBox; i++) dropCube(e.x, e.z, 1.6);
+    for (let i = 0; i < CFG.cubesPerBox; i++) dropCube(e.x, e.z, 1.6, MPG.on ? 'b' + e.id + '_' + i : undefined);
   }
   function boxAnim(dt) {
     for (const e of BOXES) {
@@ -446,12 +481,63 @@
   function onDie(e, o) {
     const n = aliveUnits();           /* 自分を含めた残り人数＝この人の順位 */
     e.rank = n; S.left = n - 1;
-    const c = e.cubes || 0; e.cubes = 0; e.gems = 0;   /* キューブは全部その場に落とす(die() のジェム落としは使わない) */
-    for (let i = 0; i < c; i++) dropCube(e.x, e.z, 2.6);
+    const c = e.cubes || 0; e.cubes = 0; e.gems = 0; e.dc = c;   /* キューブは全部その場に落とす(die() のジェム落としは使わない)。e.dc＝落とした数(マルチで他の端末へ知らせる) */
+    for (let i = 0; i < c; i++) dropCube(e.x, e.z, 2.6, MPG.on && e.slot != null ? 'd' + e.slot + '_' + i : undefined);
     if (S.over || S.endT >= 0) return;
     if (e !== P0 && S.left === 2 && P0.alive) royale();      /* 残り2人になった！(自分が生きている時だけ) */
-    if (e === P0) { S.endT = CFG.endDelay; S.rank = n; }
+    if (e === P0) {
+      S.rank = n;                                              /* 自分の順位はやられた時点で確定(観戦中も変わらない) */
+      /* マルチ：まだ勝負がついていない(自分以外に2人以上いる)し、ほかの人間のプレイヤーも生きている → 観戦モード。
+         それ以外(ソロ戦／相手が1人だけ＝その人の勝ち／人間が全滅)は、いままでどおり余韻のあとリザルトへ */
+      if (S.left >= 2 && humanAlive(e) > 0) enterSpec();
+      else S.endT = CFG.endDelay;
+    }
+    else if (S.spec.on) {                                      /* 観戦中：勝負がついた／人間が全滅したら終わり(順位は自分がやられた時のまま) */
+      if (S.left <= 1 || humanAlive(e) === 0) S.endT = CFG.endDelay;
+    }
     else if (S.left <= 1 && P0.alive) { S.endT = CFG.endDelay; S.rank = 1; }
+  }
+  /* マルチ：まだ生きている「人間のプレイヤー」の数(except は数えない)。ボットと、通信が切れて代わりにAIが動かしている人は数えない */
+  function humanAlive(except) {
+    if (!MPG.on || !MPG.cfg) return 0;
+    const L = MPG.net && MPG.net.lobby;
+    let n = 0;
+    for (const u of U) {
+      if (u.isBox || u.sow || !u.alive || u === except || u.slot == null) continue;
+      const c = MPG.cfg[u.slot];
+      if (!c || c.bot) continue;
+      if (c.pid && L && L.players) { const pl = L.players[c.pid]; if (!pl || pl.lost) continue; }
+      n++;
+    }
+    return n;
+  }
+  /* ---------- 観戦モード ---------- */
+  function specLimit() {   /* 観戦カメラの動ける範囲＝ふだんのカメラの注視点が動ける範囲(マップ端で止まる) */
+    const kp = Math.max(0, W / 2 + KCAM.mg - cam.aspect * Math.tan(cam.fov * Math.PI / 360) * KCAM.d);
+    return { x0: W / 2 - kp, x1: W / 2 + kp, z0: KCAM.zm, z1: H - KCAM.zm };
+  }
+  function enterSpec() {
+    const sp = S.spec, L = specLimit();
+    sp.on = true; sp.x = clamp(P0.x, L.x0, L.x1); sp.z = clamp(P0.z, L.z0, L.z1);
+    aim.on = 0; HOLD.on = 0;                                   /* 照準を消す(攻撃ボタンは隠れる) */
+    const h = $('#hud'); if (h) h.classList.add('sdspec');
+    if (S.ui) { S.ui.el.classList.add('spec'); S.ui.sr.textContent = S.rank + '位'; }
+  }
+  function leaveSpec() {
+    S.spec.on = false;
+    const h = $('#hud'); if (h) h.classList.remove('sdspec');
+    if (S.ui) S.ui.el.classList.remove('spec');
+  }
+  function specMove(dt) {   /* 移動スティック(／WASD・矢印キー)でカメラを動かす */
+    const sp = S.spec;
+    let x = jv.x, z = jv.z;
+    if (kb.a || kb.arrowleft) x -= 1;
+    if (kb.d || kb.arrowright) x += 1;
+    if (kb.w || kb.arrowup) z -= 1;
+    if (kb.s || kb.arrowdown) z += 1;
+    const l = hyp(x, z), L = specLimit();
+    if (l > .12) { const k = Math.min(1, l) / l * CFG.specSpeed * dt; sp.x += x * k; sp.z += z * k; }
+    sp.x = clamp(sp.x, L.x0, L.x1); sp.z = clamp(sp.z, L.z0, L.z1);
   }
   function finish(rank) {
     if (S.over) return;
@@ -501,9 +587,10 @@
     if (S.ui) return;
     const h = $('#hud'); if (!h) return;
     const d = document.createElement('div'); d.id = 'sdh';
-    d.innerHTML = '<div id="sdp"><span class="tx">生存者：</span><b class="tx">10</b></div><div id="sdg"></div><div id="sdroy"><b>バトルロイヤル！</b></div>';
+    d.innerHTML = '<div id="sdp"><span class="tx">生存者：</span><b class="tx">10</b></div><div id="sdg"></div><div id="sdroy"><b>バトルロイヤル！</b></div><div id="sdsp"><b>👁 観戦中</b><span>あなたの順位：<i></i></span><small>移動スティックでカメラを動かせます</small></div>';
     h.appendChild(d);
-    S.ui = { el: d, p: d.querySelector('#sdp b'), pw: d.querySelector('#sdp'), g: d.querySelector('#sdg'), lp: -1, lg: -1 };
+    S.ui = { el: d, p: d.querySelector('#sdp b'), pw: d.querySelector('#sdp'), g: d.querySelector('#sdg'), sr: d.querySelector('#sdsp i'), lp: -1, lg: -1 };
+    if (S.spec.on) { d.classList.add('spec'); S.ui.sr.textContent = S.rank + '位'; }
   }
   function ensureResUI() {
     let el = document.getElementById('sdr');
@@ -547,6 +634,7 @@
   /* ===================================================================== 試合の流れ */
   function resetState() {
     S.on = false; S.t = 0; S.roy = 0; S.royT = 0; S.left = CFG.players; S.over = false; S.endT = -1; S.rank = 0; S.p = 0; S.q = 0; S.w1 = 0; S.w2 = 0; S.rm = false; S.Z = zone(); S.res = null; S.leaving = false; S.cubeBump = 0;
+    leaveSpec();
   }
   /* startGame() から：10人を作る(自分＋ボット9人。全員が別々のチーム＝全員が敵) */
   function units() {
@@ -584,6 +672,10 @@
     S.Z = zone();
     if (S.rm) { S.rm = false; for (let i = U.length - 1; i >= 0; i--) if (U[i].isBox && !U[i].alive) U.splice(i, 1); }
     cubeStep(dt); boxAnim(dt); gasView(dt); gasDamage(dt);
+    if (S.spec.on) {
+      specMove(dt);
+      if (S.endT < 0 && (aliveUnits() <= 1 || humanAlive(null) === 0)) S.endT = CFG.endDelay;   /* 最後の1人が決まった／人間が全滅(切断でそうなった時も含む) */
+    }
     if (S.royT > 0) { S.royT -= dt; if (S.royT <= 0) royaleBgm(); }   /* royal.mp3 が終わったら BGM を panic.mp3 に */
     if (S.endT >= 0) { S.endT -= dt; if (S.endT <= 0) { finish(S.rank || 1); return true; } }
     return false;
@@ -609,6 +701,12 @@
   Object.assign(API, {
     boxes: () => BOXES, inGas, zone: () => S.Z || zone(), safePoint,
     units, start, step, hud: hudUpdate, boxHit, onDie, clear, noMulti,
+    spec: () => S.spec.on ? S.spec : null,
+    /* マルチ：ほかの端末で箱が壊れた／キューブが拾われた知らせ(mp-game.js から) */
+    netBreak(id) { const e = BOXES.find(b => b.id === id); if (e && e.alive && !S.over) breakBox(e, true); },
+    netClaim(id) {
+      for (const q of CUBES.slice()) if (q.id === id && !q.pend) { try { fx(q.x, 1, q.z, 0x7dff6a, 6); snd('gem', q.x, q.z); } catch (_) {} removeCube(q); }
+    },
     state: S
   });
 })();

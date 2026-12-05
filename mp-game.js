@@ -15,6 +15,7 @@
   'use strict';
   const M = window.MPG;
   let net = null, cfg = null, flip = false, myT = 0, myS = 0;
+  let wset = new Set(), wDirty = false, wLast = 0, wRecv = {};   // 壊れた壁(全員共通の座標)の一覧／送る必要があるか／最後に送った時刻／他の人から届いた最新の一覧
   let claimed = {}, pend = {}, gseq = 0, lastSend = 0, lastJson = '', spend = [0, 0], lastSafe = 0;
   const KINDS = ['', 'stealth', 'guard', 'blaze'];
   const SPX = [8.5, 10.5, 12.5];
@@ -37,10 +38,11 @@
     M.t0 = game.t0; M.bt0 = game.t0 + 4400;      // 4.4秒 = イントロの長さ
     M.rt0 = M.bt0; M.rts = 0; M.rrT = 0; M.rrL = 0;
     claimed = {}; pend = {}; gseq = 0; lastSend = 0; lastJson = ''; spend = [0, 0]; lastSafe = 0;
+    wset = new Set(); wDirty = false; wLast = 0; wRecv = {};
     M.U = {}; M.dropped = false; M.reqT = 0; M.reqL = 0;
     M.on = true;
     refreshHost();
-    n.openGame({ onState, onEvent, onClaim });
+    n.openGame({ onState, onEvent, onClaim, onWalls });
   };
 
   M.leave = function () {
@@ -205,7 +207,12 @@
     if (state !== 'intro' && state !== 'play' && state !== 'end') return;
     if (state === 'end' && net.pauseWatch) net.pauseWatch();      // 結果画面では状態を送らない → 切断判定を止める
     const L = net.lobby;
-    if (!L) { drop(); return; }
+    if (!L) {      // ルーム情報が一瞬取れないだけで試合から抜けない(再接続中など)。8秒続いた時だけ抜ける
+      const t0 = performance.now(); if (!M.noLobbyT) M.noLobbyT = t0;
+      if (t0 - M.noLobbyT > 8000) drop();
+      return;
+    }
+    M.noLobbyT = 0;
     const me = L.players && L.players[net.pid];
     if (me && me.lost) {
       /* 自分が「切断」扱いにされた。つながっているなら取り消してもらって続行(読み込みが遅い・アプリが裏にいた等で誤判定されることがある)。取り消せないときだけ抜ける */
@@ -220,6 +227,7 @@
       if (own) adopt(u);
     }
     const now = performance.now();
+    syncWalls(now);
     if ((spend[0] > 0 || spend[1] > 0) && now - lastSafe > 90) flushSafe(now);
     if (now - lastSend < 60) return;
     const arr = [];
@@ -229,6 +237,39 @@
     lastSend = now; lastJson = j;
     net.sendState({ t: net.now(), u: arr });
   };
+
+  /* ---------- 壊れた壁の突き合わせ ----------
+     壁が壊れた時は「w」イベントで即座に知らせるが、1回きりの知らせは取りこぼされることがある(通信の乱れ・iPhoneの一時停止・受け取り時に画面が試合中でなかった等)。
+     そうなると「相手の画面では壊れているのに、こちらでは壁が残っている」になる。
+     → 各端末は「いま壊れている壁の一覧」を(変わった時だけ)DBへ書き、ほかの端末は届いた一覧を見て、まだ残っている壁を壊す。
+       どちらかの画面で壊れていれば全員で壊れる(和集合)ので、どの方向のずれも最後にはそろう。 */
+  M.wallBroken = function (tx, tz) {
+    if (!M.on) return;
+    const id = Math.floor(cZ(tz + .5)) * W + Math.floor(cX(tx + .5));
+    if (!wset.has(id)) { wset.add(id); wDirty = true; }
+  };
+  function onWalls(pid, val) { wRecv[pid] = val; }
+  function syncWalls(now) {
+    if (wDirty && now - wLast > 1000 && net) {
+      wLast = now; wDirty = false;
+      try { net.sendWalls([...wset].join(',')); } catch (_) {}
+    }
+    if (state !== 'play') return;
+    for (const k in wRecv) {
+      const val = wRecv[k]; delete wRecv[k];
+      if (typeof val !== 'string' || !val) continue;
+      let n = 0, lx = 0, lz = 0;
+      for (const t of val.split(',')) {
+        const id = +t;
+        if (!(id >= 0) || wset.has(id)) continue;
+        const cx = id % W, cz = Math.floor(id / W);
+        const tx = Math.floor(cX(cx + .5)), tz = Math.floor(cZ(cz + .5));
+        if (brkT(tx, tz)) { n++; lx = tx + .5; lz = tz + .5; }
+        wset.add(id);        // すでに壊れている/壊せないマスも「知っている」ことにして、毎回調べ直さない
+      }
+      if (n) { try { snd('crack', lx, lz); } catch (_) {} }
+    }
+  }
 
   function drop() {
     if (M.dropped) return;
@@ -250,7 +291,7 @@
     net.sendEvent(x == null ? { k: 'h', s: u.slot } : { k: 'h', s: u.slot, x: Math.round(cX(x) * 100) / 100, z: Math.round(cZ(z) * 100) / 100 });
   };
   M.sendDie = function (e, o) {
-    net.sendEvent({ k: 'd', s: e.slot, b: (o && o !== e && o.slot != null) ? o.slot : -1 });
+    net.sendEvent({ k: 'd', s: e.slot, b: (o && o !== e && o.slot != null) ? o.slot : -1, c: e.dc | 0 });   // c＝落としたパワーキューブの数(ソロバトルロイヤル：全員で同じ数を落とす)
   };
   /* 壁が壊れたマスを全員へ知らせる(自分のユニットの攻撃で壊したときだけ。マスは点対称で「Aチーム基準」に直して送る) */
   M.sendWall = function (tiles) {
@@ -271,6 +312,16 @@
     if (q.id == null) return;
     claimed[q.id] = u.slot;
     net.claimGem(q.id, u.slot).then(won => { if (!won && M.on && u.gems > 0) u.gems--; });   // 取り合いに負けたら戻す
+  };
+  /* ソロバトルロイヤル：パワーキューブの取り合い(宝石と同じ。先にDBへ書けた人だけが取れる) / 箱が壊れたことを全員へ知らせる */
+  M.claimCube = function (id, u) {
+    if (!net) return Promise.resolve(true);
+    return net.claimGem(id, u.slot);
+  };
+  M.isClaimed = id => claimed[id] != null;
+  M.sendBox = function (i) {
+    if (!net) return;
+    net.sendEvent({ k: 'xb', i: i | 0 });
   };
   M.reqEnd = function (w) {
     if (state !== 'play') return true;
@@ -334,6 +385,10 @@
         if (n) { try { snd('crack', lx, lz); } catch (_) {} }
         break;
       }
+      case 'xb': {      // ソロバトルロイヤル：他の端末でパワーボックスが壊れた → こちらでも同じ箱を壊す(キューブも同じ場所に出る)
+        if (state === 'play' && window.SDM && SDM.netBreak) SDM.netBreak(ev.i | 0);
+        break;
+      }
       case 'g': {
         if (claimed[ev.i] != null || G.some(q => q.id === ev.i)) break;
         sg(cX(ev.x), cZ(ev.z), { vx: cV(ev.vx), vz: cV(ev.vz), o: ev.o, id: ev.i });
@@ -346,6 +401,7 @@
         v.stt.d++;
         const k = M.U[ev.b];
         if (k && k !== v) { k.stt.k++; if (typeof woKill === 'function') woKill(v, k); }
+        if (SD && ev.c != null) v.cubes = ev.c | 0;      // 持ち主の端末が落とした数にそろえる
         if (v.alive) die(v, null, true);
         break;
       }
@@ -375,6 +431,7 @@
 
   function onClaim(id, slot) {
     claimed[id] = slot;
+    if (SD && window.SDM && SDM.netClaim) SDM.netClaim(id, slot);      // パワーキューブが誰かに拾われた → こちらの画面からも消す
     for (let i = G.length - 1; i >= 0; i--) {
       const q = G[i];
       if (q.id !== id) continue;

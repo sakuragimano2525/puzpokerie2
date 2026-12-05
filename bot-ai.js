@@ -165,7 +165,7 @@ function hsIntel(team){
  if(r.own!==own){r.own=own;r.hp=own.hp;r.dropT=-99;r.underT=-99}                 /* 新しい試合 */
  if(own.hp<r.hp-.5)r.dropT=tm;else if(own.hp>r.hp+.5){r.dropT=-99;r.underT=-99}
  r.hp=own.hp;r.tm=tm;
- const all=U.filter(m=>m.team===team&&m.alive),bots=all.filter(m=>!m.isP&&!m.rem),th=[];
+ const all=U.filter(m=>m.team===team&&m.alive),bots=all.filter(m=>!m.isP&&!m.rem&&!m.sow),th=[];
  for(const e of U){
   if(e.team===team||!e.alive||e.cc)continue;
   const d=hyp(e.x-own.x,e.z-own.z);if(d>min(reach(e),10)+3.2)continue;             /* その敵の射程で金庫に届きそうな距離 */
@@ -258,6 +258,8 @@ function perceive(u,S){
   if(b.dead||!b.o||b.o.team===u.team||!b.grp||S.grp.has(b.grp))continue;
   S.grp.add(b.grp);const m=S.mem.get(b.o);if(m&&!b.o.c.a.en)m.shots.push(now);
   if((!m||!m.vis)&&L.mem>0)hearShot(S,u,b,now)}
+ /* 壊れた・置き直したタレットや消えたシャドウは U から取り除かれる。覚えたままだと「もういない敵」を狙い続けて他の敵を攻撃しなくなるので、ここで忘れる */
+ for(const e of S.mem.keys())if(!e.alive||!U.includes(e))S.mem.delete(e);
  for(const e of U){
   if(e.team===u.team||e.isBox)continue;
   if(!e.alive){S.mem.delete(e);continue}
@@ -397,10 +399,12 @@ function tryHeal(u,S){
 
 /* ---------- ウルト ---------- */
 function ultKind(s){
+ if(s.gigi)return'gigi';
+ if(s.scrappy)return'scrappy';
  if(s.shsum)return'shsum';
  if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
- if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
+ if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.storm||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
 const ultDmg=s=>(s.d||0)*(s.n||s.sh||1)*.6;
 function escapeAngle(u,e){
  const base=e?atan2(u.z-e.z,u.x-e.x):u.dir+Math.PI;let best=base,bd=-1;
@@ -413,7 +417,14 @@ function cast(u,S,T,k){
  atk(u,ang,1,D);S.upT=null;S.fc=.3;return true}
 function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);
+ /* ジジ：出現した後(戻れる3秒間)。待ち時間なしで、敵に当たる/ピンチ/時間切れ間際なら戻る */
+ if(k==='gigi'&&u.gg){const g=u.gg,rr=(s.rh>0?s.rh:s.ro)||s.r;let n=0,kill=false;
+  for(const e of U){if(e.team===u.team||!e.alive||e.isBox)continue;if(hyp(e.x-u.x,e.z-u.z)<rr+.4){n++;if(e.hp<=s.d)kill=true}}
+  const pinch=u.hp<u.mx*.4&&S.hurt>u.mx*.1;
+  return((n>=1&&(g.t<2.2||n>=2||kill))||pinch||g.t<.7)?cast(u,S,null,k):false}
  if(wait<S.upDelay)return false;
+ /* ジジ：1回目。少し離れた敵のところへ出現する */
+ if(k==='gigi'){if(!T)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0>2&&d0<=s.rng+.5&&u.hp>u.mx*.45&&(d0>5||wait>2||e0.hp<=s.d))?cast(u,S,T,k):false}
  if(k==='heal')return useSup(u,0)?cast(u,S,null,k):false;
  /* シリウス：ストックがあって敵が射程内なら、影を解き放つ(2体以上ためたか、近くで戦っているか、しばらく待った時) */
  if(k==='shsum'){if(!T||(u.shs|0)<1)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0<=s.rng+1&&((u.shs|0)>=2||d0<8||wait>6))?cast(u,S,T,k):false}
@@ -432,6 +443,7 @@ function tryUlt(u,S,T){
   case'stealth':
    if(hpf<.42&&d<7&&S.hurt>u.mx*.08){S.escape=now+3.5;ok=true}
    else ok=d>2.5&&u.ammo>=2&&(killable||nIn>=2||wait>3||hoard);break;
+  case'scrappy':{const has=U.some(q=>q.tur&&q.sow===u&&q.alive&&hyp(q.x-u.x,q.z-u.z)<10);ok=d>2.5&&(!has||hoard);break}   /* ジェシー：タレットが無い時に、敵の方へ置く */
   case'tur':ok=d>3&&d<8.5&&(S.ph==='peek'||hpf<.7||hoard);break;
   case'piper':ok=(d<4.2&&(pinch||killable))||(hoard&&d<5);break;
   case'leap':ok=d>3.2&&(killable||nIn>=2||(hpf>.5&&wait>2.5)||hoard);break;

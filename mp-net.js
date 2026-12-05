@@ -16,7 +16,7 @@
   let MAXP = 6;
   let openPath = 'open';
   const START_DELAY = 1800;   // 「開始」から試合の頭までの猶予(ms)。全員の端末が準備する時間
-  const STALE_MS = 8000;      // これ以上状態が来なければ「切断」とみなす
+  const STALE_MS = 15000;     // これ以上状態が来なければ「切断」とみなす(iPhoneは描画の作り直し等で数秒止まることがあるので長めに待つ)
   const FIRST_MS = 20000;     // まだ一度も状態が届いていない人(読み込み中・アプリが裏にいる等)には、もっと長く待つ
 
   function makeId() {
@@ -31,7 +31,8 @@
     const ref = p => db.ref(P + p);
     let offset = 0, connected = true;
     try { db.ref('.info/serverTimeOffset').on('value', s => { offset = +s.val() || 0; }); } catch (e) {}
-    try { db.ref('.info/connected').on('value', s => { const c = s.val() !== false; if (c && !connected) grace = performance.now() + 4000; connected = c; }); } catch (e) {}
+    let offSince = 0;      // 通信が切れ始めた時刻(0=つながっている)。数秒の瞬断では試合から抜けない
+    try { db.ref('.info/connected').on('value', s => { const c = s.val() !== false; if (c && !connected) grace = performance.now() + 4000; connected = c; offSince = c ? 0 : (offSince || performance.now()); }); } catch (e) {}
 
     N.pid = pid;
     N.now = () => Date.now() + offset;
@@ -286,7 +287,7 @@
     N.detach = function () {
       const rid = N.rid, lr = lobbyRef, lis = lobbyListener;
       clearInterval(staleTimer); staleTimer = null;
-      if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {} gameRefs = null; }
+      if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {} gameRefs = null; }
       N.rid = null; N.lobby = null; lobbyRef = null; lobbyCb = null; lobbyListener = null;
       if (lr) {
         try { lr.child('players/' + pid).onDisconnect().cancel(); } catch (e) {}
@@ -302,7 +303,7 @@
       const L0 = N.lobby;
       if (N.rid && L0 && L0.state === 'lobby' && L0.players && live(L0.players).every(k => k === pid || L0.players[k].ready)) {
         const base = 'rooms/' + N.rid;
-        try { await Promise.all([ref(base + '/st').remove(), ref(base + '/ev').remove(), ref(base + '/gm').remove()]); } catch (e) {}
+        try { await Promise.all([ref(base + '/st').remove(), ref(base + '/ev').remove(), ref(base + '/gm').remove(), ref(base + '/wl').remove()]); } catch (e) {}
       }
       const res = await lobbyTx(cur => {
         if (cur.state !== 'lobby') { msg = 'started'; return; }
@@ -324,10 +325,10 @@
       const base = 'rooms/' + N.rid;
       /* 万一 openGame が二重に呼ばれても、前の監視(タイマー・リスナー)を残さない */
       clearInterval(staleTimer); staleTimer = null;
-      if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {} }
+      if (gameRefs) { try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {} }
       for (const k in seen) delete seen[k];
       watching = true; reviveN = 0; reviveAt = 0;
-      gameRefs = { st: ref(base + '/st'), ev: ref(base + '/ev'), gm: ref(base + '/gm') };
+      gameRefs = { st: ref(base + '/st'), ev: ref(base + '/ev'), gm: ref(base + '/gm'), wl: ref(base + '/wl') };
       const onSt = s => {
         if (s.key === pid) return;
         const now = performance.now();
@@ -343,6 +344,10 @@
         h.onEvent(v);
       });
       gameRefs.gm.on('child_added', s => h.onClaim(s.key, s.val()));
+      /* 壊れた壁の一覧(各自が「いま壊れていると知っているマス」を丸ごと書く)。1回きりの知らせ(ev)が取りこぼされても、最新の一覧は必ず届くので、あとから追いつける */
+      const onWl = s => { if (s.key === pid || !h.onWalls) return; h.onWalls(s.key, s.val()); };
+      gameRefs.wl.on('child_added', onWl);
+      gameRefs.wl.on('child_changed', onWl);
       const t = performance.now();
       keys(N.lobby && N.lobby.players).forEach(k => { lastRecv[k] = t; });
       lastAny = t;
@@ -372,13 +377,17 @@
     N.revive = () => {
       const now = performance.now();
       if (now < reviveAt) return true;
-      if (reviveN >= 3 || !connected || !lobbyRef) return false;
+      if (!lobbyRef) return false;
+      /* 通信が一時的に切れているだけなら、15秒までは待つ(つながり直したら取り消せる)。本当に切れたままの時だけ抜ける */
+      if (!connected) return !!offSince && now - offSince < 15000;
+      if (reviveN >= 60) return false;      // 取り消しの回数に実質上限はつけない(iPhoneのフリーズで何度か誤判定されても試合を続ける)
       reviveN++; reviveAt = now + 2500;
       try { console.warn('[MP] 切断扱いにされましたが、つながっているので取り消します (' + reviveN + '回目)'); } catch (e) {}
       Promise.resolve(lobbyRef.child('players/' + pid).transaction(c => { if (!c || !c.lost) return; delete c.lost; return c; }, undefined, false)).catch(() => {});
       return true;
     };
     N.sendState = obj => { if (gameRefs) { const r = gameRefs.st.child(pid).set(obj); if (r && r.catch) r.catch(() => {}); } };
+    N.sendWalls = str => { if (gameRefs) { const r = gameRefs.wl.child(pid).set(str); if (r && r.catch) r.catch(() => {}); } };
     N.sendEvent = obj => {
       if (!gameRefs) return;
       const r = gameRefs.ev.push(Object.assign({ f: pid, ts: N.now() }, obj));
@@ -400,7 +409,7 @@
       const base = 'rooms/' + N.rid;
       if (gameRefs) {
         try { gameRefs.st.child(pid).remove(); } catch (e) {}
-        try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {}
+        try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {}
         gameRefs = null;
       }
       if (!N.rid || !lobbyRef) return false;
@@ -419,6 +428,7 @@
       if (res.committed && did) {
         ref(base + '/ev').remove().catch(() => {});
         ref(base + '/gm').remove().catch(() => {});
+        ref(base + '/wl').remove().catch(() => {});
         // 試合中は外してあった「入れるルーム」の目印を戻す(空きがあれば、また誰かが入ってこられる)
         const after = res.snapshot ? res.snapshot.val() : null;
         if (after && after.players && keys(after.players).length < MAXP) {
@@ -432,7 +442,7 @@
     N.leave = async function (silent) {
       clearInterval(staleTimer); staleTimer = null; watching = false;
       if (gameRefs) {
-        try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); } catch (e) {}
+        try { gameRefs.st.off(); gameRefs.ev.off(); gameRefs.gm.off(); gameRefs.wl.off(); } catch (e) {}
         gameRefs = null;
       }
       const rid = N.rid, lr = lobbyRef, lis = lobbyListener;

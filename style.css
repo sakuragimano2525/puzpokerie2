@@ -569,6 +569,14 @@ html.sd-mode #top,html.sd-mode #cdb{display:none}
 @keyframes sdpop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes sdpop2{0%{transform:scale(1)}40%{transform:scale(1.2)}100%{transform:scale(1)}}
 @keyframes sdgas{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+/* 観戦モード(マルチでやられたあと)：攻撃ボタンを隠し、画面下に「観戦中」を出す */
+#sdsp{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 3vmin);display:none;flex-direction:column;align-items:center;gap:.6vmin;color:#fff;text-align:center;line-height:1.1;white-space:nowrap}
+#sdh.spec #sdsp{display:flex}
+#sdsp b{font-size:5vmin;font-weight:900;letter-spacing:.3vmin;text-shadow:-.5vmin -.5vmin 0 #000,.5vmin -.5vmin 0 #000,-.5vmin .5vmin 0 #000,.5vmin .5vmin 0 #000}
+#sdsp span{font-size:3vmin;font-weight:800;text-shadow:-.35vmin -.35vmin 0 #000,.35vmin -.35vmin 0 #000,-.35vmin .35vmin 0 #000,.35vmin .35vmin 0 #000}
+#sdsp i{font-style:normal;color:#ffe14a}
+#sdsp small{font-size:2.4vmin;font-weight:800;color:#ddd;text-shadow:0 0 .8vmin #000,0 0 .8vmin #000}
+#hud.sdspec #atk,#hud.sdspec #sup{display:none!important}
 /* 結果画面 */
 #sdr{z-index:30;background:radial-gradient(ellipse at 50% 38%,rgba(40,120,30,.55),rgba(5,20,10,.9) 75%)}
 #sdr[hidden]{display:none}
