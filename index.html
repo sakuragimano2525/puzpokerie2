@@ -116,6 +116,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
 <div id="mrt" class="tx"></div>
 <div id="hud" class="ov" hidden>
  <div id="top"><div class="s"><div class="hx"><b id="gb">0</b></div><div class="bar" id="bb"></div></div><div id="clock">3:00</div><div class="s r"><div class="hx r"><b id="gr">0</b></div><div class="bar r" id="br"></div></div></div>
+ <div id="hzg"><div class="hzr b"><i class="hzi"></i><div class="hzb"><div class="hzf"></div><b>0%</b></div></div><div class="hzr r"><i class="hzi"></i><div class="hzb"><div class="hzf"></div><b>0%</b></div></div></div>
  <div id="kfL" class="kfc"></div><div id="kfR" class="kfc r"></div><div id="cdb"></div><div id="msg"></div><div id="zl"></div><div id="joy"><i></i></div>
  <div id="sup" class="btn"><b style="font-size:32px">💀</b></div>
  <div id="atk" class="btn"><b style="font-size:48px;opacity:.5">⌖</b><div id="ammo" hidden><i></i><i></i><i></i></div></div>
@@ -136,7 +137,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
 
  /* ===== ゲームモード（旧 game.html） ===== */
  if(!GF.wrap){
-  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','banner','banner2','banner3'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
+  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','hot1','hot2','banner','banner2','banner3'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
   var tpl=document.getElementById('game-markup'),html=tpl.textContent;tpl.parentNode.removeChild(tpl);
   /* 裏で先読みされるフレーム(bg=1)は動画を自動再生・事前読み込みしない(複数マップ分の動画デコードで重くなるのを防ぐ)。手前に出た時に script.js が再生する */
   if(/[?&]bg=1/.test(Q))html=html.replace(' autoplay','').replace('preload="auto"','preload="none"');

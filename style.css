@@ -168,6 +168,17 @@ html{--sup-alpha:1;--atk-alpha:.6}
 .sr .sx small{font-size:2.3vmin;line-height:1;color:#fff}.sr.s .sx{gap:.2vmin}.sr.s .sx b{font-size:3.3vmin;line-height:1.1;white-space:nowrap}
 .sb{height:2.3vmin;display:flex;gap:.5vmin}.sb i{flex:1;background:#0009;border-radius:.3vmin;position:relative;overflow:hidden}.sb i u{position:absolute;left:0;top:0;bottom:0;background:var(--sc)}
 .sr.a{--sc:#ff4a4a}.sr.d{--sc:#35d072}.sr.u{--sc:#3aa0ff}
+/* スキン切替：キャラの左右の矢印・下のドット・スキン名（左右パネルの間に script.js が位置を合わせる） */
+#dsk{position:absolute;top:0;bottom:0;left:0;width:0;z-index:2;pointer-events:none}
+#dsk .dsa{position:absolute;top:64%;width:13vmin;height:22vmin;margin-top:-11vmin;display:flex;align-items:center;justify-content:center;background:none;pointer-events:auto}
+#dsk .dsa.l{left:.6vmin}#dsk .dsa.r{right:.6vmin}
+#dsk .dsa svg{width:5.4vmin;height:9vmin;fill:none;stroke:#fff;stroke-width:5.2;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 .5vmin 0 #0a2a70) drop-shadow(0 0 .35vmin #0a2a70)}
+#dsk .dsa:active svg{transform:scale(.88)}
+#dsm{position:absolute;left:0;right:0;bottom:6.4vmin;text-align:center;font-size:3.4vmin;line-height:1;white-space:nowrap;pointer-events:none}
+#dsm em{font-style:normal;font-size:2.3vmin;margin-left:1.4vmin;padding:.3vmin 1.2vmin;border-radius:.8vmin;background:var(--gold);color:#3b2200;vertical-align:.25vmin;text-shadow:none}
+#dsd{position:absolute;left:0;right:0;bottom:2.4vmin;display:flex;justify-content:center;gap:1.8vmin;pointer-events:none}
+#dsd i{width:2.1vmin;height:2.1vmin;border-radius:50%;background:#8cc0ff;opacity:.75;box-shadow:0 .3vmin 0 #0a2a70aa}
+#dsd i.on{background:#fff;opacity:1;transform:scale(1.2)}
 #dp{position:absolute;inset:0;background:#000b;z-index:9;display:flex;align-items:center;justify-content:center}
 /* キャラクターステータス画面（全サイズを #dpw の幅基準 cqw で拡縮） */
 #dpw{position:relative;width:min(86%,148vmin);container-type:inline-size}
@@ -607,3 +618,27 @@ html.sd-mode #top,html.sd-mode #cdb{display:none}
 #mrpn.sdroom .mrn{top:calc(19vmin - 4.2vmin);height:3.6vmin;line-height:3.6vmin;font-size:2.15vmin}
 #mrpn.sdroom .mrbar{height:4.7vmin;font-size:2.4vmin}
 #mrpn.sdroom .mrp .vp span{font-size:8.5vmin}
+
+/* ===== ホットゾーン：アイコン=hot1.png(無ければ描いた旗) ・上のHUD=左上に「青=自分チーム(hot2.png) / 赤=相手(hot1.png)」の占拠ゲージを縦に2本。時計は真ん中 =====
+   ゲージは 0%〜100%。100%になったほうは白っぽい「MAX」の見た目になる。画像が同じフォルダに無い時は、描いた旗で代用する */
+html.has-hot1 .mi.hz{background:url(hot1.png) center/contain no-repeat;filter:drop-shadow(0 .4vmin 0 #0007)}
+html.has-hot1 .mi.hz svg{display:none}
+html.hz-mode #top>.s{display:none}
+html.hz-mode #kfL{top:calc(env(safe-area-inset-top,0px) + 18vmin)}   /* キル表示はゲージの下から */
+#hzg{display:none}
+html.hz-mode #hzg{display:flex;flex-direction:column;gap:1.1vmin;position:absolute;left:calc(env(safe-area-inset-left,0px) + 3.2vmin);top:calc(env(safe-area-inset-top,0px) + 3.9vmin);z-index:2;pointer-events:none}
+.hzr{position:relative;width:25.5vmin;height:4.2vmin}
+.hzi{position:absolute;left:0;top:50%;width:4.8vmin;height:5.8vmin;margin-top:-3.1vmin;z-index:2;background:center/contain no-repeat;filter:drop-shadow(0 .3vmin 0 #0008)}
+.hzr.b .hzi{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 72%22%3E%3Cg stroke=%22%230b0b14%22 stroke-width=%223%22 stroke-linejoin=%22round%22%3E%3Cellipse cx=%2232%22 cy=%2255%22 rx=%2228%22 ry=%2213%22 fill=%22%230b0b14%22/%3E%3Cellipse cx=%2232%22 cy=%2250%22 rx=%2228%22 ry=%2213%22 fill=%22%232f6bff%22/%3E%3Cellipse cx=%2232%22 cy=%2248%22 rx=%2219%22 ry=%228.5%22 fill=%22%236f93ff%22 stroke-width=%222%22/%3E%3Cellipse cx=%2232%22 cy=%2247%22 rx=%229%22 ry=%224.2%22 fill=%22%233a55d8%22 stroke-width=%222%22/%3E%3Crect x=%2229.5%22 y=%2214%22 width=%225%22 height=%2233%22 rx=%222%22 fill=%22%237a3b2a%22/%3E%3Cpath d=%22M34 14 Q46 8 58 13 L56 25 Q45 21 34 27Z%22 fill=%22%234aa8ff%22/%3E%3C/g%3E%3Cpath d=%22M36 17 Q46 13 55 16%22 stroke=%22%23bfe6ff%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E")}
+.hzr.r .hzi{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 72%22%3E%3Cg stroke=%22%230b0b14%22 stroke-width=%223%22 stroke-linejoin=%22round%22%3E%3Cellipse cx=%2232%22 cy=%2255%22 rx=%2228%22 ry=%2213%22 fill=%22%230b0b14%22/%3E%3Cellipse cx=%2232%22 cy=%2250%22 rx=%2228%22 ry=%2213%22 fill=%22%23e8203a%22/%3E%3Cellipse cx=%2232%22 cy=%2248%22 rx=%2219%22 ry=%228.5%22 fill=%22%23ff5a4a%22 stroke-width=%222%22/%3E%3Cellipse cx=%2232%22 cy=%2247%22 rx=%229%22 ry=%224.2%22 fill=%22%23ff7a5a%22 stroke-width=%222%22/%3E%3Crect x=%2229.5%22 y=%2214%22 width=%225%22 height=%2233%22 rx=%222%22 fill=%22%237a3b2a%22/%3E%3Cpath d=%22M34 14 Q46 8 58 13 L56 25 Q45 21 34 27Z%22 fill=%22%23ff4a3c%22/%3E%3C/g%3E%3Cpath d=%22M36 17 Q46 13 55 16%22 stroke=%22%23ffb0a0%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E")}
+html.has-hot2 .hzr.b .hzi{background-image:url(hot2.png)}
+html.has-hot1 .hzr.r .hzi{background-image:url(hot1.png)}
+.hzb{position:absolute;left:2.8vmin;right:0;top:50%;height:3.5vmin;margin-top:-1.75vmin;border-radius:1.4vmin;overflow:hidden;background:linear-gradient(#6a7086 0 42%,#232941 42% 100%);box-shadow:0 0 0 .4vmin #12162b}
+.hzf{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:1.4vmin;transition:width .1s linear}
+.hzr.b .hzf{background:linear-gradient(#c9fbff 0 42%,#6fe8fc 42% 100%)}
+.hzr.r .hzf{background:linear-gradient(#f46a7c 0 42%,#e8162f 42% 100%)}
+.hzb b{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;padding-left:1.6vmin;font-size:3.2vmin;font-weight:900;line-height:1;color:#fff;letter-spacing:.1vmin;text-shadow:0 .35vmin 0 #000,.3vmin 0 0 #000,-.3vmin 0 0 #000,0 -.3vmin 0 #000,.25vmin .25vmin 0 #000,-.25vmin .25vmin 0 #000,.25vmin -.25vmin 0 #000,-.25vmin -.25vmin 0 #000}
+.hzr.max .hzb{background:#d9ffff;box-shadow:0 0 0 .4vmin #8b91a3}
+.hzr.max .hzf{background:linear-gradient(#f4ffff 0 42%,#d9ffff 42% 100%)}
+.hzr.max .hzb b{text-shadow:0 .35vmin 0 #6c7285,.3vmin 0 0 #6c7285,-.3vmin 0 0 #6c7285,0 -.3vmin 0 #6c7285,.25vmin .25vmin 0 #6c7285,-.25vmin .25vmin 0 #6c7285,.25vmin -.25vmin 0 #6c7285,-.25vmin -.25vmin 0 #6c7285}
+.hzr.max .hzi{filter:saturate(.2) brightness(1.6) drop-shadow(0 .3vmin 0 #0008)}

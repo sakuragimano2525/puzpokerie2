@@ -132,7 +132,7 @@
       n.vx = vx; n.vz = vz; n.t = now; n.x = u.x; n.z = u.z;
     }
     const bk = u.bf ? Math.max(0, KINDS.indexOf(u.bf.k)) : 0;
-    const fl = (u.alive ? 1 : 0) | (u.fz > 0 ? 2 : 0) | (bk << 2) | (u.bn > 0 ? 16 : 0) | ((u.str > 0 && u.c.a.en) ? 32 : 0) | (u.kn ? 64 : 0);
+    const fl = (u.alive ? 1 : 0) | ((u.fz > 0 && !(u.stn > 0)) ? 2 : 0) | (bk << 2) | (u.bn > 0 ? 16 : 0) | ((u.str > 0 && u.c.a.en) ? 32 : 0) | (u.kn ? 64 : 0) | (u.stn > 0 ? 128 : 0);
     const out = [u.slot, Math.round(cX(u.x) * 100), Math.round(cZ(u.z) * 100), Math.round(cA(u.dir || 0) * 100),
       Math.round(cV(n.vx) * 10), Math.round(cV(n.vz) * 10), Math.round(Math.max(0, u.hp)), Math.round(Math.max(0, u.ammo) * 10),
       u.gems | 0, fl, Math.round(cA(u.sa || 0) * 100), Math.round(u.stt.dm), Math.round(u.stt.hl),
@@ -184,6 +184,7 @@
     if (bk) { if (!u.bf || u.bf.k !== KINDS[bk]) u.bf = { k: KINDS[bk], t: .6 }; else u.bf.t = .6; }
     else if (u.bf) u.bf = null;
     u.bn = (e.fl & 16) ? .3 : 0;
+    u.stn = (e.fl & 128) ? .3 : 0;     // 気絶中(ゲイルの必殺技で壁にぶつかった)：頭の上の星だけ映す
     if (e.fl & 32) { u.str = .2; u.sa = cA(e.sa); } else u.str = 0;     // 炎の連射中
   }
 

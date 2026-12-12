@@ -96,18 +96,20 @@ const MD={
  ko:{n:'ノックアウト',c:'#f58a16',ic:'🎯',h:35,def:'desert',r:'相手を全滅させたらラウンド勝ち。3ラウンドのうち先に2ラウンド取ったチームの勝ち。時間がたつと毒ガスが外側から迫ってきます。'},
  hs:{n:'強奪',c:'#e83fa0',ic:'🔒',h:33,def:'candy',r:'相手の金庫(HP 40000)を先に壊したチームの勝ち。金庫(S)は下(青チーム)と上(赤チーム)に1つずつ置きます。置かなかった側は、真ん中の奥に自動で置かれます。マルチプレイでは遊べません。'},
  wo:{n:'殲滅',c:'#f723ae',ic:'💀',h:33,def:'candy',r:'先に相手チームを10回キルしたチームの勝ち。制限時間3分で、時間切れはキルが多いチームの勝ち(同点ならサドンデス)。やられても少しすると復活できます。金庫(S)は使いません。'},
+ hz:{n:'ホットゾーン',c:'#e8452c',ic:'🎯',h:33,def:'desert',r:'「ゾーン」ボタンで、丸いゾーンを置きます(最初から真ん中に半径3.5マスのものがあります)。空いた所をタップ＝追加、ゾーンの中をドラッグ＝移動、➖➕＝大きさ(半径)、🗑＝選んだゾーンを消す。ブロックの上にも重ねて置けます。中にいるチームの占拠メーターが0.5秒ごとに約1%上がり、先に100%のチームの勝ち(制限時間3分)。ゾーンを1つも置かなかった時は、真ん中に自動で置かれます。'},
  sd:{n:'ソロバトルロイヤル',c:'#33b43a',ic:'☠',h:60,w:60,def:'desert',r:'10人で戦って最後の1人が勝ち。60×60マス。パワーボックス(X)を壊すとパワーキューブが出て、拾うほど体力・ダメージが10%ずつ上がります。出撃位置は10か所(緑の丸)置いてください(ゲームのたびにランダムに割り当て)。毒ガスは外側から迫ります。テーマは砂漠かお菓子。マルチプレイでは遊べません。'}};
 /* ===== テーマ(見た目＋使えるブロック)：t=使えるブロック / edge=外周の作り(ring=四辺がけ・ud=上下が柵・none=なし) / sp=出撃位置のふちからの距離 ===== */
 const TH={
  cave:{n:'洞窟',c:'#6d3fd0',ic:'💎',bg:'#6c5462',t:'#RKCBb',edge:'ring',bc:'#',sp:2.5,bush:['#2fbfa0','#7cf0d0'],r:'洞窟：がけ(#)・岩・クリスタル・木箱・たる・ブッシュ。外周はがけ(#)で囲まれます。'},
  desert:{n:'砂漠',c:'#d9782a',ic:'🌵',bg:'#f4a775',t:'WCB~bcF',edge:'ud',bc:'F',sp:1.5,bush:['#f1a31a','#ffd445'],r:'砂漠：壁(W・壊せる攻撃で壊れる)・木箱・たる・水・ブッシュ・サボテン・柵。上下の端は柵(F)で囲まれます。'},
  candy:{n:'お菓子',c:'#e0307f',ic:'🍭',bg:'#3f8791',t:'WLMPYb',edge:'none',bc:'.',sp:.75,bush:['#e0307f','#ff9ec7'],r:'お菓子：クッキーの壁(W・壊せる攻撃で壊れる)・ロリポップ・マシュマロ・ロープ・さくらんぼ(通れないが弾は通る)・ブッシュ。外周のかこいはありません(まわりは自動でお菓子の国になります)。'}};
-const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ',X:'パワーボックス'};
+const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ',X:'パワーボックス',Z:'ゾーン'};
 const NMC={W:'クッキーの壁'};
-const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a',X:'#ff8a1c'};
+const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a',X:'#ff8a1c',Z:'#ffd23f'};
 const nmOf=(th,k)=>(th==='candy'&&NMC[k])||NM[k];
 const SYM=['反転なし','左右反転','上下反転','点対称','4方向反転'];
 const LS={g:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let selZ=-1,zRad=3.5,zdrag=null;   /* selZ=選んでいるゾーン / zRad=次に置くゾーンの半径 / zdrag=ドラッグ中のゾーン */
 let custom=LS.g('mm_custom')||[],M,tool='W',sym=0,zoom=26,grid=true,userZ=false,hist=[],redo=[],dirty=false,down=0,last=null,hp=null;
 const cv=$('#cv'),view=$('#view'),pal=$('#pal'),uid=()=>'custom_'+Date.now().toString(36);
 /* ===== マップ一覧と削除 =====
@@ -126,24 +128,36 @@ function removeMap(id){
  if(M.id===id)loadMap(blank(M.mode,M.theme));                       /* 開いているマップを消した時は、新しいマップに切り替える */
  list()}
 const thOf=m=>TH[m.theme]?m.theme:(MD[m.mode]||MD.gem).def;                 /* theme が無い古いマップは、モードのもとのテーマ */
-const tools=(md,th)=>TH[th].t+(md==='hs'?'S':'')+(md==='sd'?'X':'');                            /* そのマップで使えるブロック(強奪の時は金庫も) */
+const tools=(md,th)=>TH[th].t+(md==='hs'?'S':'')+(md==='sd'?'X':'')+(md==='hz'?'Z':'');                            /* そのマップで使えるブロック(強奪の時は金庫も) */
 const border=(th,x,z,h,md)=>md==='sd'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ring'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ud'?(z==0||z==h-1):false;
 const isB=(x,z)=>border(M.theme,x,z,M.rows.length,M.mode);
 const bcOf=(md,th)=>md==='sd'?(th==='candy'?'P':'F'):TH[th].bc;   /* ソロバトルロイヤルの外周は四辺ぜんぶ囲む */
 const half=(z,h)=>(z+.5>=h/2)?0:1;                                           /* 0=下半分(青チーム) / 1=上半分(赤チーム)。script.js の金庫の判定と同じ */
-const cs=()=>JSON.stringify([M.rows,M.sp]);
+const cs=()=>JSON.stringify([M.rows,M.sp,M.zones]);
 const toast=t=>{const e=$('#ts');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,t.length>24?3200:1800)};
 /* ===== データ変換 ===== */
-const fromData=d=>{const md=MD[d.mode]?d.mode:'gem';const sp=md==='sd'?((d.spawn&&d.spawn.pts)||[]).map(p=>[p[0],p[1],0]):[...d.spawn.blue.map(p=>[p[0],p[1],0]),...d.spawn.red.map(p=>[p[0],p[1],1])];return{id:d.id,mode:md,theme:thOf({mode:md,theme:d.theme}),name:d.name,rows:d.rows.map(r=>[...r]),sp}};
-const toData=m=>({id:m.id,mode:m.mode,theme:m.theme,name:m.name,w:m.rows[0].length,h:m.rows.length,rows:m.rows.map(r=>r.join('')),spawn:m.mode==='sd'?{pts:m.sp.map(s=>[s[0],s[1]])}:{blue:m.sp.filter(s=>!s[2]).map(s=>[s[0],s[1]]),red:m.sp.filter(s=>s[2]).map(s=>[s[0],s[1]])}});
+/* 旧形式：Z のマス(つながった1かたまり)を、丸いゾーン[x,z,半径]に変換して、そのマスは床にもどす(ゲームと同じ「Zと同じ広さの丸」。位置と半径は0.5マス単位に丸める) */
+function migrateZ(rows){const H=rows.length,seen=new Set(),out=[];
+ for(let r=0;r<H;r++)for(let c=0;c<rows[r].length;c++){if(rows[r][c]!=='Z'||seen.has(r*256+c))continue;
+  const st=[[c,r]],cells=[];seen.add(r*256+c);
+  while(st.length){const[a,b]=st.pop();cells.push([a,b]);for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const nc=a+dc,nr=b+dr;if(nr<0||nr>=H||nc<0||nc>=rows[nr].length||rows[nr][nc]!=='Z'||seen.has(nr*256+nc))continue;seen.add(nr*256+nc);st.push([nc,nr])}}
+  let sx=0,sz=0;cells.forEach(([a,b])=>{sx+=a+.5;sz+=b+.5});
+  const cx=sx/cells.length,cz=sz/cells.length,rad=Math.max(2.5,Math.sqrt(cells.length/Math.PI));
+  out.push([Math.round(cx-.5)+.5,Math.round(cz-.5)+.5,Math.round(rad*2)/2]);cells.forEach(([a,b])=>{rows[b][a]='.'})}
+ return out}
+const fromData=d=>{const md=MD[d.mode]?d.mode:'gem';const sp=md==='sd'?((d.spawn&&d.spawn.pts)||[]).map(p=>[p[0],p[1],0]):[...d.spawn.blue.map(p=>[p[0],p[1],0]),...d.spawn.red.map(p=>[p[0],p[1],1])];const rows=d.rows.map(r=>[...r]);
+ const zones=md==='hz'?[...(Array.isArray(d.zones)?d.zones:[]).filter(a=>Array.isArray(a)&&a.length>=3&&a.slice(0,3).every(v=>isFinite(v))).map(a=>[+a[0],+a[1],+a[2]]),...migrateZ(rows)]:[];
+ return{id:d.id,mode:md,theme:thOf({mode:md,theme:d.theme}),name:d.name,rows,sp,zones}};
+const toData=m=>({id:m.id,mode:m.mode,theme:m.theme,name:m.name,w:m.rows[0].length,h:m.rows.length,rows:m.rows.map(r=>r.join('')),zones:m.mode==='hz'?(m.zones||[]).map(q=>[q[0],q[1],q[2]]):undefined,spawn:m.mode==='sd'?{pts:m.sp.map(s=>[s[0],s[1]])}:{blue:m.sp.filter(s=>!s[2]).map(s=>[s[0],s[1]]),red:m.sp.filter(s=>s[2]).map(s=>[s[0],s[1]])}});
 function blank(md,th){if(md==='sd'&&th==='cave')th='desert';W=MD[md].w||21;const h=MD[md].h,rows=[];
  for(let z=0;z<h;z++){rows.push([]);for(let x=0;x<W;x++)rows[z].push(border(th,x,z,h,md)?bcOf(md,th):'.')}
  if(md==='sd'){const sp=[];for(let i=0;i<10;i++){const t=i/10*Math.PI*2;sp.push([Math.floor(W/2+Math.cos(t)*W*.36)+.5,Math.floor(h/2+Math.sin(t)*h*.36)+.5,0])}return{id:uid(),mode:md,theme:th,name:'新しいマップ',rows,sp}}
+ /* ホットゾーン：真ん中に 半径3.5(直径7マス)の丸いゾーンを最初から置く(下の return の zones) */
  if(md==='hs'){rows[4][10]='S';rows[h-5][10]='S'}                              /* 強奪：金庫は最初から上下に1つずつ(真ん中の列・ふちから4.5マス) */
  const xs=[8.5,10.5,12.5],s=TH[th].sp;
- return{id:uid(),mode:md,theme:th,name:'新しいマップ',rows,sp:[...xs.map(x=>[x,h-s,0]),...xs.map(x=>[x,s,1])]}}
+ return{id:uid(),mode:md,theme:th,name:'新しいマップ',rows,zones:md==='hz'?[[10.5,h/2,3.5]]:[],sp:[...xs.map(x=>[x,h-s,0]),...xs.map(x=>[x,s,1])]}}
 function loadMap(m,copy){let d=m.rows&&typeof m.rows[0]==='string'?fromData(m):m;
- if(!d.theme)d.theme=thOf(d);
+ if(!d.theme)d.theme=thOf(d);if(!Array.isArray(d.zones))d.zones=[];selZ=-1;zdrag=null;
  if(copy&&m.builtin){d.id=uid();d.name+='(改)'}
  M=d;W=M.rows[0].length;hist=[];redo=[];dirty=false;
  const ok=['e','h','sb','sr',...tools(M.mode,M.theme).split('')];if(!ok.includes(tool))tool=tools(M.mode,M.theme)[0];
@@ -159,6 +173,7 @@ function tile(x,px,py,T,t,th){
  const rr=(a,b,c,d,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+c,b,a+c,b+d,r);x.arcTo(a+c,b+d,a,b+d,r);x.arcTo(a,b+d,a,b,r);x.arcTo(a,b,a+c,b,r);x.closePath()};
  const ci=(a,b,r)=>{x.beginPath();x.arc(px+T*a,py+T*b,T*r,0,7)};
  x.fillStyle=t==='b'?TH[th].bush[0]:t==='W'?(th==='candy'?'#f7a31f':'#d0613f'):COL[t];
+ if(t==='Z'){x.globalAlpha=.8;x.fillRect(px,py,T,T);x.globalAlpha=1;x.strokeStyle='#ff9d00';x.lineWidth=1.5;x.strokeRect(px+1,py+1,T-2,T-2);return}
  if(t==='#'){x.fillRect(px,py,T,T);return}
  if(t==='F'){x.fillRect(px,py+T*.3,T,T*.4);x.fillStyle='#fff5';x.fillRect(px,py+T*.3,T,2);return}
  if(t==='~'){rr(px+1,py+1,T-2,T-2,4);x.fill();x.fillStyle='#fff6';x.fillRect(px+T*.25,py+T*.3,T*.45,2);return}
@@ -182,16 +197,46 @@ function draw(){
  x.setTransform(d,0,0,d,0,0);x.fillStyle=TH[M.theme].bg;x.fillRect(0,0,W*T,H*T);
  if(grid){x.strokeStyle='#0000002e';x.lineWidth=1;x.beginPath();for(let i=1;i<W;i++){x.moveTo(i*T+.5,0);x.lineTo(i*T+.5,H*T)}for(let j=1;j<H;j++){x.moveTo(0,j*T+.5);x.lineTo(W*T,j*T+.5)}x.stroke()}
  for(let z=0;z<H;z++)for(let i=0;i<W;i++)tile(x,i*T,z*T,T,M.rows[z][i],M.theme);
+ if(M.mode==='hz')drawZones(x,T);   /* ゾーンはブロックの上に重ねて描く(ブロックが透けて見える) */
  /* 金庫：下半分=青チーム / 上半分=赤チームの色の輪をつける */
  if(M.mode==='hs')for(let z=0;z<H;z++)for(let i=0;i<W;i++)if(M.rows[z][i]==='S'){x.beginPath();x.arc((i+.5)*T,(z+.5)*T,T*.78,0,7);x.lineWidth=3;x.strokeStyle=half(z,H)?'#ff4a4a':'#37a3ff';x.stroke()}
  if(M.mode==='gem'){const cx=10.5*T,cz=H/2*T;x.fillStyle='#ff5ce6e6';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(cx,cz-T*.8);x.lineTo(cx+T*.8,cz);x.lineTo(cx,cz+T*.8);x.lineTo(cx-T*.8,cz);x.closePath();x.fill();x.stroke()}
  const sd=M.mode==='sd';M.sp.forEach(([a,b,t],i)=>{x.beginPath();x.arc(a*T,b*T,T*(sd?.9:.8),0,7);x.fillStyle=sd?'#33b43a99':t?'#ff3a3a88':'#3a5bff88';x.fill();x.lineWidth=3;x.strokeStyle=sd?'#b6ff9a':t?'#ff3a3a':'#4a64ff';x.stroke();if(sd){x.fillStyle='#fff';x.font='800 '+Math.max(10,T*.8)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,a*T,b*T)}})}
+/* ===== ホットゾーン(丸いゾーン)：マスとは別の「重ね置き」なので、ブロックの上にも置ける。 M.zones=[[x,z,半径],…] 座標はマス単位(0.5=マスの中心) ===== */
+const ZMAX=6,zcl=v=>Math.max(1.5,Math.min(9,v));
+const mark=()=>{hist.push(cs());if(hist.length>80)hist.shift();redo=[]},done=()=>{dirty=true;LS.s('mm_draft',toData(M));ub()};
+function ld(s){const a=JSON.parse(s);M.rows=a[0];M.sp=a[1];M.zones=a[2]||[];if(selZ>=M.zones.length)selZ=-1}
+function drawZones(x,T){M.zones.forEach((q,i)=>{const X=q[0]*T,Y=q[1]*T,R=q[2]*T,lw=Math.max(2,T*.14);
+ x.beginPath();x.arc(X,Y,R,0,7);x.fillStyle='rgba(50,135,235,.32)';x.fill();
+ x.beginPath();x.arc(X,Y,R*.74,0,7);x.fillStyle='rgba(50,135,235,.14)';x.fill();
+ x.lineWidth=lw;x.strokeStyle='#37a3ff';x.beginPath();x.arc(X,Y,R-lw/2,0,7);x.stroke();
+ x.lineWidth=1.5;x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.arc(X,Y,R*.74,0,7);x.stroke();
+ if(tool==='Z'&&i===selZ){x.save();x.setLineDash([6,4]);x.lineWidth=2.5;x.strokeStyle='#ffe14a';x.beginPath();x.arc(X,Y,R+3,0,7);x.stroke();x.restore();
+  x.fillStyle='#ffe14a';x.beginPath();x.arc(X,Y,Math.max(3,T*.18),0,7);x.fill();
+  x.font='800 '+Math.max(11,T*.7)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=3;x.strokeStyle='#000a';const t='半径'+q[2];x.strokeText(t,X,Y+T*.9);x.fillStyle='#fff';x.fillText(t,X,Y+T*.9)}})}
+const zpt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom]};
+function zoneDown(e){const[px,pz]=zpt(e),H=M.rows.length;if(px<0||pz<0||px>=W||pz>=H)return;
+ let hit=-1,bd=1e9;M.zones.forEach((q,i)=>{const d=Math.hypot(px-q[0],pz-q[1]);if(d<=q[2]&&d<bd){bd=d;hit=i}});   /* ゾーンの中をタップ＝それを選ぶ */
+ if(hit<0){if(M.zones.length>=ZMAX){toast('ゾーンは最大'+ZMAX+'個までです');return}
+  M.zones.push([Math.floor(px)+.5,Math.floor(pz)+.5,zRad]);hit=M.zones.length-1}   /* 外をタップ＝そこに新しいゾーン */
+ selZ=hit;zRad=M.zones[hit][2];zdrag={px,pz,cx:M.zones[hit][0],cz:M.zones[hit][1],i:hit};draw()}
+function zoneMove(e){if(!zdrag)return;const q=M.zones[zdrag.i];if(!q)return;const[px,pz]=zpt(e),H=M.rows.length;
+ q[0]=Math.max(.5,Math.min(W-.5,Math.round(zdrag.cx+px-zdrag.px-.5)+.5));q[1]=Math.max(.5,Math.min(H-.5,Math.round(zdrag.cz+pz-zdrag.pz-.5)+.5));draw()}
+function zoneAct(k){
+ if(k==='zx'){if(!M.zones[selZ])return toast('消したいゾーンを、先に「ゾーン」ボタンでタップして選んでください');mark();M.zones.splice(selZ,1);selZ=-1;done();draw();return toast('ゾーンを消しました')}
+ const d=k==='z+'?.5:-.5,q=M.zones[selZ];
+ if(q){const r=zcl(q[2]+d);if(r!==q[2]){mark();q[2]=r;done()}zRad=r}else zRad=zcl(zRad+d);
+ draw();toast('ゾーンの半径 '+zRad+'マス（直径 '+zRad*2+'マス）'+(q?'':'　※次に置くゾーンの大きさ'))}
 /* ===== パレット ===== */
-function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').map(k=>[k,0,nmOf(th,k)]),...(md==='sd'?[['sb',0,'出撃位置(10)']]:[['sb',0,'青スポーン'],['sr',0,'赤スポーン']])];
+function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').flatMap(k=>k==='Z'?[[k,0,'ゾーン'],['z-','➖','半径−'],['z+','➕','半径＋'],['zx','🗑','ゾーン削除']]:[[k,0,nmOf(th,k)]]),...(md==='sd'?[['sb',0,'出撃位置(10)']]:[['sb',0,'青スポーン'],['sr',0,'赤スポーン']])];
  pal.innerHTML=it.map(([k,i,n])=>`<button class="it${k===tool?' on':''}" data-k="${k}">${i?`<span>${i}</span>`:'<canvas width="80" height="80"></canvas>'}<small>${n}</small></button>`).join('');
  pal.querySelectorAll('canvas').forEach(c=>{const k=c.parentNode.dataset.k,x=c.getContext('2d');x.fillStyle=TH[th].bg;x.fillRect(0,0,80,80);
-  if(k[0]==='s'&&k.length==2){x.beginPath();x.arc(40,40,30,0,7);x.fillStyle=k=='sr'?'#ff3a3acc':'#3a5bffcc';x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()}else tile(x,6,6,68,k,th)})}
-pal.onclick=e=>{const b=e.target.closest('.it');if(!b)return;tool=b.dataset.k;pal.querySelectorAll('.it').forEach(i=>i.classList.toggle('on',i===b))};
+  if(k[0]==='s'&&k.length==2){x.beginPath();x.arc(40,40,30,0,7);x.fillStyle=k=='sr'?'#ff3a3acc':'#3a5bffcc';x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()}else if(k==='Z'){x.beginPath();x.arc(40,40,31,0,7);x.fillStyle='rgba(50,135,235,.55)';x.fill();x.lineWidth=6;x.strokeStyle='#37a3ff';x.stroke();x.beginPath();x.arc(40,40,20,0,7);x.lineWidth=2;x.strokeStyle='#fffa';x.stroke()}else tile(x,6,6,68,k,th)})}
+pal.onclick=e=>{const b=e.target.closest('.it');if(!b)return;const k=b.dataset.k;
+ if(k==='z+'||k==='z-'||k==='zx')return zoneAct(k);   /* ゾーンの大きさ・削除ボタン(道具ではなく操作) */
+ tool=k;pal.querySelectorAll('.it').forEach(i=>i.classList.toggle('on',i===b));
+ if(k==='Z')toast('空いた所をタップ＝ゾーン追加／ゾーンの中をドラッグ＝移動／➖➕＝大きさ');
+ draw()};
 /* ===== 編集 ===== */
 function mir(x,z){const H=M.rows.length,lr=sym==1||sym==4,ud=sym==2||sym==4,pt=sym==3||sym==4,o=[[x,z,0]];
  if(lr)o.push([W-1-x,z,0]);if(ud)o.push([x,H-1-z,1]);if(pt)o.push([W-1-x,H-1-z,1]);
@@ -214,21 +259,21 @@ function stroke(e,f){const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-
  last=[x,z];put(x,z,f);draw()}
 const ptr=new Map();let pan=null;const mid=()=>{let x=0,y=0;ptr.forEach(p=>{x+=p[0];y+=p[1]});return[x/ptr.size,y/ptr.size]};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
- if(ptr.size>=2){if(down&&tool!=='h'&&hist.length){[M.rows,M.sp]=JSON.parse(hist.pop());draw()}down=0;pan=mid();return}
+ if(ptr.size>=2){if(down&&tool!=='h'&&hist.length){ld(hist.pop());draw()}down=0;zdrag=null;pan=mid();return}
  down=1;last=null;
  if(tool==='h'){hp=[e.clientX,e.clientY,view.scrollLeft,view.scrollTop];return}
- hist.push(cs());if(hist.length>80)hist.shift();redo=[];stroke(e,1)};
+ hist.push(cs());if(hist.length>80)hist.shift();redo=[];tool==='Z'?zoneDown(e):stroke(e,1)};
 cv.onpointermove=e=>{if(ptr.has(e.pointerId))ptr.set(e.pointerId,[e.clientX,e.clientY]);
  if(ptr.size>=2){const m=mid();view.scrollLeft-=m[0]-pan[0];view.scrollTop-=m[1]-pan[1];pan=m;return}
- if(!down)return;if(tool==='h'){view.scrollLeft=hp[2]-(e.clientX-hp[0]);view.scrollTop=hp[3]-(e.clientY-hp[1]);return}stroke(e,0)};
-cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pan=null;if(!down)return;down=0;if(tool==='h')return;
+ if(!down)return;if(tool==='h'){view.scrollLeft=hp[2]-(e.clientX-hp[0]);view.scrollTop=hp[3]-(e.clientY-hp[1]);return}if(tool==='Z'){zoneMove(e);return}stroke(e,0)};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pan=null;if(!down)return;down=0;zdrag=null;if(tool==='h')return;
  if(hist[hist.length-1]===cs())hist.pop();else{dirty=true;LS.s('mm_draft',toData(M))}ub()};
 cv.oncontextmenu=e=>e.preventDefault();
-const restore=s=>{[M.rows,M.sp]=JSON.parse(s);draw();ub();dirty=true;LS.s('mm_draft',toData(M))};
+const restore=s=>{ld(s);draw();ub();dirty=true;LS.s('mm_draft',toData(M))};
 const ub=()=>{$('#un').classList.toggle('g',!hist.length);$('#re').classList.toggle('g',!redo.length)};
 $('#un').onclick=()=>{if(hist.length){redo.push(cs());restore(hist.pop())}};
 $('#re').onclick=()=>{if(redo.length){hist.push(cs());restore(redo.pop())}};
-$('#cl').onclick=()=>{if(!confirm('配置したものをすべて消しますか？'))return;hist.push(cs());redo=[];const b=blank(M.mode,M.theme);M.rows=b.rows;M.sp=b.sp;dirty=true;draw();ub()};
+$('#cl').onclick=()=>{if(!confirm('配置したものをすべて消しますか？'))return;hist.push(cs());redo=[];const b=blank(M.mode,M.theme);M.rows=b.rows;M.sp=b.sp;M.zones=b.zones||[];selZ=-1;dirty=true;draw();ub()};
 $('#gr').onclick=e=>{grid=!grid;e.currentTarget.classList.toggle('on',grid);draw()};
 const sl=()=>{$('#sl').textContent='配置モード：'+SYM[sym];$('#sy').classList.toggle('on',sym>0)};
 $('#sy').onclick=()=>{sym=(sym+1)%5;sl()};sl();
@@ -238,14 +283,14 @@ $('#ex').onclick=()=>{location.href='index.html'};
 /* ===== 保存・出力 ===== */
 const saved=()=>custom.some(c=>c.id===M.id);
 /* 強奪：金庫が上下に1つずつ無ければ、そのことを知らせる(無い側はゲームが真ん中の奥に自動で置きます) */
-function safeMsg(m){if(m.mode!=='hs')return'';const h=m.rows.length,n=[0,0];m.rows.forEach((r,z)=>[...r].forEach(c=>{if(c==='S')n[half(z,h)]++}));
+function safeMsg(m){if(m.mode==='hz')return(m.zones&&m.zones.length)?'':'　※ゾーンが無いので、ゲームでは真ん中に自動で置かれます';if(m.mode!=='hs')return'';const h=m.rows.length,n=[0,0];m.rows.forEach((r,z)=>[...r].forEach(c=>{if(c==='S')n[half(z,h)]++}));
  const miss=[n[1]?'':'上(赤)',n[0]?'':'下(青)'].filter(Boolean);return miss.length?'　※'+miss.join('と')+'の金庫が無いので、ゲームでは真ん中の奥に自動で置かれます':''}
 function saveCur(){if(gone(M.id)){del[M.id]=false;LS.s('mm_deleted',del)}const d=toData(M),i=custom.findIndex(c=>c.id===M.id);i<0?custom.push(d):custom[i]=d;LS.s('mm_custom',custom);dirty=false}
 $('#sv').onclick=()=>{if(!dirty&&!saved())return toast('まだ変更がありません');saveCur();toast('保存しました'+safeMsg(M))};
 function fileText(){
  const all=allMaps(),q=JSON.stringify,dead=BUILTIN.filter(m=>gone(m.id)).map(m=>m.id);
- const head='/* マップメーカー出力 (既存マップ + 作ったマップ)\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅 / sd=ソロバトルロイヤル   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)\n   rows : 1行=横21マス、上から下へ\n   文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)\n   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */\n';
- return head+'window.MAPS=[\n'+all.map(m=>' {"id":'+q(m.id)+',"mode":'+q(m.mode)+',"theme":'+q(thOf(m))+',"name":'+q(m.name)+(m.builtin?',"builtin":1':'')+',"w":'+(m.rows[0]||'').length+',"h":'+m.rows.length+',\n  "rows":[\n'+m.rows.map(r=>'   '+q(r)).join(',\n')+'\n  ],\n  "spawn":'+q(m.spawn)+'}').join(',\n')+'\n];\n'+(dead.length?'window.MAPS_DELETED='+q(dead)+';\n':'')}
+ const head='/* マップメーカー出力 (既存マップ + 作ったマップ)\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅 / hz=ホットゾーン / sd=ソロバトルロイヤル   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)\n   rows : 1行=横21マス、上から下へ\n   文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)\n   zones: ホットゾーンの丸いゾーン [x,z,半径]。マス単位(0.5=マスの中心)。ブロックの上にも重ねて置ける(無ければ真ん中に自動で置く)\n   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */\n';
+ return head+'window.MAPS=[\n'+all.map(m=>' {"id":'+q(m.id)+',"mode":'+q(m.mode)+',"theme":'+q(thOf(m))+',"name":'+q(m.name)+(m.builtin?',"builtin":1':'')+',"w":'+(m.rows[0]||'').length+',"h":'+m.rows.length+',\n  "rows":[\n'+m.rows.map(r=>'   '+q(r)).join(',\n')+'\n  ],\n'+(m.mode==='hz'&&Array.isArray(m.zones)&&m.zones.length?'  "zones":'+q(m.zones)+',\n':'')+'  "spawn":'+q(m.spawn)+'}').join(',\n')+'\n];\n'+(dead.length?'window.MAPS_DELETED='+q(dead)+';\n':'')}
 $('#ou').onclick=()=>{if(dirty||saved())saveCur();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fileText()],{type:'text/javascript'}));a.download='maps.js';document.body.appendChild(a);a.click();a.remove();
  toast('maps.js を出力：既存'+builtins().length+'＋作成'+customs().length+safeMsg(M))};

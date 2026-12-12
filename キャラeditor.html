@@ -283,11 +283,17 @@ $('#bSj').onclick=()=>$('#fj').click();
 $('#fj').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadGame(await f.text(),f.name)}catch(err){toast('script.js を読み込めませんでした')}e.target.value=''};
 $('#bRc').onclick=()=>{if(confirm(E[cur].n+' を初期値に戻しますか？')){E[cur]=cl(BASE[cur]);render();upd()}};
 $('#bRa').onclick=()=>{if(confirm('全キャラの変更を初期値に戻しますか？')){E=cl(BASE);render();upd()}};
+/* 同じフォルダの balance.js を読む(<script>で読むのでファイルを直接開いた時も動く。?t= で古いキャッシュを使わない) */
+const loadBal=()=>new Promise(r=>{window.BALANCE=undefined;const s=document.createElement('script');s.src='balance.js?t='+Date.now();
+ const done=()=>{s.remove();const b=window.BALANCE;r(b&&typeof b=='object'?cl(b):null)};s.onload=done;s.onerror=done;document.head.append(s)});
 (async()=>{let g=null,src='';
  try{const r=await fetch('./script.js',{cache:'no-store'});if(r.ok){g=parseGame(await r.text());src='script.js（自動）'}}catch(_){}
  const auto=!!g;
  if(!g)try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.chars&&c.chars.length){g=c;src='前回読み込んだ script.js'}}catch(_){}
  if(!g){g={chars:SNAP,AD:SNAP_AD,df:.6};src='内蔵データ（script.js を読めませんでした）'}
- let m=null;try{m=JSON.parse(localStorage.getItem(DK)||'null')}catch(_){}
- setBase(g,src,auto,m||oldEdits(prep(g.chars,g.AD,g.df)));render();upd(1)})();
+ /* 編集内容は毎回、同じフォルダの balance.js から読み込む(ブラウザに残った前回の編集は使わない＝「初期値に戻す」を押さなくていい)。
+    balance.js が読めない時だけ、ブラウザに残っている前回の編集を使う */
+ let m=await loadBal(),fromBal=!!m;
+ if(!m)try{m=JSON.parse(localStorage.getItem(DK)||'null')}catch(_){}
+ setBase(g,src,auto,m||oldEdits(prep(g.chars,g.AD,g.df)));render();upd(fromBal?0:1);if(fromBal)toast('balance.js を読み込みました')})();
 </script></body></html>

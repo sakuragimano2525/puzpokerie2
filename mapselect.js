@@ -1,7 +1,7 @@
 /* ============================================================
    マップ選択画面（ホームのイベント枠をタップ → ブロスタ風のカード一覧）
    ・モードごとにカードが並ぶ。カードのヘッダ＝モードの色・アイコン・モード名・マップ名、下の絵＝バナー
-       モードの色・アイコン：エメラルドハント=紫 ui1.png / ノックアウト=オレンジ nocki.png / 強奪=ピンク gouda.png / 殲滅=ピンク sen.png(無ければ描いたマーク)
+       モードの色・アイコン：エメラルドハント=紫 ui1.png / ノックアウト=オレンジ nocki.png / 強奪=ピンク gouda.png / 殲滅=ピンク sen.png / ホットゾーン=赤 hot1.png(無ければ描いたマーク)
        殲滅(新) … ピンク(本家の色) / アイコン=sen.png(無ければ描いたドクロ) ← 先に10キルしたチームの勝ち
        バナーは「マップのテーマ」で決まる(モードは関係なし)：洞窟 → banner.png / 荒野(砂漠) → banner2.png / お菓子 → banner3.png
      画像が同じフォルダに無いときは、描いたマークとグラデーションで代用する
@@ -29,6 +29,9 @@
     { id: 'wo', name: '殲滅', col: '#f723ae', dark: '#b1157f',
       rule: '先に相手チームを10回キルしたチームの勝ち。制限時間は3分で、時間切れのときはキルが多いチームの勝ち。同点ならサドンデス(次にキルしたチームの勝ち)。やられても少しすると復活できる。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
       maps: [] },  /* 殲滅のマップは maps.js の mode:"wo" のマップが自動で並ぶ */
+    { id: 'hz', name: 'ホットゾーン', col: '#e8452c', dark: '#a82a14',
+      rule: 'マップにある丸いゾーンの中にいると、自分のチームの占拠メーターが0.5秒ごとに約1%ずつ上がる。敵がゾーンに入っていても邪魔されないし、何人乗っても上がる速さは同じ。タレットなどの召喚物は数えない。いちど上がったメーターは戻らず、先に100%にしたチームの勝ち。制限時間は3分で、時間切れのときはメーターが多いチームの勝ち。同点なら延長。やられても少しすると復活できる。',
+      maps: [] },  /* ホットゾーンのマップは maps.js の mode:"hz" のマップが自動で並ぶ。マップの Z のマスがゾーン */
     { id: 'sd', name: 'ソロバトルロイヤル', col: '#33b43a', dark: '#1b7a2a',
       rule: '10人で戦って、最後まで生き残った1人の勝ち。味方はいない。パワーボックスを壊すとパワーキューブが出て、拾うほど体力とダメージが10%ずつアップする。時間がたつと毒ガスが外側から迫ってくる。やられたら復活できず、その時の残り人数が順位になる。',
       maps: [] }   /* ソロバトルロイヤルのマップは maps.js の mode:"sd" のマップが自動で並ぶ */
@@ -66,16 +69,19 @@
   const woSVG = (() => {   /* sen.png が無い時の殲滅アイコン：ドクロ */
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><path d="M32 5C18 5 8 14.5 8 28c0 8.5 4.5 14 10 17v7c0 2.5 1.8 4.5 4.5 4.5h19c2.7 0 4.5-2 4.5-4.5v-7c5.500-3 10-8.500 10-17C56 14.500 46 5 32 5Z" fill="#fff"/><path d="M13 25l13 6.500-13 3.500Z M51 25l-13 6.500 13 3.500Z" fill="#1b0a33"/><path d="M32 37l-4.500 8h9Z" fill="#f723ae"/></g><path d="M25 52v7M32 52v7M39 52v7" stroke="#1b0a33" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   })();
+  const hzSVG = (() => {   /* ホットゾーンのアイコン：的(ゾーン)と四方の目盛り */
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><circle cx="32" cy="32" r="26" fill="#ffd23f"/><circle cx="32" cy="32" r="18" fill="#ff7a1a"/><circle cx="32" cy="32" r="9" fill="#e8302c"/></g><path d="M32 3v9M32 52v9M3 32h9M52 32h9" stroke="#1b0a33" stroke-width="3.2" stroke-linecap="round"/></svg>`;
+  })();
   const sdSVG = (() => {   /* ソロバトルロイヤルのアイコン：バツ目のドクロ */
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><path d="M32 5C18 5 8 14.5 8 28c0 8.5 4.5 14 10 17v7c0 2.5 1.8 4.5 4.5 4.5h19c2.7 0 4.5-2 4.5-4.5v-7c5.5-3 10-8.5 10-17C56 14.5 46 5 32 5Z" fill="#fff"/></g><path d="M17 21l11 11M28 21 17 32M36 21l11 11M47 21 36 32" stroke="#1b0a33" stroke-width="4.2" stroke-linecap="round"/><path d="M32 37l-4.5 8h9Z" fill="#33b43a" stroke="#1b0a33" stroke-width="2.2" stroke-linejoin="round"/><path d="M25 52v7M32 52v7M39 52v7" stroke="#1b0a33" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   })();
-  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : id === 'sd' ? sdSVG : gemSVG}</span>`;
+  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : id === 'hz' ? hzSVG : id === 'sd' ? sdSVG : gemSVG}</span>`;
 
   /* ---------- ホームのイベント枠 ---------- */
   function applyHome() {
     const c = cur();
     HTML.classList.toggle('ko-sel', c.mode.id !== 'gem');   /* ジェム以外(ノックアウト・強奪)の時は、ホームの枠のジェムの絵をモードのアイコンに差し替える */
-    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : c.mode.id === 'sd' ? 'sd' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : c.mode.id === 'sd' ? sdSVG : koSVG; }
+    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : c.mode.id === 'hz' ? 'hz' : c.mode.id === 'sd' ? 'sd' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : c.mode.id === 'hz' ? hzSVG : c.mode.id === 'sd' ? sdSVG : koSVG; }
     const n = $('#hmn'), m = $('#hmm');
     if (n) n.textContent = c.mode.name;
     if (m) m.textContent = c.map.name;
@@ -166,11 +172,11 @@
 
   /* ---------- 簡易マップ ---------- */
   const PAL = {
-    gem: { bg: '#6c5462', '#': '#252a78', R: '#d8d0f4', K: '#e650e0', C: '#e0963a', B: '#8f5a2c', b: '#2fbfa0', S: '#4f86d8', X: '#ff8a1c' },
-    ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8', X: '#ff8a1c' },
-    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c' }
+    gem: { bg: '#6c5462', '#': '#252a78', R: '#d8d0f4', K: '#e650e0', C: '#e0963a', B: '#8f5a2c', b: '#2fbfa0', S: '#4f86d8', X: '#ff8a1c', Z: '#ffd23f' },
+    ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8', X: '#ff8a1c', Z: '#ffd23f' },
+    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c', Z: '#ffd23f' }
   };
-  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁(壊せる攻撃で壊れる)', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫(HP 40000)', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス' };
+  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁(壊せる攻撃で壊れる)', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫(HP 40000)', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス', Z: 'ゾーン(ここを占領する)' };
   const NAMES_HS = { W: 'クッキーの壁(壊せる攻撃で壊れる)', L: 'ロリポップ(通れないが弾は通る)', M: 'マシュマロ(通れないが弾は通る)', P: 'キャンディロープ(通れないが弾は通る)', Y: 'さくらんぼ(通れないが弾は通る)', S: '金庫(HP 40000)', b: 'ブッシュ' };
   const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
   const PK = { cave: 'gem', desert: 'ko', candy: 'hs' };   /* テーマ → パレット・出撃位置のキー */
@@ -192,6 +198,7 @@
       const t = rows[z][i], c = pal[t], px = i * T, py = z * T;
       if (!c || t === 'bg' || t === '.') continue;
       x.fillStyle = c;
+      if (t === 'Z') { x.globalAlpha = .85; x.fillRect(px, py, T, T); x.globalAlpha = 1; x.strokeStyle = '#ff9d00'; x.lineWidth = 1; x.strokeRect(px + .5, py + .5, T - 1, T - 1); continue; }
       if (t === '#') { x.fillRect(px, py, T, T); continue; }
       if (t === 'X') { rr(px, py, T, T, 2); x.fill(); x.strokeStyle = '#6a2a08'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(px + T * .58, py + T * .14); x.lineTo(px + T * .3, py + T * .56); x.lineTo(px + T * .5, py + T * .56); x.lineTo(px + T * .42, py + T * .88); x.lineTo(px + T * .72, py + T * .44); x.lineTo(px + T * .52, py + T * .44); x.closePath(); x.fill(); continue; }
       if (t === 'S') { rr(px - 2, py - 2, T + 4, T + 4, 4); x.fill(); x.strokeStyle = '#1b2a5a'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .24, 0, 7); x.fill(); continue; }
@@ -214,6 +221,14 @@
       x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.2; x.stroke();
       if (t === 'C') { x.beginPath(); x.moveTo(px + 3, py + 3); x.lineTo(px + T - 3, py + T - 3); x.moveTo(px + T - 3, py + 3); x.lineTo(px + 3, py + T - 3); x.stroke(); }
     }
+    /* ホットゾーン：マップメーカーで置いた丸いゾーン(ブロックの上に半透明で重ねる) */
+    const zm = (window.MAPS || []).find(m => m.id === key);
+    if (zm && zm.mode === 'hz' && Array.isArray(zm.zones)) zm.zones.forEach(q => {
+      if (!Array.isArray(q) || q.length < 3) return;
+      const X = q[0] * T, Y = q[1] * T, R = q[2] * T;
+      x.beginPath(); x.arc(X, Y, R, 0, 7); x.fillStyle = 'rgba(50,135,235,.32)'; x.fill();
+      x.lineWidth = Math.max(1.5, T * .14); x.strokeStyle = '#37a3ff'; x.beginPath(); x.arc(X, Y, R - x.lineWidth / 2, 0, 7); x.stroke();
+    });
     /* 中央(ジェムの湧く場所) */
     const cx = w / 2 * T, cz = modeId !== 'gem' ? -99 : h / 2 * T;   /* ジェムの湧く場所があるのはエメラルドハントだけ(ノックアウト・強奪は画面の外に描いて消す) */
     x.fillStyle = 'rgba(255,92,230,.9)'; x.strokeStyle = '#fff'; x.lineWidth = 2;

@@ -38,6 +38,7 @@ button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(
 <div id="drop">ここに <b>geo.json / animation.json / PNG</b> をまとめてドロップ<br><small>1体ずつ「登録」→ 次のキャラのファイルを入れて「登録」… と繰り返し、最後に1回で全員まとめて出力できます</small><br><small>ゲームの <b>script.js</b>（キャラ一覧用）と <b>models.js</b>（出力先）も一緒にドロップ ・ 同じフォルダで開けば自動で読み込み ・ 順番や名前は自動判別</small>
 <input type="file" id="fi" multiple hidden></div>
 <div id="chips"></div>
+<div class="row" id="texrow" hidden><button id="regtex" class="snap"></button></div>
 <canvas id="cv"></canvas>
 <div class="row"><button data-m="0" class="on">待機</button><button data-m="1">歩行</button><button id="bat">攻撃</button></div>
 <div id="cam" hidden>
@@ -58,7 +59,8 @@ button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(
  <label>攻撃 終了秒<input id="a1" type="number" step="0.05"></label>
  <button id="reg" disabled>✔ このモデルを選んだキャラに登録</button>
 </div>
-<div class="sh">キャラ一覧<small>タップ＝そのキャラを選択（変換済みなら呼び出して再編集）／✕＝元の内蔵モデルに戻す</small></div>
+<div class="sh">キャラ一覧<small>タップ＝そのキャラを選択（変換済みなら呼び出して再編集）／✕＝元の内蔵モデルに戻す／「キャラ名 ／ スキン名」はスキン用スロット（ゲームの選択画面で左右の矢印の先に出るページ）</small></div>
+<div class="row"><button id="addsk">＋ スキンを追加（選んでいるキャラの次のページ）</button></div>
 <div id="slots"></div>
 <button class="big" id="dl" disabled>まとめて変換して models.js をダウンロード</button>
 <div id="log"></div>
@@ -157,7 +159,7 @@ function makeGO(T,GOD,tmat,OL){
 
 /* ===== 状態・ファイル自動判別 ===== */
 const MK_CH=['const C','H=['].join(''),MK_GOD=['const G','OD='].join(''),MK_GO=['const G','O=('].join('');
-const S={geo:null,anim:null,png:null,game:null,models:null,slots:{},chars:null,dirty:false},log=t=>$('#log').textContent=t;
+const S={geo:null,anim:null,png:null,game:null,models:null,slots:{},chars:null,base:null,skins:{},dirty:false},log=t=>$('#log').textContent=t;
 const rd=(f,m)=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);m?x.readAsDataURL(f):x.readAsText(f)});
 async function ingest(files){
  for(const f of files){
@@ -179,25 +181,43 @@ function readGOD(s){const gi=s.indexOf(MK_GOD);if(gi<0)return null;const ge=s.in
  return cur}
 const EXTRA=[{id:'12t',n:'セイリュウ（変身後）',after:'12'},{id:'22t',n:'ジェシー（タレット）',after:'22'}];   /* 変身後モデル用の追加スロット(ゲーム側は GOD['12t'] を読む) */
 function setGame(t,name){S.game=t;S.gn=name;try{localStorage.setItem('bconv-game',JSON.stringify({t,name}))}catch(e){}
- S.chars=[...t.matchAll(/\{id:(\d+),n:'([^']*)'/g)].map(m=>({id:m[1],n:m[2]}));
- for(const x of EXTRA){const i=S.chars.findIndex(m=>m.id==x.after);if(i>=0)S.chars.splice(i+1,0,{id:x.id,n:x.n})}
+ S.base=[...t.matchAll(/\{id:(\d+),n:'([^']*)'/g)].map(m=>({id:m[1],n:m[2]}));
+ for(const x of EXTRA){const i=S.base.findIndex(m=>m.id==x.after);if(i>=0)S.base.splice(i+1,0,{id:x.id,n:x.n})}
+ mergeChars();
  if(t.includes(MK_GOD)){S.models=t;S.mn=name}
  syncSlots();fillSel();refresh()}
 function setModels(t,name){S.models=t;S.mn=name;try{localStorage.setItem('bconv-models',JSON.stringify({t,name}))}catch(e){}
  syncSlots();refresh()}
+/* ---- スキン：キャラ一覧の各キャラの後ろに「キャラ名 ／ スキン名」のスロットを並べる（id＝モデルID。例 エルゼ(0)の1つ目＝'0s1'）。一覧は models.js の GSK に保存 ---- */
+function mergeChars(){if(!S.base)return;const o=[];
+ for(const c of S.base){o.push(c);for(const k of S.skins[c.id]||[])o.push({id:k.m,n:c.n+' ／ '+k.n,skin:c.id,sn:k.n})}
+ S.chars=o}
+const charOf=id=>String(id).replace(/s\d+$/,'');
+function addSkin(){if(!S.chars){log('先にゲームの script.js を入れてください');return}
+ const cid=charOf($('#slot').value),c=S.base.find(m=>m.id==cid);if(!c||/\D/.test(cid)){log('スキンを付けるキャラ（またはそのスキン）を、一覧から選んでから押してください');return}
+ const L=S.skins[cid]||(S.skins[cid]=[]);let n=1;while(L.some(k=>k.m==cid+'s'+n))n++;
+ const nm=prompt(c.n+' の新しいスキンの名前（'+(L.length+2)+'ページ目）','スキン'+n);if(nm==null)return;
+ L.push({m:cid+'s'+n,n:nm.trim()||'スキン'+n});mergeChars();fillSel();$('#slot').value=cid+'s'+n;renderSlots();updateReg();updateDl();
+ log('「'+c.n+' ／ '+L[L.length-1].n+'」を追加しました。このスロットを選んだままモデルのファイルを入れて「登録」すると、そのスキンのモデルになります（登録するまでは通常モデルのまま表示）')}
+$('#addsk').onclick=addSkin;
 function fillSel(){const sel=$('#slot'),old=sel.value;sel.innerHTML=S.chars.map(m=>`<option value="${m.id}">${m.n}（id ${m.id}）</option>`).join('');sel.value=old||'2';if(!sel.value)sel.selectedIndex=0}
 /* models.js の GOD から、変換済みモデルをスロットとして読み込む（未出力の登録分は残す） */
+function readGSK(s){const i=s.indexOf('const GSK=');if(i<0)return{};const e=s.indexOf('\n',i);try{const o=JSON.parse(s.slice(i+10,e<0?undefined:e).replace(/;\s*$/,''));return o&&typeof o=='object'?o:{}}catch(x){return{}}}
 function syncSlots(){if(!S.models)return;
+ S.skins=readGSK(S.models);mergeChars();if(S.chars)fillSel();
  try{const cur=readGOD(S.models)||{};for(const id of Object.keys(S.slots))if(S.slots[id].src=='game')delete S.slots[id];
-  for(const id of Object.keys(cur))if(!S.slots[id])S.slots[id]={geo:cur[id].geo,anim:cur[id].anim,png:cur[id].png,cfg:cur[id].cfg,src:'game'}}catch(e){log(e.message)}}
+  for(const id of Object.keys(cur))if(!S.slots[id])S.slots[id]={geo:cur[id].geo,anim:cur[id].anim,png:cur[id].png,cfg:cur[id].cfg,from:cur[id].from,src:'game'}}catch(e){log(e.message)}}
 /* ---- キャラ一覧パネル／登録／呼び出し ---- */
 const slotName=id=>(S.chars.find(m=>m.id==id)||{n:'id'+id}).n;
 function renderSlots(){const el=$('#slots');
  if(!S.chars){el.innerHTML='<span class="mut">ゲームの script.js と models.js を入れると、ここにキャラ一覧が出ます（セイリュウの変身後モデルは「セイリュウ（変身後）」に登録）</span>';return}
  const tgt=$('#slot').value,lab={game:'変換モデル（ゲーム内）',new:'登録済み（未出力）',out:'出力済み'};
  el.innerHTML=S.chars.map(m=>{const s=S.slots[m.id];
-  return `<div class="sl ${s?(s.src=='new'?'new':'has'):''} ${m.id==tgt?'cur':''}" data-id="${m.id}"><b>${m.n}</b><small>${s?lab[s.src]:'内蔵モデル'}</small>${s?`<span class="bt"><u data-r="${m.id}">呼出</u><i data-x="${m.id}">✕</i></span>`:''}</div>`}).join('')}
-$('#slots').onclick=e=>{const x=e.target.dataset.x,r=e.target.dataset.r;
+  return `<div class="sl ${s?(s.src=='new'?'new':'has'):''} ${m.id==tgt?'cur':''}" data-id="${m.id}"><b>${m.n}</b><small>${s?(s.from!=null?'🎨 テクスチャのみ／':'')+lab[s.src]:(m.skin?'未登録（通常モデル表示）':'内蔵モデル')}</small>${s||m.skin?`<span class="bt">${s?`<u data-r="${m.id}">呼出</u><i data-x="${m.id}">✕</i>`:''}${m.skin?`<u data-rn="${m.id}">名前</u><i data-ds="${m.id}">削除</i>`:''}</span>`:''}</div>`}).join('')}
+$('#slots').onclick=e=>{const x=e.target.dataset.x,r=e.target.dataset.r,rn=e.target.dataset.rn,ds=e.target.dataset.ds;
+ if(rn!=null){const L=S.skins[charOf(rn)],k=L&&L.find(k=>k.m==rn);if(!k)return;const nm=prompt('スキンの名前',k.n);if(nm==null)return;k.n=nm.trim()||k.n;mergeChars();fillSel();$('#slot').value=rn;renderSlots();updateReg();return}
+ if(ds!=null){const cid=charOf(ds),L=S.skins[cid]||[],k=L.find(k=>k.m==ds);if(!k||!confirm('スキン「'+k.n+'」を削除します（登録したモデルも消えます。出力すると反映）'))return;
+  S.skins[cid]=L.filter(q=>q.m!=ds);if(!S.skins[cid].length)delete S.skins[cid];delete S.slots[ds];mergeChars();fillSel();$('#slot').value=cid;renderSlots();updateReg();updateDl();log('スキンを削除しました（出力すると反映）');return}
  if(x!=null){delete S.slots[x];renderSlots();updateDl();log('「'+slotName(x)+'」を内蔵モデルに戻します（出力すると反映）');return}
  if(r!=null){$('#slot').value=r;loadSlot(S.slots[r],r);return}
  const d=e.target.closest('.sl');if(!d)return;const id=d.dataset.id;$('#slot').value=id;
@@ -205,17 +225,25 @@ $('#slots').onclick=e=>{const x=e.target.dataset.x,r=e.target.dataset.r;
  if(s&&!fresh)loadSlot(s,id);   /* 未登録の新しいモデルを編集中なら上書きせず、登録先だけ変える */
  else{renderSlots();updateReg();log(fresh?'登録先を「'+slotName(id)+'」にしました。「登録」を押してください':'「'+slotName(id)+'」を選択しました。モデルのファイルを入れて「登録」してください')}};
 $('#slot').onchange=()=>{renderSlots();updateReg()};
-function loadSlot(s,id){S.geo=s.geo;S.anim=s.anim;S.png=s.png;sig='';refresh();
+function loadSlot(s,id){const tex=s.from!=null;
+ if(tex){const b=S.slots[s.from];if(!b||!b.geo){log('このスキンは「'+slotName(s.from)+'」のモデルを共有していますが、本体のモデルが見つかりません');return}s={...b,png:s.png}}
+ S.geo=s.geo;S.anim=s.anim;S.png=s.png;sig='';refresh();
  const g=s.cfg||{};for(const[k,v]of[['idle',g.idle],['walk',g.walk],['atk',g.atk]])if(v!=null)$('#'+k).value=v;
  $('#sc').value=g.sc;$('#free').checked=!!g.free;$('#skip').value=g.skip||'';$('#a0').value=g.a0||0;$('#a1').value=g.a1||0;rebuild();S.dirty=false;
- log('「'+slotName(id)+'」のモデルを呼び出しました。調整して「登録」で上書きできます')}
+ log(tex?'「'+slotName(id)+'」は「'+slotName(S.chars.find(m=>m.id==id).skin)+'」と同じモデルでテクスチャだけ違うスキンです。本体モデル＋このテクスチャを表示中（ここから「登録」するとモデルが独立したコピーになります。PNGだけ差し替えるなら新しいPNGを入れて「PNGだけ登録」）':'「'+slotName(id)+'」のモデルを呼び出しました。調整して「登録」で上書きできます')}
 function register(auto){const id=$('#slot').value;if(!(S.geo&&S.anim&&S.png)||id==='')return;
  S.slots[id]={geo:S.geo,anim:S.anim,png:S.png,cfg:cfg(),src:'new'};S.dirty=false;
  if(!auto){S.geo=S.anim=S.png=null;sig='';if(holder){sc3.remove(holder);holder=rig=null}
   refresh();log('「'+slotName(id)+'」に登録しました（登録中 '+Object.keys(S.slots).length+'体）。次のキャラのファイルを入れるか、下のボタンで出力できます')}
  else renderSlots()}
-$('#reg').onclick=()=>register();
-function updateReg(){const cn=$('#slot').value!==''&&S.chars?$('#slot').value:'X';$('#chn').textContent=cn;$('#snap').textContent='📷 写真を撮って ch'+cn+'.png を保存';$('#reg').disabled=!(S.geo&&S.anim&&S.png&&$('#slot').value!=='');$('#reg').textContent='✔ このモデルを「'+($('#slot').value!==''&&S.chars?slotName($('#slot').value):'選んだキャラ')+'」に登録'}
+$('#reg').onclick=()=>register();$('#regtex').onclick=regTex;
+function updateTex(){const id=$('#slot').value,m=S.chars&&S.chars.find(x=>x.id==id),on=!!(m&&m.skin&&S.png);$('#texrow').hidden=!on;
+ if(on)$('#regtex').textContent='🎨 PNGだけ登録（「'+slotName(m.skin)+'」と同じモデル・アニメで、テクスチャだけ差し替え）'}
+function regTex(){const id=$('#slot').value,m=S.chars&&S.chars.find(x=>x.id==id);if(!m||!m.skin||!S.png)return;
+ const b=S.slots[m.skin];if(!b||!b.geo){log('「'+slotName(m.skin)+'」のモデルがまだ登録されていません。先に本体のモデルを登録（またはゲームの models.js を入れて）ください');return}
+ S.slots[id]={from:m.skin,png:S.png,cfg:null,src:'new'};S.dirty=false;S.geo=S.anim=S.png=null;sig='';if(holder){sc3.remove(holder);holder=rig=null}
+ refresh();log('「'+slotName(id)+'」を「'+slotName(m.skin)+'」と同じモデル・アニメでテクスチャだけ差し替えるスキンとして登録しました（登録中 '+Object.keys(S.slots).length+'体）')}
+function updateReg(){updateTex();const cn=$('#slot').value!==''&&S.chars?$('#slot').value:'X';$('#chn').textContent=cn;$('#snap').textContent='📷 写真を撮って ch'+cn+'.png を保存';$('#reg').disabled=!(S.geo&&S.anim&&S.png&&$('#slot').value!=='');$('#reg').textContent='✔ このモデルを「'+($('#slot').value!==''&&S.chars?slotName($('#slot').value):'選んだキャラ')+'」に登録'}
 function updateDl(){const n=Object.keys(S.slots).length;$('#dl').disabled=!S.models;$('#dl').textContent='まとめて変換して models.js をダウンロード（変換モデル '+n+'体'+(S.dirty&&S.geo&&S.anim&&S.png?' ＋ 編集中の1体':'')+'）'}
 const names=()=>S.anim?Object.keys(S.anim.animations):[];
 const clipLen=n=>{const a=S.anim.animations[n];if(!a)return 1;if(a.animation_length)return a.animation_length;let m=0;for(const b of Object.values(a.bones||{}))for(const v of Object.values(b))if(v&&typeof v=='object'&&!Array.isArray(v))for(const k in v)m=Math.max(m,+k||0);return m||1};
@@ -224,7 +252,7 @@ function chips(){const c=(ok,t)=>`<span class="chip ${ok?'ok':''}">${ok?'✓':'�
 let sig='';
 function refresh(){chips();const ready=S.geo&&S.anim&&S.png;$('#cfg').hidden=!ready;$('#cam').hidden=!ready;
  updateDl();updateReg();renderSlots();
- if(!ready){log('geo.json・animation.json・PNG の3つを入れてください');return}
+ if(!ready){log('geo.json・animation.json・PNG の3つを入れてください（スキン用スロットを選んでいる時は、PNG だけでも「PNGだけ登録」できます）');return}
  const nm=names(),k=nm.join('|')+(S.geo['minecraft:geometry'][0].description.identifier);
  if(k!=sig){sig=k;const o=nm.map(n=>`<option>${n}</option>`).join('');
   $('#idle').innerHTML=o;$('#walk').innerHTML=o;$('#atk').innerHTML='<option value="">（なし）</option>'+o;
@@ -279,8 +307,13 @@ function patch(){
  if(S.dirty&&S.geo&&S.anim&&S.png&&$('#slot').value!=='')register(true);   /* 編集中のモデルも自動で含める */
  if(!S.models)throw Error('models.js が入っていません（ドロップするか、ゲームと同じフォルダで開いてください）');
  const s=S.models,gi=s.indexOf(MK_GOD);if(gi<0)throw Error('models.js に GOD が見つかりません');const ge=s.indexOf('\n',gi);
- const out={};for(const[id,v]of Object.entries(S.slots))out[id]={geo:v.geo,anim:v.anim,png:v.png,cfg:v.cfg};
- return s.slice(0,gi)+MK_GOD+JSON.stringify(out)+';'+s.slice(ge)}
+ const out={};for(const[id,v]of Object.entries(S.slots))out[id]=v.from!=null?{from:v.from,png:v.png,...(v.cfg?{cfg:v.cfg}:{})}:{geo:v.geo,anim:v.anim,png:v.png,cfg:v.cfg};
+ let o=s.slice(0,gi)+MK_GOD+JSON.stringify(out)+';'+(ge<0?'\n':s.slice(ge));
+ const sk={};for(const[c,L]of Object.entries(S.skins))if(L.length)sk[c]=L.map(k=>({m:k.m,n:k.n}));
+ const gk=o.indexOf('const GSK='),line='const GSK='+JSON.stringify(sk)+';';
+ if(gk>=0){const ke=o.indexOf('\n',gk);o=o.slice(0,gk)+line+(ke<0?'\n':o.slice(ke))}
+ else o+=(o.endsWith('\n')?'':'\n')+'/* スキン一覧：{キャラID:[{m:モデルID(GODのキー),n:スキン名},…]}。モデルconverter.html の「スキン」で編集 */\n'+line+'\n';
+ return o}
 $('#dl').onclick=()=>{try{const s=patch(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));a.download='models.js';a.click();
  for(const v of Object.values(S.slots))if(v.src=='new')v.src='out';renderSlots();updateDl();log('完成！ '+Object.keys(S.slots).length+'体ぶんを1つの models.js にまとめて保存しました（ゲームフォルダの models.js と置き換えてください。元のファイルはバックアップ推奨）')}catch(e){log('変換失敗: '+e.message)}};
 
