@@ -84,7 +84,10 @@
     order.forEach(s => {
       const e = cfg[s], t = SD ? s : ((s < 3 ? 0 : 1) === myT ? 0 : 1);
       const ci = Math.max(0, Math.min(CH.length - 1, e.ch | 0));
-      const u = mkUnit(ci, t, SD ? s : s % 3, s === myS);
+      /* 相手(人間)が選んでいるスキンで作る。届いた値は skinMid で確かめる(スキン一覧にない・モデルが無い時は通常モデル)。自分は mkUnit が自分の選択を使う */
+      const mid = (!e.bot && s !== myS) ? skinMid(ci, e.sm) : undefined;
+      const u = mkUnit(ci, t, SD ? s : s % 3, s === myS, mid);
+      if (mid != null) u.skp = skinCardDiff(ci, mid);     // VSカットインの顔絵：自分のカードと違うスキンの時だけ、そのスキン専用の絵を使う
       u.slot = s;
       u.pn = e.name;                                    // VSカットイン・結果画面の名前（自分もプロフィールの名前）
       if (!e.bot) {                                     // 人間：頭上の名前と名前の色

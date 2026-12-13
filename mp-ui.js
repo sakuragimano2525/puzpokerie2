@@ -82,9 +82,9 @@
     render();
     wait('マッチング中…');
     const my = ++tok;
-    const fail = m => { if (my !== tok || started) return; wait(m || '接続できませんでした。戻ってもう一度お試しください', true); };
+    const fail = () => { if (my !== tok || started) return; back(true); };      // 接続できなかった：全画面のエラー表示は出さず、静かにホームへ戻る
     const wd = setTimeout(() => { if (my === tok && !L) { fail('接続できませんでした（通信状態を確認してください）'); n.leave(); } }, 16000);
-    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, map: MAPID, mode: ((window.MAPS||[]).find(m=>m.id===MAPID)||{}).mode === 'sd' ? 'sd' : 'team' }, onLobby).then(() => {
+    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, sm: mySkinSm(sel), map: MAPID, mode: ((window.MAPS||[]).find(m=>m.id===MAPID)||{}).mode === 'sd' ? 'sd' : 'team' }, onLobby).then(() => {
       clearTimeout(wd);
       if (my !== tok) { n.leave(); return; }      // 待っている間に戻った
       wait(null);
@@ -161,7 +161,7 @@
     const my = ++tok;
     n.attach(r.rid, onLobby);
     clearTimeout(adT);
-    adT = setTimeout(() => { if (my === tok && adopting) { adopting = false; wait('接続できませんでした。戻ってもう一度お試しください', true); } }, 10000);
+    adT = setTimeout(() => { if (my === tok && adopting) { adopting = false; back(true); } }, 10000);      // 接続できなかった：静かにホームへ戻る
   }
 
   function beginGame(l) {
@@ -192,7 +192,9 @@
     if (!p) { box.innerHTML = SIL; return; }
     const ci = Math.max(0, Math.min(CH.length - 1, p.ch | 0));
     box.style.setProperty('--pc', CH[ci].col);
-    try { box.append(vsPortrait({ c: CH[ci] })); } catch (e) { box.textContent = CH[ci].ic; }
+    let df = null;
+    try { df = skinCardDiff(ci, skinMid(ci, p.sm)); if (df != null) skinThumbReq(df); } catch (e) { console.error(e); }   // 自分のカードと違うスキンなら、そのスキンの顔絵を用意
+    try { box.append(vsPortrait({ c: CH[ci], skp: df })); } catch (e) { box.textContent = CH[ci].ic; }
   }
 
   function render() {
@@ -215,7 +217,7 @@
       el.hidden = !sdRoom && s >= 6;
       const k = ids.find(q => ps[q].slot === s), p = k ? ps[k] : null;
       if (p) humans++;
-      const key = p ? k + '|' + p.ch : 'bot';
+      const key = p ? k + '|' + p.ch + '|' + (p.sm || '') : 'bot';
       if (el.dataset.k !== key) { el.dataset.k = key; fillPortrait(el, p); }
       el.classList.toggle('bot', !p);
       el.classList.toggle('me', k === me);
@@ -382,7 +384,7 @@
 
   /* ルームでキャラを変えた(script.js の「選択」から)：ロビーの自分のキャラを更新して全員に見せる */
   function setChar(i) {
-    if (net && L && !started) net.setProfile({ ch: i });
+    if (net && L && !started) net.setProfile({ ch: i, sm: mySkinSm(i) });
     render();
   }
 

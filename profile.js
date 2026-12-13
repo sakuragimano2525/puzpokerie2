@@ -61,7 +61,7 @@
 
   /* ---------- 表示 ---------- */
   function portrait(i) {
-    try { return vsPortrait({ c: CH[i] }); }
+    try { return vsPortrait({ c: CH[i], nrm: 1 }); }   /* スキンを変えてもアイコンは通常スキンのまま */
     catch (e) {
       const d = document.createElement('div'), s = document.createElement('span');
       d.className = 'vp'; s.textContent = CH[i].ic; d.append(s);

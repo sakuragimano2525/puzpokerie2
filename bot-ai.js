@@ -404,6 +404,7 @@ function tryHeal(u,S){
 /* ---------- ウルト ---------- */
 function ultKind(s){
  if(s.tentAct)return'tent';
+ if(s.stake)return'stake';
  if(s.gigi)return'gigi';
  if(s.wave)return'gale';
  if(s.scrappy)return'scrappy';
@@ -429,6 +430,7 @@ function tryUlt(u,S,T){
   const pinch=u.hp<u.mx*.4&&S.hurt>u.mx*.1;
   return((n>=1&&(g.t<2.2||n>=2||kill))||pinch||g.t<.7)?cast(u,S,null,k):false}
  /* サイクス：必殺技は常にチャージ済みなので、待ち時間なし。自分の触手のどれかが、見えている敵を範囲に捉えた時に起動する */
+ if(k==='stake'&&u.stk)return false;   /* サンダーフロッグ：杭を置いている最中は、残りの杭を frogUpd(stkBotPut)が置く */
  if(k==='tent'){if(!tentReady(u))return false;let n=0;
   for(const t of TNT){if(t.o!==u||(t.st!=='idle'&&t.st!=='grow'))continue;for(const e of U){if(e.team===u.team||!e.alive||e.isBox||e.lp||!vis(e,u))continue;if(hyp(e.x-t.x,e.z-t.z)<s.ar-.2)n++}}
   return n>0?cast(u,S,null,k):false}
@@ -461,6 +463,7 @@ function tryUlt(u,S,T){
   case'tf':ok=wait>1.2&&u.ammo>=1;break;
   case'nova':ok=d<(s.r||3.7)&&(killable||nIn>=1);break;
   case'lob':ok=d>2.2&&(killable||nIn>=2||wait>4||hoard);break;
+  case'stake':ok=d>2.5&&(killable||nIn>=1||wait>3||hoard);break;
   case'oil':ok=d>1.5&&d<airR-.4&&clean()&&wait>1;break;
   case'gale':{   /* ゲイル：押し戻した先に壁・障害物がある(気絶を狙える)時 / とどめ / ピンチ / 2人以上 / ためすぎ / 近づかれた時 */
    const ga=atan2(e.z-u.z,e.x-u.x);let wb=false;for(let t=.5;t<=(s.kb||6)+.5;t+=.5)if(solidW(e.x+cos(ga)*t,e.z+sin(ga)*t)){wb=true;break}

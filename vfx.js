@@ -218,24 +218,27 @@ function galeAtlas(){const c=document.createElement('canvas');c.width=c.height=5
  const t=new T.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.premultiplyAlpha=true;return t}
 
 /* ---------- インスタンシング粒子レイヤー ---------- */
-const VS=`attribute vec3 iPos;attribute vec3 iD;attribute vec4 iCol;attribute vec4 iP;varying vec2 vUv;varying vec4 vCol;varying float vT;
+const VS=`attribute vec3 iPos;attribute vec3 iD;attribute vec4 iCol;attribute vec4 iP;attribute float iH;varying vec2 vUv;varying vec4 vCol;varying float vT;varying float vH;
 void main(){vec2 q=position.xy;float sz=iP.x,rt=iP.y,m=iP.w;vec2 r=vec2(cos(rt)*q.x-sin(rt)*q.y,sin(rt)*q.x+cos(rt)*q.y);
 vec4 a=modelViewMatrix*vec4(iPos,1.0);vec3 p=a.xyz;
 if(m>.5&&m<1.5){vec4 b=modelViewMatrix*vec4(iPos+iD,1.0);vec2 d=b.xy-a.xy;float L=length(d);d=L>1e-4?d/L:vec2(1.,0.);vec2 n=vec2(-d.y,d.x);p=(a.xyz+b.xyz)*.5;p.xy+=d*q.x*(L+sz)+n*q.y*sz;}
 else if(m>1.5){p=(modelViewMatrix*vec4(iPos+vec3(r.x,0.,r.y)*sz,1.0)).xyz;}
 else{p.xy+=r*sz;}
-vUv=q+.5;vCol=iCol;vT=iP.z;gl_Position=projectionMatrix*vec4(p,1.0);}`;
-const FS=`uniform sampler2D tex;varying vec2 vUv;varying vec4 vCol;varying float vT;
-void main(){float ti=floor(vT+.5),c=mod(ti,4.),r=3.-floor(ti/4.);vec2 uv=(vec2(c,r)+clamp(vUv,.012,.988))/4.;vec4 t=texture2D(tex,uv);gl_FragColor=vec4(vCol.rgb,vCol.a*t.a);}`;
+vUv=q+.5;vCol=iCol;vT=iP.z;vH=iH;gl_Position=projectionMatrix*vec4(p,1.0);}`;
+const FS=`uniform sampler2D tex;varying vec2 vUv;varying vec4 vCol;varying float vT;varying float vH;
+vec3 hr(vec3 c,float a){float co=cos(a),si=sin(a),k=(1.-co)/3.,r=.57735*si;return clamp(mat3(co+k,k+r,k-r,k-r,co+k,k+r,k+r,k-r,co+k)*c,0.,1.);}
+void main(){float ti=floor(vT+.5),c=mod(ti,4.),r=3.-floor(ti/4.);vec2 uv=(vec2(c,r)+clamp(vUv,.012,.988))/4.;vec4 t=texture2D(tex,uv);vec3 cc=vCol.rgb;if(abs(vH)>.001)cc=hr(cc,vH);gl_FragColor=vec4(cc,vCol.a*t.a);}`;
 /* カラーレイヤー用：テクスチャの色をそのまま使う(乗算済みアルファ。粒子色は乗算で色味を変える) */
-const FS2=`uniform sampler2D tex;varying vec2 vUv;varying vec4 vCol;varying float vT;
-void main(){float ti=floor(vT+.5),c=mod(ti,4.),r=3.-floor(ti/4.);vec2 uv=(vec2(c,r)+clamp(vUv,.012,.988))/4.;vec4 t=texture2D(tex,uv);gl_FragColor=vec4(t.rgb*vCol.rgb*vCol.a,t.a*vCol.a);}`;
-const SZ=27;           /* 1粒子のシミュレーション領域 */
+const FS2=`uniform sampler2D tex;varying vec2 vUv;varying vec4 vCol;varying float vT;varying float vH;
+vec3 hr(vec3 c,float a){float co=cos(a),si=sin(a),k=(1.-co)/3.,r=.57735*si;return clamp(mat3(co+k,k+r,k-r,k-r,co+k,k+r,k+r,k-r,co+k)*c,0.,1.);}
+void main(){float ti=floor(vT+.5),c=mod(ti,4.),r=3.-floor(ti/4.);vec2 uv=(vec2(c,r)+clamp(vUv,.012,.988))/4.;vec4 t=texture2D(tex,uv);vec3 cc=t.rgb*vCol.rgb;if(abs(vH)>.001)cc=hr(cc,vH);gl_FragColor=vec4(cc*vCol.a,t.a*vCol.a);}`;
+let CURH=0;   /* いま出す粒子にかける色相シフト(ラジアン)。0＝そのまま。スキンごとの通常攻撃の色(下の skinHue)で切り替わる */
+const SZ=28;           /* 1粒子のシミュレーション領域 */
 class Layer{
  constructor(cap,add,tex,order,rgb){this.cap=cap;this.n=0;this.i=0;this.s=new Float32Array(cap*SZ);
-  this.pos=new Float32Array(cap*3);this.dd=new Float32Array(cap*3);this.col=new Float32Array(cap*4);this.pp=new Float32Array(cap*4);
+  this.pos=new Float32Array(cap*3);this.dd=new Float32Array(cap*3);this.col=new Float32Array(cap*4);this.pp=new Float32Array(cap*4);this.hh=new Float32Array(cap);
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0],3));g.setIndex([0,1,2,0,2,3]);
-  this.A=[['iPos',this.pos,3],['iD',this.dd,3],['iCol',this.col,4],['iP',this.pp,4]].map(([k,a,n])=>{const at=new T.InstancedBufferAttribute(a,n);at.setUsage(T.DynamicDrawUsage);g.setAttribute(k,at);return at});
+  this.A=[['iPos',this.pos,3],['iD',this.dd,3],['iCol',this.col,4],['iP',this.pp,4],['iH',this.hh,1]].map(([k,a,n])=>{const at=new T.InstancedBufferAttribute(a,n);at.setUsage(T.DynamicDrawUsage);g.setAttribute(k,at);return at});
   g.instanceCount=0;this.g=g;
   const m=new T.ShaderMaterial({uniforms:{tex:{value:tex}},vertexShader:VS,fragmentShader:rgb?FS2:FS,premultipliedAlpha:!!rgb,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:add?T.AdditiveBlending:T.NormalBlending});
   this.mesh=new T.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.renderOrder=order}
@@ -243,8 +246,8 @@ class Layer{
  add(tile,x,y,z,vx,vy,vz,life,s0,s1,c0,c1,a0,a1,gr,dr,rot,rv,str,mode,fin){
   let k=this.i;this.i=(this.i+1)%this.cap;const s=this.s,o=k*SZ,A=H(c0),B=H(c1);
   s[o]=x;s[o+1]=y;s[o+2]=z;s[o+3]=vx;s[o+4]=vy;s[o+5]=vz;s[o+6]=Math.max(.016,life);s[o+7]=0;s[o+8]=s0;s[o+9]=s1;s[o+10]=rot||0;s[o+11]=rv||0;s[o+12]=gr||0;s[o+13]=dr||0;s[o+14]=str||0;s[o+15]=mode||0;s[o+16]=tile;
-  s[o+17]=A[0];s[o+18]=A[1];s[o+19]=A[2];s[o+20]=B[0];s[o+21]=B[1];s[o+22]=B[2];s[o+23]=a0;s[o+24]=a1;s[o+25]=1;s[o+26]=fin==null?.035:fin}
- update(dt){const s=this.s,P=this.pos,D=this.dd,C=this.col,Pp=this.pp;let n=0;
+  s[o+17]=A[0];s[o+18]=A[1];s[o+19]=A[2];s[o+20]=B[0];s[o+21]=B[1];s[o+22]=B[2];s[o+23]=a0;s[o+24]=a1;s[o+25]=1;s[o+26]=fin==null?.035:fin;s[o+27]=CURH}
+ update(dt){const s=this.s,P=this.pos,D=this.dd,C=this.col,Pp=this.pp,Hh=this.hh;let n=0;
   for(let k=0;k<this.cap;k++){const o=k*SZ;if(!s[o+25])continue;
    const age=s[o+7]+dt,life=s[o+6];if(age>=life){s[o+25]=0;continue}s[o+7]=age;const kk=age/life,m=s[o+15];
    if(m!=1){const dr=1/(1+s[o+13]*dt);s[o+3]*=dr;s[o+4]=(s[o+4]-s[o+12]*dt)*dr;s[o+5]*=dr;s[o]+=s[o+3]*dt;s[o+1]+=s[o+4]*dt;s[o+2]+=s[o+5]*dt;if(s[o+1]<.04&&s[o+12]>0){s[o+1]=.04;s[o+4]*=-.35;s[o+3]*=.7;s[o+5]*=.7}}
@@ -252,7 +255,7 @@ class Layer{
    P[i3]=s[o];P[i3+1]=s[o+1];P[i3+2]=s[o+2];
    if(m==1){D[i3]=s[o+3];D[i3+1]=s[o+4];D[i3+2]=s[o+5]}else if(s[o+14]>0){D[i3]=-s[o+3]*s[o+14];D[i3+1]=-s[o+4]*s[o+14];D[i3+2]=-s[o+5]*s[o+14]}else{D[i3]=D[i3+1]=D[i3+2]=0}
    C[i4]=s[o+17]+(s[o+20]-s[o+17])*kk;C[i4+1]=s[o+18]+(s[o+21]-s[o+18])*kk;C[i4+2]=s[o+19]+(s[o+22]-s[o+19])*kk;C[i4+3]=a;
-   Pp[i4]=sc;Pp[i4+1]=s[o+10]+s[o+11]*age;Pp[i4+2]=s[o+16];Pp[i4+3]=m==1||s[o+14]>0?1:m;n++}
+   Pp[i4]=sc;Pp[i4+1]=s[o+10]+s[o+11]*age;Pp[i4+2]=s[o+16];Pp[i4+3]=m==1||s[o+14]>0?1:m;Hh[n]=s[o+27];n++}
   this.n=n;this.g.instanceCount=n;const cn=Math.max(1,n);this.A.forEach(at=>{at.updateRange.count=cn*at.itemSize;at.needsUpdate=true})}}   /* 使っている粒子の分だけGPUへ送る(以前は上限数ぶん全部を毎フレーム送っていた) */
 let LA=null,LN=null,LC=null,LB=null,LG=null;   /* LA=加算 / LN=通常 / LC=カラー(絵そのまま) / LB=スナネム専用カラー(影の獣・黒い煙・鎖。ゲイルの氷のかたまりも) / LG=ゲイル必殺技用カラー(金の星・ぷっくり星) */
 const E=(L,t,x,y,z,vx,vy,vz,life,s0,s1,c0,c1,a0,a1,g,d,rot,rv,str,mode,fin)=>(L==4?LG:L==3?LB:L==2?LC:L?LN:LA).add(t,x,y,z,vx,vy,vz,life,s0,s1,c0,c1,a0,a1,g,d,rot,rv,str,mode,fin);
@@ -263,7 +266,7 @@ const EP=(...a)=>{a[21]=.001;return E(...a)};
 const PL=[{c:0xb46bff,h:0xf2dcff},{c:0x3aa6ff,h:0xdaf1ff},{c:0xff8a2b,h:0xffe2b0},{c:0x4ff0e0,h:0xe6fffb},{c:0xff7a1a,h:0xffe27a},{c:0x9fe05a,h:0xfff0a8},{c:0xdfe8ff,h:0xffffff},{c:0x8ae8ff,h:0xffffff},{c:0xff7ab8,h:0xffe3f1},{c:0xb8c8ff,h:0xffffff},{c:0xffd23f,h:0xffffff},{c:0x8ae6ff,h:0xffffff},{c:0xffd45a,h:0xffffff},{c:0x5b9bff,h:0xdff0ff},{c:0x37d6c0,h:0xe8fffb},{c:0xa87bff,h:0xefe4ff},{c:0x6adfff,h:0xffd0ec},{c:0xff7a2a,h:0xffe6c0},{c:0x38d4ff,h:0xe6ffff}];   /* 18番=シリウス(水色) */
 const pal=id=>(id===25?{c:0x6fc8ff,h:0xeaffff}:id===24?{c:0x2f8cff,h:0xc4ecff}:id===22?{c:0x55d0ff,h:0xf0fdff}:id===21?{c:0x9a86ff,h:0xf0e8ff}:id===20?{c:0x4ad8ff,h:0xffc8f0}:id===19?{c:0x3a9cff,h:0xdff4ff}:PL[id])||{c:0xffffff,h:0xffffff},tcol=u=>u&&u.team?0xff6a5a:0x6ac8ff;
 /* マヒルの通常攻撃(分裂弾も)だけ氷のような水色。必殺技は元の色のまま */
-const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===25&&ult?{c:0xffd23f,h:0xfff6c8}:id===24&&ult?{c:0xb05cff,h:0xdfffe8}:id===20&&ult?{c:0xb060ff,h:0xf0d8ff}:id===17&&!ult?ICE:((id===13||id===14||id===19)&&u&&u.team)?RED:pal(id);   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
+const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===16&&u&&u.team?RED:id===21&&ult&&u&&u.team?RED:id===25&&ult?{c:0xffd23f,h:0xfff6c8}:id===24&&ult?{c:0xb05cff,h:0xdfffe8}:id===20&&ult?{c:0xb060ff,h:0xf0d8ff}:id===17&&!ult?ICE:((id===13||id===14||id===19||(id===18&&!ult))&&u&&u.team)?RED:pal(id);   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
 const cs=()=>cam?cam.quaternion:null;
 
 /* ---------- 基本パーツ ---------- */
@@ -442,9 +445,9 @@ function bTick(b,dt){const p=b.vc;if(!p)return;const x=b.x,z=b.z,y=b.m.position.
  else if(vk=='die'){
   E(0,TILE.glow,x,y,z,0,0,0,L,1.5,1.5,0x6ab4ff,0x8a6aff,.4,0,0,0,0,0,0,0);
   if(b.ta>.04){b.ta=0;spk(x+R(-.2,.2),y+R(-.2,.2),z+R(-.2,.2),R(.2,.4),rnd()<.5?0xffffff:0x9be8ff,.4,R(-.5,.5),R(.2,.8),R(-.5,.5))}}
- else if(vk=='lob'||vk=='can'){const can=vk=='can',big=b.big;
-  E(0,TILE.glow,x,y,z,0,0,0,L,can?1.6:(big?2.2:1.2),can?1.6:(big?2.2:1.2),can?0x6adfff:0xff9a30,can?0x6adfff:0xff6010,.35,0,0,0,0,0,0,0);
-  if(b.ta>.03){b.ta=0;if(can){E(0,TILE.snow,x,y,z,R(-.5,.5),R(-.2,.4),R(-.5,.5),.6,.3,.1,0xffffff,0x8ae8ff,.9,0,0,1.5,rnd()*TAU,R(-4,4),0,0)}
+ else if(vk=='lob'||vk=='can'){const can=vk=='can',big=b.big,mC=b.o&&b.o.team?0xff6a5a:0x6adfff,mS=b.o&&b.o.team?0xff9a8a:0x8ae8ff;   /* ミントウサギの通常攻撃：敵は赤 */
+  E(0,TILE.glow,x,y,z,0,0,0,L,can?1.6:(big?2.2:1.2),can?1.6:(big?2.2:1.2),can?mC:0xff9a30,can?mC:0xff6010,.35,0,0,0,0,0,0,0);
+  if(b.ta>.03){b.ta=0;if(can){E(0,TILE.snow,x,y,z,R(-.5,.5),R(-.2,.4),R(-.5,.5),.6,.3,.1,0xffffff,mS,.9,0,0,1.5,rnd()*TAU,R(-4,4),0,0)}
    else{E(0,TILE.dot,x,y+.25,z,R(-1,1),R(1,3),R(-1,1),.35,.12,.02,0xffffff,0xffa020,1,8,0,.5,0,0,0,0);E(1,TILE.smoke,x,y,z,R(-.3,.3),R(.1,.4),R(-.3,.3),.7,big?.6:.4,big?1.5:1,0x808088,0x303038,.32,0,0,1.5,rnd()*TAU,1,0,0)}}}}
 function bHit(b,e,heal){if(b.vk=='pebble'){snHit(b,e.x,e.z);return}if(b.vk=='gSnow'){galePop(e.x,e.z,.9);return}if(b.vk=='gWave'){galeWaveHit(e.x,e.z);return}if(b.vk=='flame'){for(let i=0;i<N(2);i++)E(0,TILE.flame,e.x+R(-.2,.2),.8,e.z+R(-.2,.2),R(-.5,.5),R(1,2.5),R(-.5,.5),.4,.4,.9,0xffe08a,0xff3a06,.9,0,-1,1,0,0,0,0);return}const x=e.x,z=e.z,p=b.vc||pal(-1),c=heal?0x6dff7a:p.c,id=b.vid;
  E(0,TILE.flare,x,1,z,0,0,0,.16,1.6,.5,0xffffff,c,1,0,0,0,rnd()*TAU,0,0,0);
@@ -455,7 +458,7 @@ function bHit(b,e,heal){if(b.vk=='pebble'){snHit(b,e.x,e.z);return}if(b.vk=='gSn
  if(b.vk=='punch'){ring(x,z,.2,1.8,.3,c,.8);E(0,TILE.rays,x,1,z,0,0,0,.22,1,3.2,0xffffff,c,.9,0,0,0,rnd()*TAU,0,0,0)}
  if(id==7||b.vk=='cone')for(let i=0;i<N(6);i++)E(0,TILE.shard,x,1,z,R(-3,3),R(1,4),R(-3,3),.5,.2,.04,0xffffff,0x7ad8ff,1,0,10,1,rnd()*TAU,R(-6,6),0,0);
  if(id==11)zapHit(x,z);
- if(b.vk=='shiriS'||b.vk=='shiriB')shiriPop(x,z,.85);
+ if(b.vk=='shiriS'||b.vk=='shiriB')shiriPop(x,z,.85,!!(b.o&&b.o.team));
  if(b.vk=='tarot')taraPop(x,z,1);
  if(b.vk=='jstar')jPop(x,z,.9);if(b.vk=='mCan')mDrop(x,z,.9);if(b.vk=='mSup')mPop(x,z,1.5);
  flash(x,z,c,.6)}
@@ -547,7 +550,7 @@ function stunTick(u,dt){if(!u||!u.c)return;const sc=u.c.sc||1,y=1.85*sc+.15,r=.5
 function stunHit(x,z){ring(x,z,.3,1.8,.35,GL_Y,.8);E(0,TILE.flare,x,1.2,z,0,0,0,.2,1.8,.5,GL_W,GL_Y,1,0,0,0,rnd()*TAU,0,0,0);
  for(let i=0,n=N(8);i<n;i++){const a=rnd()*TAU,s=R(1.5,4);E(0,TILE.star,x,1.5,z,Math.cos(a)*s,R(1,3),Math.sin(a)*s,R(.4,.7),.4,.05,GL_Y,GL_W,1,0,5,1,rnd()*TAU,R(-6,6),0,0)}
  flash(x,z,GL_Y,.8)}
-function bEnd(b,kind){if(b.vk=='flame')return;if(b.vk=='gSnow'){galePop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='gWave'){galeWaveEnd(b,kind);return}if(b.vk=='pebble'){snEnd(b,kind);return}if(b.vk=='shiriS'){shiriPop(b.x,b.z,kind==1?1:.6);return}if(b.vk=='tarot'){taraPop(b.x,b.z,kind==1?.9:.5);return}if(b.vk=='jstar'){jPop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='mCan'){mDrop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='mSup'){mPop(b.x,b.z,kind==1?1.2:.9);return}const p=b.vc||pal(-1),x=b.x,z=b.z;if(kind==1){sparks(x,.9,z,p.h,6,6,3,.06);E(0,TILE.flare,x,.9,z,0,0,0,.14,.9,.3,0xffffff,p.c,1,0,0,0,rnd()*TAU,0,0,0);E(1,TILE.smoke,x,.7,z,0,.4,0,.5,.3,.8,0xb0a8c0,0x8a8498,.3,0,0,1,rnd()*TAU,1,0,0)}
+function bEnd(b,kind){if(b.vk=='flame')return;if(b.vk=='gSnow'){galePop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='gWave'){galeWaveEnd(b,kind);return}if(b.vk=='pebble'){snEnd(b,kind);return}if(b.vk=='shiriS'){shiriPop(b.x,b.z,kind==1?1:.6,!!(b.o&&b.o.team));return}if(b.vk=='tarot'){taraPop(b.x,b.z,kind==1?.9:.5);return}if(b.vk=='jstar'){jPop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='mCan'){mDrop(b.x,b.z,kind==1?.9:.6);return}if(b.vk=='mSup'){mPop(b.x,b.z,kind==1?1.2:.9);return}const p=b.vc||pal(-1),x=b.x,z=b.z;if(kind==1){sparks(x,.9,z,p.h,6,6,3,.06);E(0,TILE.flare,x,.9,z,0,0,0,.14,.9,.3,0xffffff,p.c,1,0,0,0,rnd()*TAU,0,0,0);E(1,TILE.smoke,x,.7,z,0,.4,0,.5,.3,.8,0xb0a8c0,0x8a8498,.3,0,0,1,rnd()*TAU,1,0,0)}
  else E(0,TILE.glow,x,.9,z,0,0,0,.2,.8,.2,p.c,p.c,.5,0,0,0,0,0,0,0)}
 
 /* ---------- ジェシー：通常攻撃「ショックライフル」 ----------
@@ -643,11 +646,14 @@ function jPop(x,z,k){
 const SH_DEEP=0x1c30ff,SH_MID=0x38d4ff,SH_HI=0xe6ffff;
 /* 弾の本体(三日月・トゲ星)の青：白く飛ばないよう、通常合成で3色を重ねる。外=濃い青 / 中=あざやかな水色 / 芯=うすい水色 */
 const SH_B1=0x1f5cff,SH_B2=0x2fc4ff,SH_B3=0x9fe6ff;
+const SHB={D:SH_DEEP,M:SH_MID,H:SH_HI,B1:SH_B1,B2:SH_B2,B3:SH_B3,G:0x1f6cff,S:0x9fe8ff,K:0x0a1a40},   /* 味方・自分(青) */
+ SHR={D:0xc01818,M:0xff5a48,H:0xffe8e0,B1:0xb01020,B2:0xff4636,B3:0xffb4a4,G:0xff3a2a,S:0xffb0a0,K:0x400a0a};   /* 敵(赤)：D=玉の濃い色 M=明るい色 H=着弾の閃光 B1〜B3=本体の外/中/芯 G=にじみ S=キラキラ K=焦げ跡 */
 const SH_TR=[[.68,.52],[1.16,.38],[1.56,.26],[1.9,.16]];
 const SHQ=new T.Quaternion(),SHV=new T.Vector3();
 /* 進行方向(ワールド)を、画面上の角度に直す。三日月を画面に向けて、とがった側を進行方向へ向けるのに使う */
 function scrAng(dx,dz){if(!cam)return 0;SHQ.copy(cam.quaternion).conjugate();SHV.set(dx,0,dz).applyQuaternion(SHQ);return Math.atan2(SHV.y,SHV.x)}
 function shiriFx(b,dt,L){
+ const e=!!(b.o&&b.o.team),C=e?SHR:SHB;   /* 敵(team≠0)のシャドーストライク/スターボムは赤 */
  const bomb=b.vk=='shiriB',sp=Math.hypot(b.vx,b.vz)||1,dx=b.vx/sp,dz=b.vz/sp,nx=-dz,nz=dx,x=b.x,z=b.z,t=lt+b.x*.37,q=1+Math.sin(t*34)*.05;
  /* 山なりの弾は高さが変わるので、尾の玉の高さも弾の軌道(script.js の lob と同じ式)に合わせる */
  const ya=o=>{if(!bomb)return .9;const k=Math.max(0,Math.min(1,1-Math.max(0,b.l)/b.s0-o/Math.max(.5,b.s0)));return 1+Math.sin(PI*k)*(.6+Math.min(2.6,b.s0*.34))};
@@ -655,44 +661,48 @@ function shiriFx(b,dt,L){
  EP(0,TILE.glow,x,y,z,0,0,0,L,3.4,3.4,b.tc,b.tc,.12,.12);   /* 味方は青、敵はうす赤のにじみ */
  if(bomb){
   const w=t*4.5;
-  EP(0,TILE.glow,x,y,z,0,0,0,L,2.3,2.3,0x1f6cff,0x1f6cff,.22,.22);
-  EP(1,TILE.star,x,y,z,0,0,0,L,1.75*q,1.75*q,SH_B1,SH_B1,.9,.9,0,0,w);               /* 外側の濃い青 */
-  EP(1,TILE.star,x,y,z,0,0,0,L,1.45*q,1.45*q,SH_B2,SH_B2,1,1,0,0,w);                 /* 水色の本体 */
-  EP(1,TILE.star,x,y,z,0,0,0,L,.85*q,.85*q,SH_B3,SH_B3,.95,.95,0,0,-w*1.4)}          /* 中のうすい水色 */
+  EP(0,TILE.glow,x,y,z,0,0,0,L,2.3,2.3,C.G,C.G,.22,.22);
+  EP(1,TILE.star,x,y,z,0,0,0,L,1.75*q,1.75*q,C.B1,C.B1,.9,.9,0,0,w);               /* 外側の濃い青 */
+  EP(1,TILE.star,x,y,z,0,0,0,L,1.45*q,1.45*q,C.B2,C.B2,1,1,0,0,w);                 /* 水色の本体 */
+  EP(1,TILE.star,x,y,z,0,0,0,L,.85*q,.85*q,C.B3,C.B3,.95,.95,0,0,-w*1.4)}          /* 中のうすい水色 */
  else{
   const a=scrAng(dx,dz),hx=x+dx*.12,hz=z+dz*.12;
-  EP(0,TILE.glow,x,y,z,0,0,0,L,2.4,2.4,0x1f6cff,0x1f6cff,.2,.2);
-  EP(1,TILE.cres,hx,y,hz,0,0,0,L,2.05*q,2.05*q,SH_B1,SH_B1,.9,.9,0,0,a);                     /* 外側の濃い青 */
-  EP(1,TILE.cres,hx,y,hz,0,0,0,L,1.75*q,1.75*q,SH_B2,SH_B2,1,1,0,0,a);                       /* 水色の本体 */
-  EP(1,TILE.cres,hx+dx*.03,y,hz+dz*.03,0,0,0,L,1.28*q,1.28*q,SH_B3,SH_B3,.95,.95,0,0,a)}     /* 中のうすい水色 */
+  EP(0,TILE.glow,x,y,z,0,0,0,L,2.4,2.4,C.G,C.G,.2,.2);
+  EP(1,TILE.cres,hx,y,hz,0,0,0,L,2.05*q,2.05*q,C.B1,C.B1,.9,.9,0,0,a);                     /* 外側の濃い青 */
+  EP(1,TILE.cres,hx,y,hz,0,0,0,L,1.75*q,1.75*q,C.B2,C.B2,1,1,0,0,a);                       /* 水色の本体 */
+  EP(1,TILE.cres,hx+dx*.03,y,hz+dz*.03,0,0,0,L,1.28*q,1.28*q,C.B3,C.B3,.95,.95,0,0,a)}     /* 中のうすい水色 */
  /* 尾：後ろへ向かって小さくなる青い玉(少しゆらゆら) */
  for(let i=0;i<SH_TR.length;i++){const o=SH_TR[i][0]*g,d=SH_TR[i][1]*(bomb?1.1:1)*(.45+.55*g),w=Math.sin(t*15+i*1.7)*.07*(i+1);
-  EP(2,CT.blob,x-dx*o+nx*w,ya(o),z-dz*o+nz*w,0,0,0,L,d*1.4,d*1.4,0xffffff,0xffffff,1,1)}
+  {const px=x-dx*o+nx*w,py=ya(o),pz=z-dz*o+nz*w;   /* 青い玉の絵(CT.blob)は青だけなので、敵は赤い丸(ふち＋本体)で描く */
+   if(e){EP(1,TILE.dot,px,py,pz,0,0,0,L,d*1.45,d*1.45,C.M,C.M,.95,.95);EP(1,TILE.dot,px,py,pz,0,0,0,L,d*1.08,d*1.08,C.D,C.D,1,1)}
+   else EP(2,CT.blob,px,py,pz,0,0,0,L,d*1.4,d*1.4,0xffffff,0xffffff,1,1)}}
  /* キラキラ(4方向の星) + 尾の途中に残る小さな青い粒 */
  if(b.ta>.04){b.ta=0;const o=R(.2,2.3)*g,w=R(-.8,.8);
-  spk(x-dx*o+nx*w,ya(o)+R(-.1,.5),z-dz*o+nz*w,R(.16,.4),rnd()<.35?0xffffff:0x9fe8ff,R(.3,.55),-b.vx*.04,R(.1,.5),-b.vz*.04);
-  if(rnd()<.6)E(0,TILE.dot,x-dx*.6+R(-.15,.15),y+R(-.15,.15),z-dz*.6+R(-.15,.15),0,0,0,.3,.26,.04,SH_MID,SH_DEEP,.8,0)}}
+  spk(x-dx*o+nx*w,ya(o)+R(-.1,.5),z-dz*o+nz*w,R(.16,.4),rnd()<.35?0xffffff:C.S,R(.3,.55),-b.vx*.04,R(.1,.5),-b.vz*.04);
+  if(rnd()<.6)E(0,TILE.dot,x-dx*.6+R(-.15,.15),y+R(-.15,.15),z-dz*.6+R(-.15,.15),0,0,0,.3,.26,.04,C.M,C.D,.8,0)}}
 /* 命中・壁に当たった時：トゲ星がパッと開いて、青い玉が飛び散る。k=大きさ */
-function shiriPop(x,z,k){
- E(0,TILE.star,x,.95,z,0,0,0,.22,.3*k,1.9*k,SH_HI,SH_MID,1,0,0,0,rnd()*TAU,R(-3,3));
- E(0,TILE.star,x,.95,z,0,0,0,.3,.2*k,1.3*k,SH_MID,SH_DEEP,.8,0,0,0,rnd()*TAU,R(-2,2));
- E(0,TILE.glow,x,.9,z,0,0,0,.25,.6*k,2.6*k,SH_MID,SH_MID,.6,0);
- ring(x,z,.2*k,1.3*k,.25,SH_MID,.8);
- for(let i=0,n=N(6);i<n;i++){const a=rnd()*TAU,s=R(1.5,4.5)*k;E(2,CT.blob,x,.9,z,Math.cos(a)*s,R(.5,2.5),Math.sin(a)*s,R(.3,.5),.34*k,.05,0xffffff,0xffffff,1,0,7,1.6)}
- for(let i=0,n=N(4);i<n;i++)spk(x+R(-.4,.4),R(.7,1.4),z+R(-.4,.4),R(.25,.5)*k,rnd()<.4?0xffffff:0x9fe8ff,R(.3,.5),R(-2,2),R(.5,2),R(-2,2))}
+function shiriPop(x,z,k,e){
+ const C=e?SHR:SHB;
+ E(0,TILE.star,x,.95,z,0,0,0,.22,.3*k,1.9*k,C.H,C.M,1,0,0,0,rnd()*TAU,R(-3,3));
+ E(0,TILE.star,x,.95,z,0,0,0,.3,.2*k,1.3*k,C.M,C.D,.8,0,0,0,rnd()*TAU,R(-2,2));
+ E(0,TILE.glow,x,.9,z,0,0,0,.25,.6*k,2.6*k,C.M,C.M,.6,0);
+ ring(x,z,.2*k,1.3*k,.25,C.M,.8);
+ for(let i=0,n=N(6);i<n;i++){const a=rnd()*TAU,s=R(1.5,4.5)*k;E(e?1:2,e?TILE.dot:CT.blob,x,.9,z,Math.cos(a)*s,R(.5,2.5),Math.sin(a)*s,R(.3,.5),.34*k*(e?1.3:1),.05,e?C.M:0xffffff,e?C.D:0xffffff,1,0,7,1.6)}
+ for(let i=0,n=N(4);i<n;i++)spk(x+R(-.4,.4),R(.7,1.4),z+R(-.4,.4),R(.25,.5)*k,rnd()<.4?0xffffff:C.S,R(.3,.5),R(-2,2),R(.5,2),R(-2,2))}
 /* スターボムの爆発(青)：大きなトゲ星 + 衝撃波 + 飛び散る青い玉。r=爆風の半径 */
-function shiriBurst(X,Z,r){
- flash(X,Z,SH_MID,3);
- E(0,TILE.flare,X,.9,Z,0,0,0,.3,r*1.5,r*3.6,0xffffff,SH_MID,1,0,0,0,rnd()*TAU);
- E(0,TILE.glow,X,.8,Z,0,0,0,.45,r*1.5,r*3.4,SH_HI,SH_DEEP,.85,0);
- E(0,TILE.star,X,.9,Z,0,0,0,.4,r*.5,r*1.7,SH_HI,SH_MID,1,0,0,0,rnd()*TAU,R(-2,2));
- E(0,TILE.star,X,.9,Z,0,0,0,.5,r*.3,r*1.2,SH_MID,SH_DEEP,.8,0,0,0,rnd()*TAU,R(-1,1));
- ring(X,Z,r*.2,r*2.3,.42,SH_MID,.95,.1);ring(X,Z,r*.1,r*1.5,.55,SH_DEEP,.8,.11);
- E(0,TILE.rays,X,.12,Z,0,0,0,.28,r*1.2,r*3,0xffffff,SH_MID,.8,0,0,0,rnd()*TAU,0,0,2);
- for(let i=0,n=N(12);i<n;i++){const a=rnd()*TAU,s=R(1,3.2)*r;E(2,CT.blob,X,.5,Z,Math.cos(a)*s,R(2,5),Math.sin(a)*s,R(.45,.75),r*.22,r*.05,0xffffff,0xffffff,1,0,9,.5)}
- for(let i=0,n=N(24);i<n;i++){const a=rnd()*TAU,s=R(5,14);E(0,TILE.streak,X,.6,Z,Math.cos(a)*s,R(1,6),Math.sin(a)*s,R(.35,.8),.1,.02,0xffffff,SH_MID,1,0,16,.7,0,0,.09,0)}
- for(let i=0,n=N(6);i<n;i++)spk(X+R(-r,r)*.7,R(.5,1.8),Z+R(-r,r)*.7,R(.3,.6),rnd()<.4?0xffffff:0x9fe8ff,R(.4,.7),R(-1,1),R(.5,2),R(-1,1));
- scorch(X,Z,r*1.05,0x0a1a40,3,.5)}
+function shiriBurst(X,Z,r,e){
+ const C=e?SHR:SHB;
+ flash(X,Z,C.M,3);
+ E(0,TILE.flare,X,.9,Z,0,0,0,.3,r*1.5,r*3.6,0xffffff,C.M,1,0,0,0,rnd()*TAU);
+ E(0,TILE.glow,X,.8,Z,0,0,0,.45,r*1.5,r*3.4,C.H,C.D,.85,0);
+ E(0,TILE.star,X,.9,Z,0,0,0,.4,r*.5,r*1.7,C.H,C.M,1,0,0,0,rnd()*TAU,R(-2,2));
+ E(0,TILE.star,X,.9,Z,0,0,0,.5,r*.3,r*1.2,C.M,C.D,.8,0,0,0,rnd()*TAU,R(-1,1));
+ ring(X,Z,r*.2,r*2.3,.42,C.M,.95,.1);ring(X,Z,r*.1,r*1.5,.55,C.D,.8,.11);
+ E(0,TILE.rays,X,.12,Z,0,0,0,.28,r*1.2,r*3,0xffffff,C.M,.8,0,0,0,rnd()*TAU,0,0,2);
+ for(let i=0,n=N(12);i<n;i++){const a=rnd()*TAU,s=R(1,3.2)*r;E(e?1:2,e?TILE.dot:CT.blob,X,.5,Z,Math.cos(a)*s,R(2,5),Math.sin(a)*s,R(.45,.75),r*.22*(e?1.3:1),r*.05,e?C.M:0xffffff,e?C.D:0xffffff,1,0,9,.5)}
+ for(let i=0,n=N(24);i<n;i++){const a=rnd()*TAU,s=R(5,14);E(0,TILE.streak,X,.6,Z,Math.cos(a)*s,R(1,6),Math.sin(a)*s,R(.35,.8),.1,.02,0xffffff,C.M,1,0,16,.7,0,0,.09,0)}
+ for(let i=0,n=N(6);i<n;i++)spk(X+R(-r,r)*.7,R(.5,1.8),Z+R(-r,r)*.7,R(.3,.6),rnd()<.4?0xffffff:C.S,R(.4,.7),R(-1,1),R(.5,2),R(-1,1));
+ scorch(X,Z,r*1.05,C.K,3,.5)}
 
 /* ---------- タラ ----------
    通常攻撃「トリプルタロット」：水色に光るカード(script.js の mkTarot のスプライト)が進み、後ろにピンクと水色のキラキラが散る。当たると小さく弾ける。
@@ -785,7 +795,8 @@ function bhBoom(q){const X=q.x,Z=q.z,r=q.ex||1.8;
    ・できた瞬間：閃光・衝撃の輪・鎖のかけらが外へ飛ぶ・影の獣(青い目の黒い影)が3体ぬるっと現れて消える
    色を変えたいときは SFS の vec3(...) を直接いじる(闇=col / 鎖=chainC / 目=iris) */
 const SVS=`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const SFS=`uniform float uT;uniform float uA;varying vec2 vP;
+const SFS=`uniform float uT;uniform float uA;uniform float uR;varying vec2 vP;
+#define RB(b,r) mix(b,r,uR)
 #ifdef LOW
 #define NE 3
 #define OC 3
@@ -801,9 +812,9 @@ float lnk(vec2 q,float hl,float hw,float tk){vec2 w=vec2(abs(q.x)-(hl-hw),abs(q.
 void main(){vec2 p=vP;float d=length(p);if(d>1.2)discard;float a=atan(p.y,p.x);
  vec2 q1=rt(-uT*.32+(1.-d)*2.2)*p;float n1=fb(q1*2.6+vec2(uT*.12,0.));
  vec2 q2=rt(uT*.21+d*1.4)*p;float n2=fb(q2*4.4-vec2(0.,uT*.18));
- vec3 col=mix(vec3(.015,.008,.07),vec3(.09,.04,.26),n1);
- col+=vec3(.2,.1,.62)*pow(n2,2.0)*1.5;
- col+=vec3(.05,.22,.85)*smoothstep(.45,1.,d)*n1*.55;
+ vec3 col=mix(RB(vec3(.015,.008,.07),vec3(.07,.008,.015)),RB(vec3(.09,.04,.26),vec3(.26,.04,.06)),n1);
+ col+=RB(vec3(.2,.1,.62),vec3(.62,.1,.14))*pow(n2,2.0)*1.5;
+ col+=RB(vec3(.05,.22,.85),vec3(.85,.12,.1))*smoothstep(.45,1.,d)*n1*.55;
  col*=.55+.45*smoothstep(0.,.5,d);
  float inn=(1.-smoothstep(.92,1.,d))*(.8+.16*n1);
  vec3 C=col*inn*.92;float A=clamp(inn*.92,0.,1.);
@@ -820,11 +831,11 @@ void main(){vec2 p=vP;float d=length(p);if(d>1.2)discard;float a=atan(p.y,p.x);
   float dd=abs(e.y)-lh;
   float cov=(1.-smoothstep(-.03,.06,dd))*(1.-smoothstep(.98,1.04,ex))*vis;
   float pu=1.-smoothstep(.8,1.,length(vec2(e.x/.16,e.y/.5)));
-  vec3 iris=mix(vec3(.1,.5,1.),vec3(.75,1.,1.),clamp(1.-ex*.9,0.,1.));
-  iris=mix(iris,vec3(.09,.02,.28),pu);
+  vec3 iris=mix(RB(vec3(.1,.5,1.),vec3(1.,.2,.1)),RB(vec3(.75,1.,1.),vec3(1.,.85,.75)),clamp(1.-ex*.9,0.,1.));
+  iris=mix(iris,RB(vec3(.09,.02,.28),vec3(.28,.02,.04)),pu);
   iris+=vec3(1.)*(1.-smoothstep(.05,.12,length(e-vec2(-.38,.2))))*.8;
   float gl=exp(-max(dd,0.)*7.)*(1.-smoothstep(.9,1.5,abs(e.x)))*.4*vis;
-  eC+=iris*cov+vec3(.15,.5,1.)*gl*(1.-cov);eA=max(eA,max(cov,gl*.7));}
+  eC+=iris*cov+RB(vec3(.15,.5,1.),vec3(1.,.2,.12))*gl*(1.-cov);eA=max(eA,max(cov,gl*.7));}
  C=C*(1.-eA)+eC;A=max(A,eA);
  float NL=88.;float R0=.955;
  float sc=a/6.2831853*NL+uT*.45;float rad=d-R0;float cell=floor(sc);float lk=0.;
@@ -834,36 +845,38 @@ void main(){vec2 p=vP;float d=length(p);if(d>1.2)discard;float a=atan(p.y,p.x);
   float f2=(1.-smoothstep(.003,.0085,abs(rad)))*(1.-smoothstep(.04,.052,abs(u)));
   lk=max(lk,mix(f1,f2,step(.5,par)));}
  float cg=exp(-pow(rad/.05,2.));
- vec3 chainC=mix(vec3(.2,.6,1.),vec3(.9,.98,1.),lk*lk);
- C+=chainC*lk*1.1+vec3(.12,.4,1.)*cg*.5;A=max(A,max(lk,cg*.35));
- float ha=exp(-pow((d-1.)/.12,2.));C+=vec3(.12,.18,.7)*ha*.25;A=clamp(max(A,ha*.2),0.,1.);
+ vec3 chainC=mix(RB(vec3(.2,.6,1.),vec3(1.,.3,.2)),RB(vec3(.9,.98,1.),vec3(1.,.95,.92)),lk*lk);
+ C+=chainC*lk*1.1+RB(vec3(.12,.4,1.),vec3(1.,.2,.1))*cg*.5;A=max(A,max(lk,cg*.35));
+ float ha=exp(-pow((d-1.)/.12,2.));C+=RB(vec3(.12,.18,.7),vec3(.7,.12,.15))*ha*.25;A=clamp(max(A,ha*.2),0.,1.);
  gl_FragColor=vec4(C*uA,A*uA);}`;
-function stormMesh(){const m=new T.Mesh(vgeo||(vgeo=new T.PlaneGeometry(3,3)),new T.ShaderMaterial({uniforms:{uT:{value:0},uA:{value:0}},vertexShader:SVS,fragmentShader:(lowEnd?'#define LOW\n':'')+SFS,transparent:true,depthWrite:false,premultipliedAlpha:true,side:T.DoubleSide}));
+function stormMesh(){const m=new T.Mesh(vgeo||(vgeo=new T.PlaneGeometry(3,3)),new T.ShaderMaterial({uniforms:{uT:{value:0},uA:{value:0},uR:{value:0}},vertexShader:SVS,fragmentShader:(lowEnd?'#define LOW\n':'')+SFS,transparent:true,depthWrite:false,premultipliedAlpha:true,side:T.DoubleSide}));
  m.rotation.x=-PI/2;m.renderOrder=-4;m.frustumCulled=false;VM.add(m);gs.add(m);return m}
 const STC=[0xffe27a,0xff9ad8,0x9ae8ff,0xffffff];   /* 舞う星の色 */
-function stormInit(o){const x=o.x,z=o.z,r=o.r;
- o.fx=stormMesh();o.fx.position.set(x,.05,z);o.fx.scale.set(.01,.01,1);o.fx.material.uniforms.uA.value=0;
- flash(x,z,0x6a7cff,4);
- ring(x,z,r*.1,r*1.08,.5,0x8ad0ff,.95,.1);ring(x,z,r*.05,r*.8,.75,0x8a5cff,.7,.11);
- E(0,TILE.flare,x,.8,z,0,0,0,.4,.8,r*1.5,0xffffff,0x6a8cff,1,0,0,0,rnd()*TAU,0,0,0);
- E(0,TILE.rays,x,.12,z,0,0,0,.5,r*.6,r*2.4,0xffffff,0x6a5cff,.8,0,0,0,rnd()*TAU,.5,0,2);
- for(let i=0,n=N(36);i<n;i++){const a=rnd()*TAU,s=R(5,11);E(0,TILE.ring,x,.3+R(0,.5),z,Math.cos(a)*s,R(.5,3),Math.sin(a)*s,R(.5,.95),.14,.3,0xcfeaff,0x3a8cff,1,0,6,1.2,rnd()*TAU,R(-6,6),0,0)}   /* 鎖のかけら */
+const SPB={f:0x6a7cff,r1:0x8ad0ff,r2:0x8a5cff,fl:0x6a8cff,ry:0x6a5cff,c0:0xcfeaff,c1:0x3a8cff,ey:0x4ad0ff,b0:0x0c0624,b1:0x04010e,sm:0x120a38,k0:0x1a0c46,k1:0x070218,tr:0x6ab8ff,d0:0x9adfff,d1:0x3a6cff,og:0x5a3cff,og2:0xbfd8ff,st:[0xffe27a,0xff9ad8,0x9ae8ff,0xffffff]},   /* 味方・自分(青) */
+ SPR={f:0xff4a3a,r1:0xff7a6a,r2:0xc0303a,fl:0xff5040,ry:0xe03030,c0:0xffd0c8,c1:0xd0303a,ey:0xff4030,b0:0x240608,b1:0x0e0102,sm:0x380a10,k0:0x3a0c12,k1:0x1a0206,tr:0xff6a5a,d0:0xffb0a0,d1:0xd02a2a,og:0xff3a3a,og2:0xffc8c0,st:[0xffe27a,0xff9ad8,0xff9a8a,0xffffff]};   /* 敵のプレアデスの必殺技(赤) */
+function stormInit(o){const x=o.x,z=o.z,r=o.r,P=o.o&&o.o.team?SPR:SPB;
+ o.fx=stormMesh();o.fx.position.set(x,.05,z);o.fx.scale.set(.01,.01,1);o.fx.material.uniforms.uA.value=0;o.fx.material.uniforms.uR.value=P===SPR?1:0;
+ flash(x,z,P.f,4);
+ ring(x,z,r*.1,r*1.08,.5,P.r1,.95,.1);ring(x,z,r*.05,r*.8,.75,P.r2,.7,.11);
+ E(0,TILE.flare,x,.8,z,0,0,0,.4,.8,r*1.5,0xffffff,P.fl,1,0,0,0,rnd()*TAU,0,0,0);
+ E(0,TILE.rays,x,.12,z,0,0,0,.5,r*.6,r*2.4,0xffffff,P.ry,.8,0,0,0,rnd()*TAU,.5,0,2);
+ for(let i=0,n=N(36);i<n;i++){const a=rnd()*TAU,s=R(5,11);E(0,TILE.ring,x,.3+R(0,.5),z,Math.cos(a)*s,R(.5,3),Math.sin(a)*s,R(.5,.95),.14,.3,P.c0,P.c1,1,0,6,1.2,rnd()*TAU,R(-6,6),0,0)}   /* 鎖のかけら */
  for(let i=0;i<3;i++){const a=i/3*TAU+R(0,1),d=r*R(.12,.4),bx=x+Math.cos(a)*d,bz=z+Math.sin(a)*d,vx=Math.cos(a)*1.3,vz=Math.sin(a)*1.3,ex=-Math.sin(a)*.2,ez=Math.cos(a)*.2;   /* 影の獣 */
-  E(1,TILE.smoke,bx,.9,bz,vx,.3,vz,1.6,1.2,2.8,0x0c0624,0x04010e,.95,0,0,1,rnd()*TAU,R(-.4,.4),0,0);
-  [-1,1].forEach(sg=>E(0,TILE.flare,bx+ex*sg,1.15,bz+ez*sg,vx,.3,vz,1.3,.5,.18,0xffffff,0x4ad0ff,1,0,0,1,rnd()*TAU,0,0,0))}
- smoke(x,.5,z,0x120a38,10,2.2,1.8,r*.55,.65);
- for(let i=0,n=N(14);i<n;i++)spk(x+R(-r,r)*.7,R(.3,1.4),z+R(-r,r)*.7,R(.28,.5),STC[(rnd()*4)|0],R(.7,1.2),R(-.4,.4),R(.4,1.2),R(-.4,.4))}
+  E(1,TILE.smoke,bx,.9,bz,vx,.3,vz,1.6,1.2,2.8,P.b0,P.b1,.95,0,0,1,rnd()*TAU,R(-.4,.4),0,0);
+  [-1,1].forEach(sg=>E(0,TILE.flare,bx+ex*sg,1.15,bz+ez*sg,vx,.3,vz,1.3,.5,.18,0xffffff,P.ey,1,0,0,1,rnd()*TAU,0,0,0))}
+ smoke(x,.5,z,P.sm,10,2.2,1.8,r*.55,.65);
+ for(let i=0,n=N(14);i<n;i++)spk(x+R(-r,r)*.7,R(.3,1.4),z+R(-r,r)*.7,R(.28,.5),P.st[(rnd()*4)|0],R(.7,1.2),R(-.4,.4),R(.4,1.2),R(-.4,.4))}
 /* 持続中：闇が一気に広がり、終わる直前の0.9秒でふわっと消える */
-function stormTick(q,dt){const m=q.fx;if(!m)return;const x=q.x,z=q.z,r=q.r,age=q.t0-q.t,gr=Math.min(1,age*3.4),ed=1-Math.pow(1-gr,3),fd=Math.min(1,q.t/.9),f=ed*fd,L=dt*1.7,sc=r*ed*(.97+.03*fd);
+function stormTick(q,dt){const m=q.fx;if(!m)return;const P=q.o&&q.o.team?SPR:SPB;const x=q.x,z=q.z,r=q.r,age=q.t0-q.t,gr=Math.min(1,age*3.4),ed=1-Math.pow(1-gr,3),fd=Math.min(1,q.t/.9),f=ed*fd,L=dt*1.7,sc=r*ed*(.97+.03*fd);
  m.scale.set(sc,sc,1);m.material.uniforms.uT.value=lt+q.x*.7;m.material.uniforms.uA.value=f;
- EP(0,TILE.ring,x,.07,z,0,0,0,L,sc*2,sc*2,0x6ab8ff,0x6ab8ff,.3*f,.3*f,0,0,0,0,0,2);
- if(rnd()<dt*16*f){const a=rnd()*TAU,rr=r*Math.sqrt(rnd())*.95;E(1,TILE.smoke,x+Math.cos(a)*rr,.2,z+Math.sin(a)*rr,-Math.sin(a)*.5,R(.4,.9),Math.cos(a)*.5,R(1.2,1.9),.9,2.4,0x1a0c46,0x070218,.5*f,0,-.2,.8,rnd()*TAU,R(-.5,.5),0,0)}   /* 黒い煙 */
- if(rnd()<dt*18*f){const a=rnd()*TAU,rr=r*R(.2,.98);E(0,TILE.dot,x+Math.cos(a)*rr,.15+R(0,.6),z+Math.sin(a)*rr,-Math.sin(a)*1.4,R(.2,.8),Math.cos(a)*1.4,R(.7,1.2),.12,.02,0x9adfff,0x3a6cff,.9,0,-.5,.3,0,0,0,0)}   /* 青い光の粒 */
- if(rnd()<dt*5*f){const a=rnd()*TAU,rr=r*Math.sqrt(rnd())*.9;spk(x+Math.cos(a)*rr,R(.3,1.1),z+Math.sin(a)*rr,R(.25,.45),STC[(rnd()*4)|0],R(.6,1.1),R(-.3,.3),R(.3,.9),R(-.3,.3))}   /* 星 */
- if(rnd()<dt*7*f){const a=rnd()*TAU;E(0,TILE.ring,x+Math.cos(a)*r*.95,.2,z+Math.sin(a)*r*.95,-Math.sin(a)*1.2,R(.5,1.6),Math.cos(a)*1.2,R(.5,.9),.12,.24,0xcfeaff,0x3a8cff,.9,0,2,.6,rnd()*TAU,R(-4,4),0,0)}   /* 鎖のかけら */
- if(q.t<.9&&rnd()<dt*30){const a=rnd()*TAU,rr=r*Math.sqrt(rnd());E(1,TILE.smoke,x+Math.cos(a)*rr,.3,z+Math.sin(a)*rr,0,R(.5,1.2),0,R(.7,1.1),.8,2,0x1a0c46,0x070218,.35,0,-.3,1,rnd()*TAU,.5,0,0)}}
-function stormEnd(q){if(q.fx){gs.remove(q.fx);VM.delete(q.fx);q.fx.material.dispose();q.fx=null}
- smoke(q.x,.5,q.z,0x120a38,N(8),2,1.4,q.r*.4,.5);ring(q.x,q.z,q.r*.9,q.r*1.15,.5,0x6ab8ff,.6,.1)}
+ EP(0,TILE.ring,x,.07,z,0,0,0,L,sc*2,sc*2,P.tr,P.tr,.3*f,.3*f,0,0,0,0,0,2);
+ if(rnd()<dt*16*f){const a=rnd()*TAU,rr=r*Math.sqrt(rnd())*.95;E(1,TILE.smoke,x+Math.cos(a)*rr,.2,z+Math.sin(a)*rr,-Math.sin(a)*.5,R(.4,.9),Math.cos(a)*.5,R(1.2,1.9),.9,2.4,P.k0,P.k1,.5*f,0,-.2,.8,rnd()*TAU,R(-.5,.5),0,0)}   /* 黒い煙 */
+ if(rnd()<dt*18*f){const a=rnd()*TAU,rr=r*R(.2,.98);E(0,TILE.dot,x+Math.cos(a)*rr,.15+R(0,.6),z+Math.sin(a)*rr,-Math.sin(a)*1.4,R(.2,.8),Math.cos(a)*1.4,R(.7,1.2),.12,.02,P.d0,P.d1,.9,0,-.5,.3,0,0,0,0)}   /* 青い光の粒 */
+ if(rnd()<dt*5*f){const a=rnd()*TAU,rr=r*Math.sqrt(rnd())*.9;spk(x+Math.cos(a)*rr,R(.3,1.1),z+Math.sin(a)*rr,R(.25,.45),P.st[(rnd()*4)|0],R(.6,1.1),R(-.3,.3),R(.3,.9),R(-.3,.3))}   /* 星 */
+ if(rnd()<dt*7*f){const a=rnd()*TAU;E(0,TILE.ring,x+Math.cos(a)*r*.95,.2,z+Math.sin(a)*r*.95,-Math.sin(a)*1.2,R(.5,1.6),Math.cos(a)*1.2,R(.5,.9),.12,.24,P.c0,P.c1,.9,0,2,.6,rnd()*TAU,R(-4,4),0,0)}   /* 鎖のかけら */
+ if(q.t<.9&&rnd()<dt*30){const a=rnd()*TAU,rr=r*Math.sqrt(rnd());E(1,TILE.smoke,x+Math.cos(a)*rr,.3,z+Math.sin(a)*rr,0,R(.5,1.2),0,R(.7,1.1),.8,2,P.k0,P.k1,.35,0,-.3,1,rnd()*TAU,.5,0,0)}}
+function stormEnd(q){const P=q.o&&q.o.team?SPR:SPB;if(q.fx){gs.remove(q.fx);VM.delete(q.fx);q.fx.material.dispose();q.fx=null}
+ smoke(q.x,.5,q.z,P.sm,N(8),2,1.4,q.r*.4,.5);ring(q.x,q.z,q.r*.9,q.r*1.15,.5,P.tr,.6,.1)}
 /* =====================================================================
    スナネム：通常攻撃「ジャリ投げ」＝ 影の獣の群れ(黒い煙・青く光る目・青い鎖・星くず)
    ・扇状の7発のうち、SN_V に書いた番号の弾が「影の獣」(大きな黒い煙のかたまり。ギザギザの冠と、青く光るひし形の目)
@@ -918,19 +931,19 @@ function snEnd(b,kind){const x=b.x,z=b.z,y=b.m.position.y,hs=b._hs||.4,bst=b.bv>
  for(let i=0,n=N(bst?4:2);i<n;i++)E(3,snP(),x+R(-.2,.2),y+R(-.1,.2),z+R(-.2,.2),R(-.5,.5)+b.vx*.08,R(.2,.8),R(-.5,.5)+b.vz*.08,R(.4,.6),hs*.6,hs*1.4,0xffffff,0xffffff,.9,0,0,1.5,rnd()*TAU,R(-2,2),0,0);
  for(let i=0,n=N(bst?5:2);i<n;i++){const a=rnd()*TAU,s=R(.8,2.6),c=STC[(rnd()*4)|0];E(0,TILE.star,x,y,z,Math.cos(a)*s,R(.3,1.6),Math.sin(a)*s,R(.35,.6),R(.16,.28),.05,c,c,1,0,2,1.3,rnd()*TAU,R(-5,5),0,0)}}
 /* スナネムの弾：通常=影の獣(上の snFx) / 必殺=黒い夢の玉(紫の光・青い鎖のかけら) */
-function sandFx(b,dt,L){const x=b.x,z=b.z,y=b.m.position.y;
+function sandFx(b,dt,L){const x=b.x,z=b.z,y=b.m.position.y,P=b.o&&b.o.team?SPR:SPB;
  if(b.vk=='pebble'){snFx(b,dt,L);return}
  EP(1,TILE.blot,x,.05,z,0,0,0,L,1,1,0x000000,0x000000,.28,.28,0,0,0,0,0,2);
- EP(0,TILE.glow,x,y,z,0,0,0,L,3,3,0x5a3cff,0x5a3cff,.55,.55);
- EP(0,TILE.glow,x,y,z,0,0,0,L,1.4,1.4,0xbfd8ff,0xbfd8ff,.35,.35);
+ EP(0,TILE.glow,x,y,z,0,0,0,L,3,3,P.og,P.og,.55,.55);
+ EP(0,TILE.glow,x,y,z,0,0,0,L,1.4,1.4,P.og2,P.og2,.35,.35);
  if(b.ta>.03){b.ta=0;const a=rnd()*TAU,d=R(.2,.55);
-  E(1,TILE.smoke,x,y,z,R(-.3,.3),R(0,.4),R(-.3,.3),R(.5,.8),.5,1.3,0x1a0c46,0x070218,.5,0,0,1.2,rnd()*TAU,1,0,0);
-  E(0,TILE.ring,x+Math.cos(a)*d,y+R(-.2,.2),z+Math.sin(a)*d,R(-.5,.5),R(-.2,.5),R(-.5,.5),R(.35,.55),.12,.22,0xcfeaff,0x3a8cff,.9,0,0,.5,rnd()*TAU,R(-5,5),0,0);
-  if(rnd()<.5)spk(x+R(-.4,.4),y+R(-.3,.3),z+R(-.4,.4),R(.18,.3),STC[(rnd()*4)|0],R(.4,.7),R(-.4,.4),R(.2,.6),R(-.4,.4))}}
+  E(1,TILE.smoke,x,y,z,R(-.3,.3),R(0,.4),R(-.3,.3),R(.5,.8),.5,1.3,P.k0,P.k1,.5,0,0,1.2,rnd()*TAU,1,0,0);
+  E(0,TILE.ring,x+Math.cos(a)*d,y+R(-.2,.2),z+Math.sin(a)*d,R(-.5,.5),R(-.2,.5),R(-.5,.5),R(.35,.55),.12,.22,P.c0,P.c1,.9,0,0,.5,rnd()*TAU,R(-5,5),0,0);
+  if(rnd()<.5)spk(x+R(-.4,.4),y+R(-.3,.3),z+R(-.4,.4),R(.18,.3),P.st[(rnd()*4)|0],R(.4,.7),R(-.4,.4),R(.2,.6),R(-.4,.4))}}
 
 /* ---------- 爆発 ---------- */
 function explode(b,Rd){const o=b.o,id=o&&o.c?o.c.id:-1,big=!!b.big,teal=id===3,hot=teal?0xffffff:0xffeaa0,mid=teal?0x4ff0e0:0xff8a1a,dk=teal?0x0a5a66:0x5a1408,X=b.x,Z=b.z,r=Rd;
- if(id===18&&!big){shiriBurst(X,Z,r);return}   /* シリウスのスターボムは青い爆発 */
+ if(id===18&&!big){shiriBurst(X,Z,r,!!(o&&o.team));return}   /* シリウスのスターボムは青い爆発 */
  flash(X,Z,teal?0x60fff0:0xff9a40,big?6:3.4);
  E(0,TILE.flare,X,.9,Z,0,0,0,.3,r*1.6,r*4,0xffffff,hot,1,0,0,0,rnd()*TAU,0,0,0);
  E(0,TILE.glow,X,.8,Z,0,0,0,.45,r*1.5,r*3.6,hot,mid,.9,0,0,0,0,0,0,0);
@@ -981,6 +994,119 @@ function bolt(p,q){const a=[p.x,1.05,p.z],b=[q.x,1.05,q.z],d=Math.hypot(b[0]-a[0
  E(0,TILE.flare,a[0],a[1],a[2],0,0,0,.22,1.6,.4,0xffffff,0x4ac8ff,1,0,0,0,rnd()*TAU,0,0,0);flash(q.x,q.z,0x8ae6ff,2.2)}
 function zapHit(x,z){E(0,TILE.flare,x,1,z,0,0,0,.25,2.2,.6,0xffffff,0x6ad0ff,1,0,0,0,rnd()*TAU,0,0,0);ring(x,z,.2,1.7,.3,0x8ae6ff,.9);sparks(x,1,z,0x9aeaff,12,8,5,.07);
  for(let i=0;i<N(3);i++){const a=rnd()*TAU;E(0,TILE.streak,x,.3,z,Math.cos(a)*1.3,.8,Math.sin(a)*1.3,.14,.1,.06,0xffffff,0x6ad0ff,1,0,0,0,0,0,0,1)}}
+
+/* ---------- サンダーフロッグ：高画質の電撃 ----------
+   本家の見た目：①白い芯＋水色の光＋紫のにじみの太いギザギザ電撃 ②電撃の上の楕円の光る玉 ③青むらさきにやわらかく光る三角形の面(ふちほど明るい)
+   ④カエルや頂点のまわりにひろがる電気のひび割れ ⑤足もとから放射状に飛ぶ黄色〜オレンジの火花
+   ※粒子は加算レイヤー(LA)に出す。1回の電撃は 約40〜60粒子。長い電撃を毎フレーム出さない(0.05秒おき以上) */
+let FRE=0;   /* 1＝いま描くサンダーフロッグの電気は「敵」のもの(赤)。呼ぶ前に VFX.fe(持ち主) でセットする */
+const FRCB={pu:0x7a5cff,pu2:0x4a3cff,cy:0x58dcff,cy2:0x2a8cff,wh:0xffffff,ice:0xd8f2ff},   /* 味方・自分(青むらさき) */
+ FRCR={pu:0xc02030,pu2:0x801020,cy:0xff6a4a,cy2:0xd02a2a,wh:0xffffff,ice:0xffe4dc},   /* 敵(赤) */
+ FRC={};for(const k in FRCB)Object.defineProperty(FRC,k,{get:()=>FRE?FRCR[k]:FRCB[k]});
+/* 青い色→赤い色(敵のときだけ)。R←B / G←Rとgを少し / B←Rを少し */
+const fc=c=>{if(!FRE)return c;const r=c>>16&255,g=c>>8&255,b=c&255;return(b<<16)|(Math.min(255,Math.round(r*.5+g*.15))<<8)|Math.min(255,Math.round(r*.35+g*.08))};
+/* 白い芯＋水色＋紫のギザギザ電撃を p→q へ。p,q={x,z,y?}。o:{y,w=太さの倍率,life,jit=ブレ幅,br=枝の数,fl=光る玉の出やすさ}  */
+function fbolt(p,q,o){o=o||{};const w=o.w||1,life=o.life||.16,y0=o.y==null?.5:o.y,py=p.y==null?y0:p.y,qy=q.y==null?y0:q.y,
+ dx=q.x-p.x,dy=qy-py,dz=q.z-p.z,d=Math.hypot(dx,dy,dz)||.01,ux=dx/d,uy=dy/d,uz=dz/d;
+ let hx=0,hy=1;if(Math.abs(uy)>.9){hx=1;hy=0}
+ let n1x=uy*0-uz*hy,n1y=uz*hx-ux*0,n1z=ux*hy-uy*hx;const nl=Math.hypot(n1x,n1y,n1z)||1;n1x/=nl;n1y/=nl;n1z/=nl;
+ const n2x=uy*n1z-uz*n1y,n2y=uz*n1x-ux*n1z,n2z=ux*n1y-uy*n1x;   /* 進行方向に垂直な2本の軸(ブレ用) */
+ const n=Math.max(4,Math.min(26,Math.round(d*1.2)+2)),jit=(o.jit==null?.38:o.jit)*Math.min(1.25,.55+d*.1),pts=[];
+ for(let i=0;i<=n;i++){const k=i/n,e=i===0||i===n?0:1,j1=R(-1,1)*jit*e,j2=R(-1,1)*jit*.45*e;
+  pts.push([p.x+dx*k+n1x*j1+n2x*j2,py+dy*k+n1y*j1+n2y*j2,p.z+dz*k+n1z*j1+n2z*j2])}
+ for(let i=0;i<n;i++){const A=pts[i],B=pts[i+1],vx=B[0]-A[0],vy=B[1]-A[1],vz=B[2]-A[2];
+  E(0,TILE.streak,A[0],A[1],A[2],vx,vy,vz,life*1.25,1.3*w,1*w,FRC.pu,FRC.pu2,.5,0,0,0,0,0,0,1);       /* むらさきのにじみ */
+  E(0,TILE.streak,A[0],A[1],A[2],vx,vy,vz,life*1.1,.5*w,.42*w,FRC.cy,FRC.cy2,.8,0,0,0,0,0,0,1);      /* 水色の光 */
+  E(0,TILE.streak,A[0],A[1],A[2],vx,vy,vz,life,.2*w,.14*w,FRC.wh,FRC.ice,1,0,0,0,0,0,0,1)}           /* 白い芯 */
+ const fl=o.fl==null?.5:o.fl;
+ for(let i=1;i<n;i++){const A=pts[i];if(rnd()<fl){   /* 電撃の上の楕円の光る玉 */
+   E(0,TILE.streak,A[0],A[1],A[2],ux*.5,uy*.5,uz*.5,life*1.15,.8*w,1.4*w,fc(0x9ae0ff),fc(0x6a7cff),.5,0,0,0,0,0,0,1);
+   if(rnd()<.5)E(0,TILE.flare,A[0],A[1],A[2],0,0,0,life*1.1,.45*w,.9*w,FRC.wh,fc(0x9ae6ff),1,0,0,0,rnd()*TAU,0,0,0)}
+  if(Q>.7&&rnd()<.3)E(0,TILE.dot,A[0],A[1],A[2],R(-2,2),R(0,2.4),R(-2,2),R(.18,.34),.11*w,.02,0xffffff,fc(0x8ae6ff),1,0,8,1,0,0,0,0)}
+ if(o.ends!==false){E(0,TILE.flare,p.x,py,p.z,0,0,0,life*1.2,1.5*w,.5*w,FRC.wh,fc(0x6ad8ff),1,0,0,0,rnd()*TAU,0,0,0);E(0,TILE.flare,q.x,qy,q.z,0,0,0,life*1.2,1.5*w,.5*w,FRC.wh,fc(0x6ad8ff),1,0,0,0,rnd()*TAU,0,0,0)}
+ const br=Q<.7?0:o.br==null?Math.min(3,Math.round(n/4)):o.br;   /* 枝分かれ */
+ for(let b=0;b<br;b++){const A=pts[1+(rnd()*(n-1)|0)],bl=R(.5,1.3)*Math.min(1.4,.6+w*.5),s1=rnd()<.5?-1:1,
+   ex=A[0]+(ux*.6+n1x*.8*s1)*bl+n2x*R(-.5,.5)*bl,ey=A[1]+(uy*.6+n1y*.8*s1)*bl+n2y*R(-.5,.5)*bl,ez=A[2]+(uz*.6+n1z*.8*s1)*bl+n2z*R(-.5,.5)*bl;
+  fbolt({x:A[0],y:A[1],z:A[2]},{x:ex,y:Math.max(.05,ey),z:ez},{w:w*.45,life:life*.8,jit:.12,br:0,fl:.1,ends:false})}}
+/* 足もと・頂点の火花：黄色〜オレンジの筋が放射状に飛ぶ */
+function fspark(x,z,n,sp,y){n=N(n||10);for(let i=0;i<n;i++){const a=rnd()*TAU,s=R(.45,1)*(sp||6);
+ E(0,TILE.streak,x,y==null?.12:y,z,Math.cos(a)*s,R(.8,3.2),Math.sin(a)*s,R(.22,.42),.1,.03,0xfff0a0,0xff7a1a,1,0,11,.8,0,0,.08,0)}}
+/* 頂点・カエルのまわりの電気：大きな光＋十字の光＋ひび割れ＋地面の輪＋足もとの火花 */
+function fnode(x,z,s,y){s=s||1;const h=y==null?.55:y;   /* y＝光る高さ(避雷針のてっぺんなど。省略は.55) */
+ E(0,TILE.glow,x,h,z,0,0,0,.3,1.1*s,3*s,fc(0xbfe8ff),FRC.pu,.6,0,0,0,0,0,0,0);
+ E(0,TILE.flare,x,h+.05,z,0,0,0,.26,2.2*s,.8*s,fc(0xdff6ff),fc(0x6ad8ff),.85,0,0,0,rnd()*TAU,R(-4,4),0,0);
+ for(let i=0,k=N(4);i<k;i++){const a=rnd()*TAU,r=R(.7,1.3)*s;fbolt({x,z,y:h},{x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,y:R(.1,Math.max(1.1,h))},{w:.5,life:.2,br:0,fl:0,jit:.2,ends:false})}   /* 電気のクモの巣 */
+ E(0,TILE.crack,x,.05,z,0,0,0,.42,1.4*s,2.6*s,fc(0xbfe8ff),fc(0x6a6cff),.45,0,0,0,rnd()*TAU,R(-2,2),0,2);
+ ring(x,z,.2*s,1.7*s,.32,fc(0x8ab0ff),.7);fspark(x,z,10,6.5)}
+/* 光る三角形の面：ふちほど明るい青むらさき。set(a,b,c)で頂点を動かせる / a(v)=濃さ / t(v)=ちらつき時間 / free()=片づけ */
+const TRVS=`attribute vec3 bc;varying vec3 vB;void main(){vB=bc;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const TRFS=`uniform float uA,uT,uR;varying vec3 vB;
+float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){float e=min(min(vB.x,vB.y),vB.z);
+ float ed=exp(-e*3.2),ed2=exp(-e*11.);
+ vec2 q=vB.xy*2.2+vec2(uT*3.,-uT*2.);float nz=hh(floor(q))*.5+hh(floor(q*2.+7.))*.5;
+ float fl=.84+.16*sin(uT*38.+vB.x*5.)*nz;
+ vec3 inner=mix(vec3(.5,.26,1.),vec3(1.,.2,.18),uR)*(.55+.45*(1.-smoothstep(0.,1.4,e))),mid=mix(vec3(.3,.78,1.),vec3(1.,.42,.3),uR);
+ vec3 c=inner*1.1+mid*ed*1.1+vec3(1.)*ed2*1.1;
+ gl_FragColor=vec4(c*fl,uA*(.62+.38*ed));}`;
+function ftriMk(y,al){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));g.setAttribute('bc',new T.BufferAttribute(new Float32Array(9),3));
+ const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{uA:{value:al==null?1:al},uT:{value:0},uR:{value:FRE?1:0}},vertexShader:TRVS,fragmentShader:TRFS,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));
+ m.frustumCulled=false;m.renderOrder=3;
+ const o={m,y:y==null?.07:y,
+  set(a,b,c){const p=g.attributes.position,k=g.attributes.bc,Y=o.y;p.setXYZ(0,a.x,Y,a.z);p.setXYZ(1,b.x,Y,b.z);p.setXYZ(2,c.x,Y,c.z);p.needsUpdate=true;
+   const ar=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z)),la=Math.hypot(c.x-b.x,c.z-b.z)||1,lb=Math.hypot(a.x-c.x,a.z-c.z)||1,lc=Math.hypot(b.x-a.x,b.z-a.z)||1;   /* 頂点→向かいの辺までの高さ。補間すると「辺までの距離」になる */
+   k.setXYZ(0,ar/la,0,0);k.setXYZ(1,0,ar/lb,0);k.setXYZ(2,0,0,ar/lc);k.needsUpdate=true;return o},
+  a(v){m.material.uniforms.uA.value=v},t(v){m.material.uniforms.uT.value=v},
+  free(){if(m.parent)m.parent.remove(m);g.dispose();m.material.dispose()}};
+ gs.add(m);return o}
+/* 三角形に電撃が走った瞬間：3辺の太い電撃＋3頂点の光＋中央の光 */
+function ftri(a,b,c){const P=[a,b,c];
+ for(let i=0;i<3;i++){fbolt(P[i],P[(i+1)%3],{y:.4,w:1.5,life:.22,jit:.45});fnode(P[i].x,P[i].z,1,P[i].y)}
+ const cx=(a.x+b.x+c.x)/3,cz=(a.z+b.z+c.z)/3;
+ E(0,TILE.glow,cx,.3,cz,0,0,0,.45,2,5.5,fc(0x9a8cff),FRC.pu2,.4,0,0,0,0,0,0,0);flash(cx,cz,fc(0x9a8cff),3.4)}
+/* 三角形のあいだ、パチパチ走り直す電撃(軽め) */
+function ftriPulse(a,b,c){const P=[a,b,c];for(let i=0;i<3;i++)fbolt(P[i],P[(i+1)%3],{y:.4,w:1.15,life:.12,jit:.4,br:1,ends:false})}
+/* カエルが着地：地面にひろがる衝撃・ひび割れ・放射状の電撃・火花 */
+function fland(x,z,r){
+ ring(x,z,.2,r*1.15,.34,fc(0x8af0ff),.95);ring(x,z,.1,r*.8,.45,fc(0x9a7cff),.7);
+ E(0,TILE.crack,x,.05,z,0,0,0,.45,r*1.4,r*2.6,fc(0xbfe8ff),fc(0x6a8cff),.5,0,0,0,rnd()*TAU,0,0,2);
+ E(0,TILE.glow,x,.4,z,0,0,0,.3,r*.8,r*2.2,fc(0xbfe8ff),FRC.pu,.55,0,0,0,0,0,0,0);
+ E(0,TILE.flare,x,.5,z,0,0,0,.24,r*1.8,r*.7,fc(0xdff6ff),fc(0x6ad8ff),.85,0,0,0,rnd()*TAU,0,0,0);
+ const k=N(4);for(let i=0;i<k;i++){const a=i/k*TAU+rnd()*.6;fbolt({x,z},{x:x+Math.cos(a)*r*.95,z:z+Math.sin(a)*r*.95},{y:.3,w:.75,life:.14,br:0,fl:.3,ends:false})}
+ fspark(x,z,8,5);flash(x,z,fc(0x8ae6ff),2.2)}
+/* 敵に当たった：光＋ひび割れ＋体のまわりの小さな電撃＋火花 */
+function fhit(x,z){
+ E(0,TILE.flare,x,1,z,0,0,0,.26,2.4,.7,FRC.wh,fc(0x7ad8ff),1,0,0,0,rnd()*TAU,R(-3,3),0,0);
+ E(0,TILE.glow,x,.9,z,0,0,0,.3,.6,2,fc(0xaee0ff),FRC.pu,.6,0,0,0,0,0,0,0);
+ for(let i=0,k=N(3);i<k;i++){const a=rnd()*TAU;fbolt({x,z,y:.15},{x:x+Math.cos(a)*.9,z:z+Math.sin(a)*.9,y:R(.6,1.4)},{w:.55,life:.12,br:0,fl:0,ends:false})}
+ fspark(x,z,6,5,.5)}
+/* 待っているカエル・ためのあいだ：まわりをパチパチ走る小さな電気(0.05〜0.15秒おきに呼ぶ) */
+function fzap(x,z,h){h=h==null?.35:h;const a=rnd()*TAU,r=R(.5,.95);   /* h＝電気が出る高さ(避雷針のてっぺん＝.95)。そこから斜め下へ走る */
+ fbolt({x,z,y:h},{x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,y:R(.05,h*.8)},{w:.5,life:.1,br:0,fl:.2,jit:.15,ends:false});
+ E(0,TILE.glow,x,h,z,0,0,0,.12,.6,1.1,fc(0xbff2ff),FRC.pu,.55,0,0,0,0,0,0,0)}
+/* 杭を打った：衝撃の輪・ひび割れ・火花 */
+function fstake(x,z){ring(x,z,.2,1.3,.3,fc(0x8af0ff),.9);
+ E(0,TILE.crack,x,.05,z,0,0,0,.4,1,2.4,fc(0xbfe8ff),fc(0x6a8cff),.5,0,0,0,rnd()*TAU,0,0,2);
+ E(0,TILE.flare,x,.8,z,0,0,0,.25,2,.6,FRC.wh,fc(0x6ad8ff),1,0,0,0,rnd()*TAU,0,0,0);
+ fspark(x,z,8,5);smoke(x,.1,z,0x8a8a98,3,.8,.6,1.2,.35)}
+/* 杭のてっぺん：毎フレーム呼ぶ。小さく脈打つ光(p=0〜1の強さ) */
+function fcap(x,z,p){EP(0,TILE.glow,x,1.1,z,0,0,0,.07,.9+p*.6,1.1+p*.8,fc(0xbff2ff),FRC.pu,.7,.5,0,0,0,0,0,0);
+ EP(0,TILE.flare,x,1.1,z,0,0,0,.07,.8+p*1.2,.9+p*1.2,FRC.wh,fc(0x7ad8ff),.9,.5,0,0,rnd()*TAU,0,0,0)}
+/* 杭と杭のあいだを走る薄い電気(0.15秒おき) */
+function fidle(a,b){fbolt({x:a.x,z:a.z,y:.9},{x:b.x,z:b.z,y:.9},{w:.4,life:.1,jit:.22,br:0,fl:.1,ends:false})}
+/* 杭から杭へ走る電撃の「頭」：毎フレーム呼ぶ。大きな光の玉 */
+function fhead(x,z){EP(0,TILE.glow,x,.8,z,0,0,0,.07,.9,1.3,fc(0xbfe8ff),FRC.pu,.55,0,0,0,0,0,0,0,0);
+ EP(0,TILE.flare,x,.8,z,0,0,0,.07,1.5,2.1,fc(0xdff6ff),fc(0x9ae6ff),.8,0,0,0,rnd()*TAU,0,0,0)}
+/* 最後の杭に届いて大爆発：天に昇る電撃・地面のひび割れ・二重の衝撃波・放射状の電撃・火花・光のドーム */
+function fboom(x,z,r){
+ ring(x,z,.3,r,.42,fc(0x8af0ff),1);ring(x,z,.2,r*1.25,.6,fc(0x9a7cff),.75);
+ E(0,TILE.crack,x,.05,z,0,0,0,.6,r*1.5,r*3,fc(0xbfe8ff),fc(0x6a8cff),.5,0,0,0,rnd()*TAU,.6,0,2);
+ E(0,TILE.glow,x,.8,z,0,0,0,.5,r*1,r*2.3,fc(0xbfe8ff),FRC.pu2,.5,0,0,0,0,0,0,0);
+ E(0,TILE.flare,x,.9,z,0,0,0,.35,r*2.6,r*.9,fc(0xdff6ff),fc(0x6ad8ff),.8,0,0,0,rnd()*TAU,0,0,0);
+ fbolt({x,z,y:0},{x,z,y:3.6},{w:1.6,life:.34,jit:.3,br:2,fl:.5});
+ const k=N(4);for(let i=0;i<k;i++){const a=i/k*TAU+rnd()*.7;fbolt({x,z},{x:x+Math.cos(a)*r*.9,z:z+Math.sin(a)*r*.9},{y:.3,w:1,life:.2,jit:.3,br:0,fl:.3,ends:false})}
+ fspark(x,z,16,8);scorch(x,z,r*.55,fc(0x0a1030),3.5,.4)}
 
 /* ---------- ジャンプ(ボディプレス/ポピンズ) ---------- */
 function leapStart(u,s){const p=pal(u.c.id);E(0,TILE.flare,u.x,.5,u.z,0,0,0,.25,1,2.5,0xffffff,p.c,1,0,0,0,0,0,0,0);ring(u.x,u.z,.2,1.8,.35,p.c,.8);smoke(u.x,.2,u.z,u.c.id==3?0x4a9a90:0x8a7a68,6,.9,.8,2.2,.45);sparks(u.x,.3,u.z,p.h,12,7,3,.07)}
@@ -1082,4 +1208,28 @@ function update(dt){fr++;lt+=dt;if(!LA)return;LA.update(dt);LN.update(dt);LC.upd
  if(light){let i=light.userData.i||0;light.intensity=i*.45*(lowEnd?.7:1);light.userData.i=Math.max(0,i-dt*9)}}
 function init(scene,camera){gs=scene;cam=camera;const t=atlas();LA=new Layer(Math.round(2600*Q),true,t,31);LN=new Layer(Math.round(900*Q),false,t,30);LC=new Layer(Math.round(620*Q),false,catlas(),32,1);LB=new Layer(Math.round(520*Q),false,beastAtlas(),30.5,1);LG=new Layer(Math.round(260*Q),false,galeAtlas(),30.6,1);gs.add(LN.mesh,LA.mesh,LC.mesh,LB.mesh,LG.mesh);   /* LG=30.6：ゲイル必殺技の金の星・ぷっくり星 */   /* LB=30.5：通常(30)の上・加算(31)の下 */
  light=new T.PointLight(0xffa050,0,11,2);light.position.set(0,1.6,0);light.userData.i=0;gs.add(light)}
-return{init,update,reset,burst,sparks,flash,ring,muzzle,bInit,bTick,bHit,bEnd,explode,nova,charge,bolt,zapHit,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,bhBoom,stormEnd,stunTick,stunHit,TILE}})();
+/* ---------- スキンごとの通常攻撃の色 ----------
+   models.js の GSK のスキン1件に "fx" を足すと、そのスキンで撃つ「通常攻撃」のエフェクト全体の色が変わる(必殺技は元の色のまま)。
+     例  {"m":"2s1","n":"光るゴウエモン","fx":"#ff66cc"}   ← 好きな色(#rrggbb)。モデルconverter.html のスキン一覧の色ボタンでも設定できる
+         {"m":"2s2","n":"ミドエモン","fx":120}               ← 数字＝色相をその角度ぶん回す(度)
+   しくみ：そのキャラの通常攻撃の元の色 → fx の色になるように、エフェクトの粒子すべての色相を同じだけ回す(白・灰色は変わらない)。
+   敵(team≠0)は今までどおり(赤いエフェクトのキャラは赤のまま)。 */
+const hueOf=c=>{const r=(c>>16&255)/255,g=(c>>8&255)/255,b=(c&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<.02)return null;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return h*PI/3};
+function skinHue(u){
+ if(!u||!u.c||(u.team&&!u.isP))return 0;   /* 敵は変えない。自分(isP)は、ソロのマルチ(チーム番号が0でない)でも変える */
+ const mid=u.mid;if(u._fxk===mid&&u._fxg===u.c.id)return u._fxh;
+ let h=0;
+ try{
+  const L=typeof GSK=='object'&&GSK?GSK[u.c.id]:null,e=Array.isArray(L)?L.find(k=>k&&String(k.m)===String(mid)):null,fx=e?e.fx:null;
+  if(typeof fx=='number'&&isFinite(fx))h=fx*PI/180;
+  else if(typeof fx=='string'&&/^#?[0-9a-f]{6}$/i.test(fx.trim())){
+   const tg=hueOf(parseInt(fx.trim().replace('#',''),16)),bs=hueOf(pal2(u.c.id,false,u).c);
+   if(tg!=null)h=tg-(bs==null?0:bs)}
+ }catch(err){}
+ u._fxk=mid;u._fxg=u.c.id;u._fxh=h;return h}
+const hwrap=(fn,pick)=>function(){const pv=CURH;CURH=pick.apply(null,arguments)||0;try{return fn.apply(null,arguments)}finally{CURH=pv}};
+const hB=b=>b&&b.o&&!b.isS?skinHue(b.o):0,   /* 弾(b.o＝撃った人)。必殺技(isS)は変えない */
+      hU=(u,a,s)=>(u&&s&&isU(u,s)&&!s.tb)?0:skinHue(u),   /* muzzle / bInit */
+      muzzleH=hwrap(muzzle,(u,a,s)=>hU(u,a,s)),bInitH=hwrap(bInit,(b,u,s)=>hU(u,0,s)),
+      bTickH=hwrap(bTick,hB),bHitH=hwrap(bHit,hB),bEndH=hwrap(bEnd,hB),explodeH=hwrap(explode,hB);
+return{fe(u){FRE=u&&u.team?1:0},init,update,reset,burst,sparks,flash,ring,muzzle:muzzleH,bInit:bInitH,bTick:bTickH,bHit:bHitH,bEnd:bEndH,explode:explodeH,nova,charge,bolt,zapHit,fbolt,fspark,fnode,ftriMk,ftri,ftriPulse,fland,fhit,fzap,fstake,fcap,fidle,fhead,fboom,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,bhBoom,stormEnd,stunTick,stunHit,TILE}})();

@@ -24,6 +24,7 @@ button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(
 #slots .sl{position:relative;padding:8px 10px;border-radius:12px;background:var(--pn);border:2px solid var(--bd);cursor:pointer}
 #slots .sl b{display:block}#slots .sl small{color:#c8b8ff;font-size:11px}
 #slots .sl.has{border-color:#6aa6ff}#slots .sl.new{border-color:var(--ok)}#slots .sl.cur{box-shadow:0 0 0 3px var(--gold)}
+#slots .fxr{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:11px;color:#c8b8ff}#slots .fxr input{width:34px;height:22px;padding:0;border:0;background:none;vertical-align:middle}#slots .fxr u{font-style:normal;text-decoration:none;padding:1px 10px;border-radius:8px;background:#0008;color:#9fd8ff}
 #slots .bt{display:flex;gap:6px;margin-top:5px}#slots .bt u,#slots .bt i{font-style:normal;text-decoration:none;padding:1px 10px;border-radius:8px;background:#0008;font-size:11px}#slots .bt u{color:#9fd8ff}#slots .bt i{color:#ffb3b3}
 .sh{margin-top:16px;font-weight:800}.sh small{color:var(--gold);margin-left:8px;font-weight:600}.mut{color:#c8b8ff;font-size:12px}
 #reg{grid-column:1/-1;background:linear-gradient(#7dff8a,#25c24a);color:#06280f;border:2px solid #0b5a1f;font-weight:800;font-size:15px}
@@ -213,8 +214,12 @@ function renderSlots(){const el=$('#slots');
  if(!S.chars){el.innerHTML='<span class="mut">ゲームの script.js と models.js を入れると、ここにキャラ一覧が出ます（セイリュウの変身後モデルは「セイリュウ（変身後）」に登録）</span>';return}
  const tgt=$('#slot').value,lab={game:'変換モデル（ゲーム内）',new:'登録済み（未出力）',out:'出力済み'};
  el.innerHTML=S.chars.map(m=>{const s=S.slots[m.id];
-  return `<div class="sl ${s?(s.src=='new'?'new':'has'):''} ${m.id==tgt?'cur':''}" data-id="${m.id}"><b>${m.n}</b><small>${s?(s.from!=null?'🎨 テクスチャのみ／':'')+lab[s.src]:(m.skin?'未登録（通常モデル表示）':'内蔵モデル')}</small>${s||m.skin?`<span class="bt">${s?`<u data-r="${m.id}">呼出</u><i data-x="${m.id}">✕</i>`:''}${m.skin?`<u data-rn="${m.id}">名前</u><i data-ds="${m.id}">削除</i>`:''}</span>`:''}</div>`}).join('')}
+  return `<div class="sl ${s?(s.src=='new'?'new':'has'):''} ${m.id==tgt?'cur':''}" data-id="${m.id}"><b>${m.n}</b><small>${s?(s.from!=null?'🎨 テクスチャのみ／':'')+lab[s.src]:(m.skin?'未登録（通常モデル表示）':'内蔵モデル')}</small>${s||m.skin?`<span class="bt">${s?`<u data-r="${m.id}">呼出</u><i data-x="${m.id}">✕</i>`:''}${m.skin?`<u data-rn="${m.id}">名前</u><i data-ds="${m.id}">削除</i>`:''}</span>`:''}${m.skin?fxRow(m.id):''}</div>`}).join('')}
+/* スキンごとの通常攻撃のエフェクトの色（GSK の fx に保存。必殺技・敵の赤いエフェクトは変わらない） */
+const fxOf=id=>{const L=S.skins[charOf(id)],k=L&&L.find(k=>k.m==id);return k&&typeof k.fx=='string'?k.fx:''};
+const fxRow=id=>{const f=fxOf(id);return `<span class="fxr"><label>通常攻撃の色 <input type="color" data-fxc="${id}" value="${f||'#ffffff'}"></label><small>${f?f:'元の色のまま'}</small>${f?`<u data-fxx="${id}">元に戻す</u>`:''}</span>`};
 $('#slots').onclick=e=>{const x=e.target.dataset.x,r=e.target.dataset.r,rn=e.target.dataset.rn,ds=e.target.dataset.ds;
+ if(e.target.closest('.fxr')){const fx=e.target.dataset.fxx;if(fx!=null){const L=S.skins[charOf(fx)],k=L&&L.find(k=>k.m==fx);if(k){delete k.fx;renderSlots();updateDl();log('「'+slotName(fx)+'」の通常攻撃の色を元に戻しました（出力すると反映）')}}return}
  if(rn!=null){const L=S.skins[charOf(rn)],k=L&&L.find(k=>k.m==rn);if(!k)return;const nm=prompt('スキンの名前',k.n);if(nm==null)return;k.n=nm.trim()||k.n;mergeChars();fillSel();$('#slot').value=rn;renderSlots();updateReg();return}
  if(ds!=null){const cid=charOf(ds),L=S.skins[cid]||[],k=L.find(k=>k.m==ds);if(!k||!confirm('スキン「'+k.n+'」を削除します（登録したモデルも消えます。出力すると反映）'))return;
   S.skins[cid]=L.filter(q=>q.m!=ds);if(!S.skins[cid].length)delete S.skins[cid];delete S.slots[ds];mergeChars();fillSel();$('#slot').value=cid;renderSlots();updateReg();updateDl();log('スキンを削除しました（出力すると反映）');return}
@@ -244,6 +249,7 @@ function regTex(){const id=$('#slot').value,m=S.chars&&S.chars.find(x=>x.id==id)
  S.slots[id]={from:m.skin,png:S.png,cfg:null,src:'new'};S.dirty=false;S.geo=S.anim=S.png=null;sig='';if(holder){sc3.remove(holder);holder=rig=null}
  refresh();log('「'+slotName(id)+'」を「'+slotName(m.skin)+'」と同じモデル・アニメでテクスチャだけ差し替えるスキンとして登録しました（登録中 '+Object.keys(S.slots).length+'体）')}
 function updateReg(){updateTex();const cn=$('#slot').value!==''&&S.chars?$('#slot').value:'X';$('#chn').textContent=cn;$('#snap').textContent='📷 写真を撮って ch'+cn+'.png を保存';$('#reg').disabled=!(S.geo&&S.anim&&S.png&&$('#slot').value!=='');$('#reg').textContent='✔ このモデルを「'+($('#slot').value!==''&&S.chars?slotName($('#slot').value):'選んだキャラ')+'」に登録'}
+$('#slots').onchange=e=>{const id=e.target.dataset&&e.target.dataset.fxc;if(id==null)return;const L=S.skins[charOf(id)],k=L&&L.find(k=>k.m==id);if(!k)return;k.fx=e.target.value;renderSlots();updateDl();log('「'+slotName(id)+'」の通常攻撃の色を '+k.fx+' にしました（「まとめて変換して models.js をダウンロード」で出力すると反映）')};
 function updateDl(){const n=Object.keys(S.slots).length;$('#dl').disabled=!S.models;$('#dl').textContent='まとめて変換して models.js をダウンロード（変換モデル '+n+'体'+(S.dirty&&S.geo&&S.anim&&S.png?' ＋ 編集中の1体':'')+'）'}
 const names=()=>S.anim?Object.keys(S.anim.animations):[];
 const clipLen=n=>{const a=S.anim.animations[n];if(!a)return 1;if(a.animation_length)return a.animation_length;let m=0;for(const b of Object.values(a.bones||{}))for(const v of Object.values(b))if(v&&typeof v=='object'&&!Array.isArray(v))for(const k in v)m=Math.max(m,+k||0);return m||1};
@@ -309,7 +315,7 @@ function patch(){
  const s=S.models,gi=s.indexOf(MK_GOD);if(gi<0)throw Error('models.js に GOD が見つかりません');const ge=s.indexOf('\n',gi);
  const out={};for(const[id,v]of Object.entries(S.slots))out[id]=v.from!=null?{from:v.from,png:v.png,...(v.cfg?{cfg:v.cfg}:{})}:{geo:v.geo,anim:v.anim,png:v.png,cfg:v.cfg};
  let o=s.slice(0,gi)+MK_GOD+JSON.stringify(out)+';'+(ge<0?'\n':s.slice(ge));
- const sk={};for(const[c,L]of Object.entries(S.skins))if(L.length)sk[c]=L.map(k=>({m:k.m,n:k.n}));
+ const sk={};for(const[c,L]of Object.entries(S.skins))if(L.length)sk[c]=L.map(k=>({m:k.m,n:k.n,...(k.fx!=null&&k.fx!==''?{fx:k.fx}:{})}));
  const gk=o.indexOf('const GSK='),line='const GSK='+JSON.stringify(sk)+';';
  if(gk>=0){const ke=o.indexOf('\n',gk);o=o.slice(0,gk)+line+(ke<0?'\n':o.slice(ke))}
  else o+=(o.endsWith('\n')?'':'\n')+'/* スキン一覧：{キャラID:[{m:モデルID(GODのキー),n:スキン名},…]}。モデルconverter.html の「スキン」で編集 */\n'+line+'\n';

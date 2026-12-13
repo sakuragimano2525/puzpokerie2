@@ -103,7 +103,7 @@
       }
       for (let s = 0; s < MAXP; s++) {
         const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
-        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0 });
+        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0, sm: ps[k].sm || '' });
         else cfg.push({ bot: 1, name: 'ボット' + (++bn), ch: (uniq && pool.length) ? pool.pop() : Math.floor(Math.random() * chCount) });
       }
       return cfg;
@@ -115,7 +115,7 @@
     function freshLobby(profile) {
       const o = { state: 'lobby', jo: 0, ts: N.now(), players: {}, mode: profile.mode || 'team' };
       if (profile.map) o.map = profile.map;          // ルームのマップ(リーダーが左下のボタンで変えられる)
-      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, ready: false };
+      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', ready: false };
       return o;
     }
     const newRoomId = () => 'r' + Date.now().toString(36) + makeId();
@@ -134,7 +134,7 @@
             const slot = pickSlot(ps);
             if (slot < 0) return;
             cur.jo = (cur.jo || 0) + 1;
-            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, ready: false };
+            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', ready: false };
             return cur;
           }, undefined, false);
           if (res.committed) return 'ok';
@@ -270,7 +270,7 @@
       migrating = true;
       const oldRid = N.rid, oldLr = lobbyRef, oldLis = lobbyListener, cb = lobbyCb, mode = N.lobby.mode || 'team';
       try {
-        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, mode });
+        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', mode });
         if (r !== 'ok') {
           dbg('[MP] 合流できず: ' + r + ' (' + target + ')');
           if (r === 'dead' || r === 'started') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
@@ -370,6 +370,7 @@
       if (p.name != null) cur.players[pid].name = p.name;
       if (p.nc != null) cur.players[pid].nc = p.nc | 0;
       if (p.ch != null) cur.players[pid].ch = p.ch;
+      if (p.sm != null) cur.players[pid].sm = String(p.sm);          // スキンのモデルID(通常スキンは空文字)
       return cur;
     });
     // リーダーだけ：ルームのマップを変える(全員の端末に配られ、各自そのマップの画面へ移る)。変えたら全員の「準備完了」は外れる
