@@ -2,7 +2,7 @@
 window.BALANCE={
  /* アカリリュウ */ 3:{s:{piper:1,n:4,fuse:0.45,d:1200,aoe:1.8,kb:2,brk:1.5,rng:9,T:1.5,ah:1.6,air:1.5}},
  /* アルトマーレ */ 8:{a:{d:860,rng:10,size:0.25,heal:1,v:13}},
- /* イヴクロース */ 10:{a:{d:1400,v:6.5,ac:[15,70,3.5],rng:11,size:0.6,cloud:1},s:{nova:1,wind:0.3,sm:1,nc:1,rng:3.5,d:1280,air:3.4,hits:4,na:1,r:5,brk:3,kb:7}},
+ /* イヴクロース */ 10:{a:{d:1400,v:6.5,ac:[10,70,8],rng:11,size:0.6,cloud:1},s:{nova:1,wind:0.3,sm:1,nc:1,rng:3.5,d:1280,air:3.4,hits:4,na:1,r:5,brk:3,kb:7}},
  /* ディザレッジ */ 11:{a:{n:2,spr:0.16,d:480,rng:9,size:0.2,v:10.8},s:{d:1000,rng:10,na:1,chain:6,air:10,hop:6},ds:"壁を無視する雷が連鎖。感電で一瞬動きを止める",sch:12,ad:0.3},
  /* セイリュウ */ 12:{tf:{t:7,d:1400,heal:0.3,spd:1.25,reach:3.8,arc:160,form:"12t"}},
  /* アンドロメダ */ 13:{a:{orb:1,n:3,d:300,rng:12,size:0.25,ramp:1.2,orw:8,or0:0.25,or1:1.4,v:5.4}},
