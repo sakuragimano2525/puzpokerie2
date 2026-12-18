@@ -403,8 +403,14 @@ function tryHeal(u,S){
 
 /* ---------- ウルト ---------- */
 function ultKind(s){
+ if(s.det)return'det';
+ if(s.rew)return'rewind';   /* クロノア：巻き戻し */
+ if(s.hook&&s.slam)return'pull';
+ if(s.swap)return'swap';if(s.portal)return'portal';if(s.evoSup)return'evo';if(s.cresSup)return'cres';if(s.selfLaunch)return'launch';   /* アンカー：全員引き寄せて叩きつけ */
  if(s.tentAct)return'tent';
  if(s.stake)return'stake';
+ if(s.fnx)return'fnx';
+ if(s.endg)return'endg';
  if(s.gigi)return'gigi';
  if(s.wave)return'gale';
  if(s.scrappy)return'scrappy';
@@ -412,7 +418,7 @@ function ultKind(s){
  if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
  if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.storm||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
-const ultDmg=s=>(s.d||0)*(s.n||s.sh||1)*.6;
+const ultDmg=s=>s.slam?(s.d||0)+s.slam:(s.d||0)*(s.n||s.sh||1)*.6;   /* アンカーは1人にフック＋叩きつけ */
 function escapeAngle(u,e){
  const base=e?atan2(u.z-e.z,u.x-e.x):u.dir+Math.PI;let best=base,bd=-1;
  for(const off of[0,.5,-.5,1,-1,1.5,-1.5]){const a=base+off;let d=0;for(;d<7;d+=.4)if(hit(u.x+cos(a)*d,u.z+sin(a)*d,.4))break;if(d>bd+.01){bd=d;best=a}if(d>=6.8&&off===0)break}
@@ -421,6 +427,7 @@ function cast(u,S,T,k){
  const e=T&&T.e;let ang=u.dir,D=null;
  if(e){const d=hyp(e.x-u.x,e.z-u.z),p=aimPoint(u,S,T,d);ang=atan2(p.z-u.z,p.x-u.x)+gauss()*S.L.aimSd*.6;D=hyp(p.x-u.x,p.z-u.z)}
  if(k==='piper'){ang=escapeAngle(u,e);D=null}
+ if(k==='cres'&&D!=null)D=min(u.c.s.rng,D+1.65);   /* セレーネ：敵の少し先までダッシュして刃の輪に捉える */
  atk(u,ang,1,D);S.upT=null;S.fc=.3;return true}
 function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);
@@ -430,6 +437,7 @@ function tryUlt(u,S,T){
   const pinch=u.hp<u.mx*.4&&S.hurt>u.mx*.1;
   return((n>=1&&(g.t<2.2||n>=2||kill))||pinch||g.t<.7)?cast(u,S,null,k):false}
  /* サイクス：必殺技は常にチャージ済みなので、待ち時間なし。自分の触手のどれかが、見えている敵を範囲に捉えた時に起動する */
+ if(k==='endg'&&u.rye)return false;   /* レイ：狙っている最中。撃つタイミングは rayUpd が決める */
  if(k==='stake'&&u.stk)return false;   /* サンダーフロッグ：杭を置いている最中は、残りの杭を frogUpd(stkBotPut)が置く */
  if(k==='tent'){if(!tentReady(u))return false;let n=0;
   for(const t of TNT){if(t.o!==u||(t.st!=='idle'&&t.st!=='grow'))continue;for(const e of U){if(e.team===u.team||!e.alive||e.isBox||e.lp||!vis(e,u))continue;if(hyp(e.x-t.x,e.z-t.z)<s.ar-.2)n++}}
@@ -440,6 +448,12 @@ function tryUlt(u,S,T){
  if(k==='heal')return useSup(u,0)?cast(u,S,null,k):false;
  /* シリウス：ストックがあって敵が射程内なら、影を解き放つ(2体以上ためたか、近くで戦っているか、しばらく待った時) */
  if(k==='shsum'){if(!T||(u.shs|0)<1)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0<=s.rng+1&&((u.shs|0)>=2||d0<8||wait>6))?cast(u,S,T,k):false}
+ /* クロノア：2段階。設置中はピンチ/回復が見込める/切れる直前に戻る。未設置は敵が近くHPに余裕がある時に置く */
+ if(k==='rewind'){
+  if(u.rw){const gain=u.rw.hp-u.hp,back=hyp(u.rw.x-u.x,u.rw.z-u.z);
+   return((u.rwLock||0)<=0&&((u.hp<u.mx*.5&&gain>200)||(u.hp<u.mx*.32&&gain>60)||(S.hurt>u.mx*.18&&gain>300)||(u.rw.t<1.2&&(gain>80||back>3))))?cast(u,S,null,k):false}
+  const near=T?hyp(T.e.x-u.x,T.e.z-u.z):99;
+  return((u.hp>u.mx*.62&&near<9.5&&wait>1.5)||wait>16)?cast(u,S,null,k):false}
  if(!T)return false;
  const e=T.e,d=hyp(e.x-u.x,e.z-u.z),airR=s.air||s.rng||6,R=reach(u);
  /* サージ：近い敵には着地攻撃。まだ最大強化でなければ、少し離れていても早めに使って強化する */
@@ -460,10 +474,20 @@ function tryUlt(u,S,T){
   case'piper':ok=(d<4.2&&(pinch||killable))||(hoard&&d<5);break;
   case'leap':ok=d>3.2&&(killable||nIn>=2||(hpf>.5&&wait>2.5)||hoard);break;
   case'chain':ok=killable||nIn>=2||wait>5||pinch;break;
+  case'swap':{const m=U.find(q=>q.team!==u.team&&q.alive&&!q.lp&&q.swpO===u&&q.swpT>0);ok=!!m&&(d>3||killable||pinch||wait>3);break}
+  case'portal':ok=d>3&&(nIn>=2||wait>4||hoard||pinch);break;
+  case'evo':ok=d<8&&(killable||nIn>=2||wait>2.5||hoard||(u.evo||0)<2);break;   /* フローリア：進化のために早めに使う */
+  case'cres':ok=clean()&&d>1.6&&d<6.2&&((u.orbN||0)>=2||killable||nIn>=2||pinch||wait>5||hoard);break;   /* セレーネ：刃が2枚以上回っている時に敵へ飛び込む(刃が無い時はとどめ・ピンチ・温存しすぎの時だけ) */
+  case'launch':ok=d>2.8&&(killable||nIn>=2||wait>4||hoard);break;   /* ドッカン：敵のところへ自分を撃ち込む */
+  case'pull':ok=clean()&&d>1.8&&(nIn>=2||killable||pinch||wait>4||hoard);break;   /* アンカー：2人以上まとめて引く/とどめ/ピンチで引き寄せる */
+  case'det':{let mx=0,tot=0;for(const q of U){if(q.team===u.team||!q.alive||!(q.psn>0))continue;if(hyp(q.x-u.x,q.z-u.z)<=s.rng){mx=Math.max(mx,q.psn);tot+=q.psn}}
+   ok=mx>=4||tot>=6||(mx>=3&&(wait>4||hoard))||(mx>=2&&e.psn>0&&e.hp<=s.d*e.psn);break}   /* ヴェネラ：毒が溜まってから起爆 */
   case'tf':ok=wait>1.2&&u.ammo>=1;break;
   case'nova':ok=d<(s.r||3.7)&&(killable||nIn>=1);break;
   case'lob':ok=d>2.2&&(killable||nIn>=2||wait>4||hoard);break;
   case'stake':ok=d>2.5&&(killable||nIn>=1||wait>3||hoard);break;
+  case'fnx':ok=d>2&&d<=airR-.3&&(killable||nIn>=1||wait>3||hoard||pinch);break;   /* フィンクス：見えている敵のところへ時間のフィールドを投げる */
+  case'endg':ok=d<=airR-.5&&(killable||nIn>=2||pinch||wait>2.5||hoard);break;   /* レイ：2人以上いる/倒せる/ピンチ/しばらく使っていない */
   case'oil':ok=d>1.5&&d<airR-.4&&clean()&&wait>1;break;
   case'gale':{   /* ゲイル：押し戻した先に壁・障害物がある(気絶を狙える)時 / とどめ / ピンチ / 2人以上 / ためすぎ / 近づかれた時 */
    const ga=atan2(e.z-u.z,e.x-u.x);let wb=false;for(let t=.5;t<=(s.kb||6)+.5;t+=.5)if(solidW(e.x+cos(ga)*t,e.z+sin(ga)*t)){wb=true;break}
@@ -894,7 +918,7 @@ function withdraw(u,S,e){
 function planCombat(u,S,T){                                   /* 壁に隠れて顔を出す／ヒット&アウェイ */
  const L=S.L,e=T.e,now=S.t,R=reach(u),a=u.c.a,lob=!!(a.lob||a.tent),short=R<=5.6;
  const d=max(.01,T.d),ux=(e.x-u.x)/d,uz=(e.z-u.z)/d,hpf=u.hp/u.mx,ammo=u.ammo*3/(u.c.a.am||3);
- const rHp=L.retreatHp+(u.gems>0?.1:0),lo=lob?2.6:max(1.8,R*.36),hi=R*.92;
+ const rHp=L.retreatHp+(u.gems>0?.1:0),cresN=a.cres?(u.orbN||0):0,lo=lob?2.6:cresN?1.15:max(1.8,R*.36),hi=R*.92;   /* セレーネ：刃が回っている間は刃の輪(半径1.65)が当たる距離まで詰める */
  S.sneak=false;
  /* 睨み合い・隠れっぱなしが続いた → 隠れるのをやめて一気に詰める(ある程度近づいたら撃ちながら左右に動く) */
  if(S.push>S.t&&hpf>rHp*.8){
@@ -909,7 +933,7 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
  /* フェーズ：peek(顔を出して撃つ) ⇔ cover(隠れて弾を溜める) */
  let ph=S.ph;
  if(ph==='peek'){
-  if(ammo<(a.en?.12:1)||hpf<rHp||(S.hurt>u.mx*.3&&ammo<2.5)||(S.volley>=S.volMax&&!emp)){if(!(emp&&ammo>=1&&hpf>rHp*.8))ph='cover'}
+  if((ammo<(a.en?.12:1)&&!cresN)||hpf<rHp||(S.hurt>u.mx*.3&&ammo<2.5&&!cresN)||(S.volley>=S.volMax&&!emp&&!cresN)){if(!(emp&&ammo>=1&&hpf>rHp*.8))ph='cover'}   /* セレーネ：刃が回っている間は弾が無くても下がらない(刃が消える前に切り続ける) */
   if(d<lo&&ammo>=1&&hpf>.25)ph='peek'}                        /* 近づかれたら撃ち返す */
  else{
   if(now-S.phT>.45&&ammo>=(a.en?.7:2)&&hpf>=rHp+.06&&S.hurt<u.mx*.1)ph='peek';
@@ -929,6 +953,8 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
   if(c){S.mv='goal';S.goal=c;S.goalKind='cover'}else{S.mv='steer';S.vec={x:-ux-uz*S.side*.3,z:-uz+ux*S.side*.3};S.vk=1}
   return}
  const atkLos=lob||los(u.x,u.z,e.x,e.z);
+ if(cresN&&atkLos&&d<=hi+1.6&&hpf>rHp*.8){   /* セレーネ：敵から刃の半径ぶん離れた所を保ちながら横に回る(近すぎても刃は当たらない) */
+  const rad=clamp((d-1.65)*1.3,-1,1);S.mv='steer';S.vec={x:ux*rad-uz*S.side*.55,z:uz*rad+ux*S.side*.55};S.vk=.95;return}
  if(atkLos&&d>=lo&&d<=hi){                                    /* ここから撃てる */
   if(coverNear(ctx,u.x,u.z)&&!lob&&S.t>=S.brk){S.mv='hold'}               /* 角から覗いている位置：動かない */
   else{S.mv='steer';S.vec={x:-uz*S.side,z:ux*S.side};S.vk=.7}  /* 左右に小さく動いて当たりにくく */

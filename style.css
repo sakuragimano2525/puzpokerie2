@@ -642,3 +642,7 @@ html.has-hot1 .hzr.r .hzi{background-image:url(hot1.png)}
 .hzr.max .hzf{background:linear-gradient(#f4ffff 0 42%,#d9ffff 42% 100%)}
 .hzr.max .hzb b{text-shadow:0 .35vmin 0 #6c7285,.3vmin 0 0 #6c7285,-.3vmin 0 0 #6c7285,0 -.3vmin 0 #6c7285,.25vmin .25vmin 0 #6c7285,-.25vmin .25vmin 0 #6c7285,.25vmin -.25vmin 0 #6c7285,-.25vmin -.25vmin 0 #6c7285}
 .hzr.max .hzi{filter:saturate(.2) brightness(1.6) drop-shadow(0 .3vmin 0 #0008)}
+/* クロノア：時間エリア設置中はウルトボタンが「戻る」表示(青く光る) */
+#sup.rwback{box-shadow:0 0 18px 6px #37c8ff}
+#sup.rwback::after{inset:0;background:radial-gradient(#aee9ff,#1e9be0)}
+html.has-ui5 #sup.rwback::after{filter:hue-rotate(160deg) saturate(1.4)}

@@ -59,7 +59,7 @@
   };
 
   /* ---------- ユニット作成（自分のチームが必ず team 0 ＝画面の下） ---------- */
-  const canonSpawn = s => CMAP ? (s < 3 ? { x: SPW.b[s][0], z: SPW.b[s][1] } : { x: SPW.t[s - 3][0], z: SPW.t[s - 3][1] }) : (s < 3 ? { x: SPX[s], z: SPZ.b } : { x: W - SPX[s - 3], z: SPZ.t });
+  const baseSpawn = s => CMAP ? (s < 3 ? { x: SPW.b[s][0], z: SPW.b[s][1] } : { x: SPW.t[s - 3][0], z: SPW.t[s - 3][1] }) : (s < 3 ? { x: SPX[s], z: SPZ.b } : { x: W - SPX[s - 3], z: SPZ.t });
   function ownerPid(s) {
     const e = cfg[s], L = net.lobby;
     if (e.pid) {
@@ -97,7 +97,7 @@
       if (s === myS) P0 = u;
       u.rem = ownerPid(s) !== net.pid;
       if (u.rem) {
-        const p = SD ? spawn(s, s) : canonSpawn(s);
+        const p = SD ? spawn(s, s) : baseSpawn(s);
         u.x = cX(p.x); u.z = cZ(p.z);
         u.root.position.set(u.x, 0, u.z);
       }
@@ -142,7 +142,9 @@
       Math.round(Math.max(0, Math.min(1, u.frost || 0)) * 100),      // 凍結ゲージ(アルタオーロ)
       Math.round(u.mx || 0), u.cubes | 0,
       u.stg | 0,
-      u.shs | 0];      // ジゴネビュラの影のストック数(他の人の画面でも頭上のバッジがそろう) / サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
+      u.shs | 0,      // ジゴネビュラの影のストック数(他の人の画面でも頭上のバッジがそろう) / サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
+      u.evo | 0,      // フローリアの進化段階(atkの再生を取りこぼした端末でも通常攻撃の段階がそろうように)
+      u.orbN | 0];    // セレーネの回る刃の枚数(命中を取りこぼした端末でも刃の枚数がそろうように)
     for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;     // NaN/undefined が混ざると送信が例外で止まり「切断」扱いになるので0へ直す
     return out;
   }
@@ -152,7 +154,7 @@
     const ts = o.t || net.now();
     for (const a of o.u) {
       if (!a) continue;
-      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0, sh: a[17] | 0 };
+      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0, sh: a[17] | 0, ev: a[18] == null ? null : a[18] | 0, ob: a[19] == null ? null : a[19] | 0 };
       const u = M.U[a[0]];
       if (!u) { pend[a[0]] = e; continue; }      // まだユニットを作る前
       if (!u.rem) continue;                      // 自分が持ち主のユニットの情報は使わない
@@ -174,6 +176,8 @@
       u.dieTs = Math.max(u.dieTs || 0, e.ts);
       die(u, null, true);
     }
+    if (e.ev != null) u.evo = e.ev;      // フローリアの進化段階(やられている間もそろえる)
+    if (e.ob != null && typeof cresSync === 'function') cresSync(u, e.ob);      // セレーネの回る刃の枚数(やられている間も0にそろえる)
     if (!al) return;
     u.hp = e.hp; u.ammo = e.am; u.gems = e.gm; u.stg = e.sg;
     if (u.c.s && u.c.s.shsum) u.shs = e.sh | 0;
