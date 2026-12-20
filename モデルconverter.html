@@ -36,7 +36,7 @@ button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(
 #log{font-size:12px;color:#c8b8ff;white-space:pre-wrap;margin:10px 0}
 </style></head><body>
 <h1><small>Minecraft Bedrock → ブロスタ風ゲーム</small>キャラ変換ツール</h1>
-<div id="drop">ここに <b>geo.json / animation.json / PNG</b> をまとめてドロップ<br><small>1体ずつ「登録」→ 次のキャラのファイルを入れて「登録」… と繰り返し、最後に1回で全員まとめて出力できます</small><br><small>ゲームの <b>script.js</b>（キャラ一覧用）と <b>models.js</b>（出力先）も一緒にドロップ ・ 同じフォルダで開けば自動で読み込み ・ 順番や名前は自動判別</small>
+<div id="drop">ここに <b>geo.json / animation.json / PNG</b> をまとめてドロップ<br><small>1体ずつ「登録」→ 次のキャラのファイルを入れて「登録」… と繰り返し、最後に1回で全員まとめて出力できます</small><br><small>ゲームの <b>script.js</b>（キャラ一覧用）と <b>models.js</b>（出力先）、名前を優先する <b>balance.js</b> も一緒にドロップ ・ 同じフォルダで開けば自動で読み込み ・ 順番や名前は自動判別</small>
 <input type="file" id="fi" multiple hidden></div>
 <div id="chips"></div>
 <div class="row" id="texrow" hidden><button id="regtex" class="snap"></button></div>
@@ -45,7 +45,7 @@ button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(
 <div id="cam" hidden>
  <div class="sh">📷 撮影<small>一覧アイコン用 ch<span id="chn">X</span>.png ／ 比率 1.8:1 ／ 上のプレビュー枠がそのまま写真になります</small></div>
  <div class="cg3"><label>ズーム<input id="zm" type="range" min="40" max="300" value="100"></label><label>左右<input id="px" type="range" min="-100" max="100" value="0"></label><label>上下<input id="py" type="range" min="-100" max="100" value="0"></label></div>
- <div class="row"><label class="ck"><input type="checkbox" id="ar" checked>自動回転</label><select id="bg"><option value="clear">背景：透明</option><option value="blue">背景：水色（カード色）</option></select><button id="af">自動フレーミング</button></div>
+ <div class="row"><label class="ck"><input type="checkbox" id="ar" checked>自動回転</label><select id="bg"><option value="clear">背景：透明</option><option value="blue">背景：水色（カード色）</option></select><button id="af">自動フレーミング</button><button id="afall">全身</button></div>
  <button class="big snap" id="snap">📷 写真を撮って chX.png を保存</button>
 </div>
 <div id="cfg" hidden>
@@ -160,12 +160,13 @@ function makeGO(T,GOD,tmat,OL){
 
 /* ===== 状態・ファイル自動判別 ===== */
 const MK_CH=['const C','H=['].join(''),MK_GOD=['const G','OD='].join(''),MK_GO=['const G','O=('].join('');
-const S={geo:null,anim:null,png:null,game:null,models:null,slots:{},chars:null,base:null,skins:{},dirty:false},log=t=>$('#log').textContent=t;
+const S={geo:null,anim:null,png:null,game:null,models:null,bal:null,slots:{},chars:null,base:null,skins:{},dirty:false},log=t=>$('#log').textContent=t;
 const rd=(f,m)=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);m?x.readAsDataURL(f):x.readAsText(f)});
 async function ingest(files){
  for(const f of files){
   if(f.type.startsWith('image/')||/\.(png|webp)$/i.test(f.name)){S.png=await rd(f,1);S.dirty=true;continue}
   const t=await rd(f);
+  if(t.includes('window.BALANCE')){setBal(t,f.name);continue}
   if(t.includes(MK_GOD)){setModels(t,f.name);if(!t.includes(MK_CH))continue}
   if(t.includes(MK_CH)){setGame(t,f.name);continue}
   try{const j=JSON.parse(t);
@@ -182,16 +183,28 @@ function readGOD(s){const gi=s.indexOf(MK_GOD);if(gi<0)return null;const ge=s.in
  return cur}
 const EXTRA=[{id:'12t',n:'セイリュウ（変身後）',after:'12'},{id:'22t',n:'ジェシー（タレット）',after:'22'}];   /* 変身後モデル用の追加スロット(ゲーム側は GOD['12t'] を読む) */
 function setGame(t,name){S.game=t;S.gn=name;try{localStorage.setItem('bconv-game',JSON.stringify({t,name}))}catch(e){}
- S.base=[...t.matchAll(/\{id:(\d+),n:'([^']*)'/g)].map(m=>({id:m[1],n:m[2]}));
- for(const x of EXTRA){const i=S.base.findIndex(m=>m.id==x.after);if(i>=0)S.base.splice(i+1,0,{id:x.id,n:x.n})}
- mergeChars();
+ S.base=[...t.matchAll(/\{id:(\d+),n:'([^']*)'/g)].map(m=>({id:m[1],n:m[2],bn:m[2]}));
+ for(const x of EXTRA){const i=S.base.findIndex(m=>m.id==x.after);if(i>=0)S.base.splice(i+1,0,{id:x.id,n:x.n,bn:x.n})}
+ applyBalNames();
  if(t.includes(MK_GOD)){S.models=t;S.mn=name}
  syncSlots();fillSel();refresh()}
 function setModels(t,name){S.models=t;S.mn=name;try{localStorage.setItem('bconv-models',JSON.stringify({t,name}))}catch(e){}
  syncSlots();refresh()}
+/* ---- キャラ名は balance.js(window.BALANCE の n)を最優先で使う ----
+   script.js の基本定義の名前より balance.js の名前が勝つ。balance.js に名前が無いキャラは基本定義のまま。
+   スキン名(GSK の n)はスキン名としてそのまま使う(「キャラ名 ／ スキン名」のキャラ名側だけ balance.js 優先)。 */
+function setBal(t,name){let B=null;try{const w={};new Function('window',t)(w);B=w.BALANCE}catch(e){}
+ if(!B||typeof B!='object'){log('balance.js を読み取れませんでした');return}
+ S.bal=B;S.bn2=name;try{localStorage.setItem('bconv-bal',JSON.stringify({t,name}))}catch(e){}
+ applyBalNames();if(S.chars)fillSel();refresh();log('balance.js を読み込みました（キャラ名は balance.js 優先）')}
+function applyBalNames(){if(!S.base)return;
+ for(const c of S.base){const b=S.bal&&S.bal[c.id];c.n=(b&&typeof b.n=='string'&&b.n)?b.n:(c.bn||c.n)}
+ mergeChars()}
 /* ---- スキン：キャラ一覧の各キャラの後ろに「キャラ名 ／ スキン名」のスロットを並べる（id＝モデルID。例 エルゼ(0)の1つ目＝'0s1'）。一覧は models.js の GSK に保存 ---- */
+/* キャラ選択画面と同じ表示順(IDは変えない)。エルドメキア42はエルゼ0の次、アグレア40はアルタオーロ7の前、エクリア32はカシオペア15の前 */
+const LORDER=[0,42,1,2,3,28,4,5,6,40,7,8,9,10,11,12,13,32,15,14,16,17,18,19,20,21,22,23,24,25,26,27,29,30,31,33,34,35,36,37,38,39,41,43,44],lord=id=>{const k=LORDER.indexOf(parseInt(id));return k<0?LORDER.length+parseInt(id):k};
 function mergeChars(){if(!S.base)return;const o=[];
- for(const c of S.base){o.push(c);for(const k of S.skins[c.id]||[])o.push({id:k.m,n:c.n+' ／ '+k.n,skin:c.id,sn:k.n})}
+ for(const c of [...S.base].sort((a,b)=>lord(a.id)-lord(b.id))){o.push(c);for(const k of S.skins[c.id]||[])o.push({id:k.m,n:c.n+' ／ '+k.n,skin:c.id,sn:k.n})}
  S.chars=o}
 const charOf=id=>String(id).replace(/s\d+$/,'');
 function addSkin(){if(!S.chars){log('先にゲームの script.js を入れてください');return}
@@ -254,7 +267,7 @@ function updateDl(){const n=Object.keys(S.slots).length;$('#dl').disabled=!S.mod
 const names=()=>S.anim?Object.keys(S.anim.animations):[];
 const clipLen=n=>{const a=S.anim.animations[n];if(!a)return 1;if(a.animation_length)return a.animation_length;let m=0;for(const b of Object.values(a.bones||{}))for(const v of Object.values(b))if(v&&typeof v=='object'&&!Array.isArray(v))for(const k in v)m=Math.max(m,+k||0);return m||1};
 function chips(){const c=(ok,t)=>`<span class="chip ${ok?'ok':''}">${ok?'✓':'・'} ${t}</span>`;
- $('#chips').innerHTML=c(S.geo,'geo.json')+c(S.anim,'animation'+(S.anim?'（'+names().length+'個）':''))+c(S.png,'テクスチャPNG')+c(S.game,'script.js'+(S.gn?'：'+S.gn:''))+c(S.models,'models.js'+(S.mn?'：'+S.mn:''))}
+ $('#chips').innerHTML=c(S.geo,'geo.json')+c(S.anim,'animation'+(S.anim?'（'+names().length+'個）':''))+c(S.png,'テクスチャPNG')+c(S.game,'script.js'+(S.gn?'：'+S.gn:''))+c(S.models,'models.js'+(S.mn?'：'+S.mn:''))+c(S.bal,'balance.js（名前優先）'+(S.bn2?'：'+S.bn2:''))}
 let sig='';
 function refresh(){chips();const ready=S.geo&&S.anim&&S.png;$('#cfg').hidden=!ready;$('#cam').hidden=!ready;
  updateDl();updateReg();renderSlots();
@@ -292,14 +305,40 @@ let last=performance.now();
  if(holder&&rig){if(drag==null&&$('#ar').checked)ry+=dt*.5;holder.rotation.y=ry;applyCam();GO.tick(rig,U,dt)}rn.render(sc3,cam)})(last);
 
 /* ===== 撮影：プレビュー枠＝一覧アイコンの比率(1.8:1)。上半身を自動フレーミング＋ズーム/位置調整 ===== */
-const F={vf:2.2,cx:0,cy:1},AR=1.8;
-function autoFrame(reset){if(!holder)return;const r0=holder.rotation.y;holder.rotation.y=0;holder.updateMatrixWorld(true);
- const bb=new T.Box3().setFromObject(holder);holder.rotation.y=r0;const hg=Math.max(.2,bb.max.y-bb.min.y);
- F.vf=hg*.58;F.cy=bb.max.y+hg*.06-F.vf/2;F.cx=(.5-.36)*AR*F.vf;   /* 頭〜胸を写し、キャラは左寄り（一覧カードと同じ構図） */
+const F={vf:2.2,cx:0,cy:1,R:1,dm:1.15},AR=1.8,FLAT=2.2;
+/* モデルの実際の頂点（ワールド座標）を集める。R＝縦軸（回転の中心）からの最大水平距離 */
+function modelPts(){holder.updateMatrixWorld(true);const a=[],v=new T.Vector3();
+ holder.traverse(o=>{const p=o.isMesh&&o.geometry&&o.geometry.attributes.position;if(!p)return;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);a.push(v.x,v.y,v.z)}});
+ return a}
+/* 枠取りの計算。普通のモデルは従来どおり「頭〜胸」（flat:false）。
+   横長・平べったいモデル（絨毯・エイ・鳥など。幅が高さの FLAT 倍以上）や「全身」ボタンのときは、
+   ★上半身の高さ基準だと横幅が枠の何倍にもなって超アップになるので、遠近まで含めて全体が枠に収まる大きさを逆算する（flat:true） */
+function calcFrame(a,full){
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,R=0;
+ for(let i=0;i<a.length;i+=3){const x=a[i],y=a[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;R=Math.max(R,Math.hypot(x,a[i+2]))}
+ if(!a.length||!isFinite(R))return null;
+ const hg=Math.max(.2,y1-y0);
+ if(!full&&(x1-x0)/hg<FLAT)return{flat:false,R,dm:1.15};
+ const xc=(x0+x1)/2,yc=(y0+y1)/2,Lt=.9,Rt=.42,Vt=.85,Dm=2.2*R,tn=Math.tan(19*Math.PI/180);let D=Dm,vf=.05;   /* 左端が枠の5%・右端が約71%・上下は85%以内（キャラは左寄り＝一覧カードと同じ） */
+ for(let it=0;it<12;it++){vf=.05;   /* applyCam と同じ距離 D=max(Dm,vf/(2tan19°)) になるまで繰り返して収束させる */
+  for(let i=0;i<a.length;i+=3){const dp=Math.max(D*.2,D-a[i+2]),k=2*D/dp,ax=(a[i]-xc)*k/AR,b=.28*D/dp;
+   if(ax>0)vf=Math.max(vf,ax/(Rt+b));else if(ax<0)vf=Math.max(vf,-ax/Math.max(.05,Lt-b));
+   vf=Math.max(vf,Math.abs(a[i+1]-yc)*k/Vt)}
+  const Dn=Math.max(Dm,vf/(2*tn));if(Math.abs(Dn-D)<D*1e-3)break;D=(D+Dn)/2}
+ return{flat:true,vf,cx:xc+(.5-.36)*AR*vf,cy:yc,R,dm:2.2}}
+function autoFrame(reset,full){if(!holder)return;const r0=holder.rotation.y;holder.rotation.y=0;
+ const pts=modelPts(),bb=new T.Box3().setFromObject(holder);holder.rotation.y=r0;
+ const f=calcFrame(pts,full);if(!f)return;
+ if(f.flat)Object.assign(F,f);
+ else{const hg=Math.max(.2,bb.max.y-bb.min.y);F.vf=hg*.58;F.cy=bb.max.y+hg*.06-F.vf/2;F.cx=(.5-.36)*AR*F.vf;F.R=f.R;F.dm=f.dm}   /* 頭〜胸を写し、キャラは左寄り（一覧カードと同じ構図） */
  if(reset){$('#zm').value=100;$('#px').value=0;$('#py').value=0}}
-function applyCam(){const vf=F.vf/($('#zm').value/100),cx=F.cx-$('#px').value/100*vf*AR*.5,cy=F.cy-$('#py').value/100*vf*.5,D=vf/(2*Math.tan(cam.fov/2*Math.PI/180));
+/* カメラ：写る範囲の高さ vf は変えずに、距離 D を「モデルの外側」まで下げ、画角で調整する（望遠にする）。
+   ★奥行きの長いモデルだと、従来はカメラがモデルの中に入って、手前側だけ遠近で何十倍にも巨大化していた（ズームを引いても直らない原因） */
+function applyCam(){const vf=F.vf/($('#zm').value/100),cx=F.cx-$('#px').value/100*vf*AR*.5,cy=F.cy-$('#py').value/100*vf*.5,
+ D=Math.max(vf/(2*Math.tan(19*Math.PI/180)),F.R*F.dm);
+ cam.fov=2*Math.atan(vf/(2*D))*180/Math.PI;cam.far=Math.max(50,D+F.R*2+5);cam.updateProjectionMatrix();
  cam.position.set(cx,cy,D);cam.lookAt(cx,cy,0)}
-$('#af').onclick=()=>autoFrame(true);
+$('#af').onclick=()=>autoFrame(true);$('#afall').onclick=()=>autoFrame(true,true);
 $('#snap').onclick=()=>{let id=$('#slot').value;if(id===''||!S.chars){id=(prompt('キャラID（ch◯.png の◯）を入れてください')||'').trim();if(!id)return}
  if(!holder){log('先にモデルを読み込んでください');return}
  const W=720,H=Math.round(W/AR);fl.visible=false;cam.aspect=AR;cam.updateProjectionMatrix();rn.setPixelRatio(1);rn.setSize(W,H,false);applyCam();rn.render(sc3,cam);
@@ -331,7 +370,12 @@ addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e
 (async()=>{chips();
  try{const r=await fetch('./script.js',{cache:'no-store'});if(r.ok){const t=await r.text();if(t.includes(MK_CH))setGame(t,'script.js（自動）')}}catch(e){}
  try{const r=await fetch('./models.js',{cache:'no-store'});if(r.ok){const t=await r.text();if(t.includes(MK_GOD))setModels(t,'models.js（自動）')}}catch(e){}
- if(!S.game)try{const j=JSON.parse(localStorage.getItem('bconv-game')||'null');if(j&&j.t.includes(MK_CH))setGame(j.t,j.name+'（前回）')}catch(e){}
- if(!S.models)try{const j=JSON.parse(localStorage.getItem('bconv-models')||'null');if(j)setModels(j.t,j.name+'（前回）')}catch(e){}
+ try{const r=await fetch('./balance.js',{cache:'no-store'});if(r.ok){const t=await r.text();if(t.includes('window.BALANCE'))setBal(t,'balance.js（自動）')}}catch(e){}
+ /* 前回キャッシュは現行ロスター(id0〜44)と一致する時だけ使う。旧バージョンのキャッシュで削除済みキャラや古いmodels.jsを復活させない */
+ const rosterOk=ids=>ids.length===LORDER.length&&ids.every(id=>LORDER.includes(+id));
+ const slotOk=id=>{const m=/^(\d+)(s\d+|t)?$/.exec(id);return!!m&&LORDER.includes(+m[1])&&(!m[2]||m[2][0]==='s'||id==='12t'||id==='22t')};
+ if(!S.game)try{const j=JSON.parse(localStorage.getItem('bconv-game')||'null');if(j&&j.t.includes(MK_CH)){if(rosterOk([...j.t.matchAll(/\{id:(\d+),n:'/g)].map(m=>m[1])))setGame(j.t,j.name+'（前回）');else localStorage.removeItem('bconv-game')}}catch(e){}
+ if(!S.models)try{const j=JSON.parse(localStorage.getItem('bconv-models')||'null');if(j){const god=readGOD(j.t)||{},gsk=readGSK(j.t);if(Object.keys(god).every(slotOk)&&Object.keys(gsk).every(k=>LORDER.includes(+k)))setModels(j.t,j.name+'（前回）');else localStorage.removeItem('bconv-models')}}catch(e){}
+ if(!S.bal)try{const j=JSON.parse(localStorage.getItem('bconv-bal')||'null');if(j&&j.t.includes('window.BALANCE')){const w={};new Function('window',j.t)(w);if(w.BALANCE&&Object.keys(w.BALANCE).every(k=>LORDER.includes(+k)))setBal(j.t,j.name+'（前回）');else localStorage.removeItem('bconv-bal')}}catch(e){}
  refresh()})();
 </script></body></html>

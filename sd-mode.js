@@ -642,7 +642,7 @@
     const spawns = MPG.on ? [...SDSP.keys()].slice(0, CFG.players) : shuffle([...SDSP.keys()]).slice(0, CFG.players);
     while (spawns.length < CFG.players) spawns.push(spawns[spawns.length % Math.max(1, SDSP.length)] || 0);
     if (MPG.on) MPG.makeUnits();
-    else { const pool = shuffle([...CH.keys()].filter(i => i !== sel)); P0 = mkUnit(sel, 0, spawns[0], true); for (let k = 1; k < CFG.players; k++) mkUnit(pool[(k - 1) % pool.length], k, spawns[k]); }
+    else { const pool = shuffle([...CH.keys()].filter(i => i !== sel)); P0 = mkUnit(sel, 0, spawns[0], true); for (let k = 1; k < CFG.players; k++) { const ci = pool[(k - 1) % pool.length]; mkUnit(ci, k, spawns[k], false, botSkinMid(ci)); } }
     U.forEach((u, i) => {
       const f = freeCell(u.x, u.z);
       u.x = f.x; u.z = f.z; u.pk = { x: f.x, z: f.z }; u.root.position.set(f.x, 0, f.z);

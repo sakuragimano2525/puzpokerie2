@@ -65,13 +65,13 @@ button,input{font:inherit;color:inherit}
 <div id="view"><canvas id="cv"></canvas></div>
 <div id="pal"></div>
 <div id="dlg"><div class="pn">
- <h2>🔧 特別ルール（モード・テーマ・マップ設定）</h2>
- <h3 style="margin-top:4px">モード（ルール）</h3>
+ <h2>🔧 特別ルール</h2>
+ <h3 style="margin-top:4px">モード</h3>
  <div class="mc" id="mc"></div><p id="rule"></p>
- <h3>テーマ（見た目・使えるブロック）</h3>
+ <h3>テーマ</h3>
  <div class="mc" id="tc"></div><p id="trule"></p>
  <h3>マップ名</h3><input type="text" id="nm" maxlength="20">
- <h3>マップ一覧（出力すると全部入ります）</h3><p>削除は、📤出力した maps.js をゲームのフォルダに上書きすると反映されます。</p><div id="ls"></div>
+ <h3>マップ一覧</h3><p>出力すると全部入ります。削除は、📤出力した maps.js をゲームのフォルダに上書きすると反映されます。</p><div id="ls"></div>
  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
   <button class="y" id="nw">＋ 新規マップ</button>
   <label class="fl">📂 maps.js を読み込み<input type="file" id="fi" accept=".js,.json,.txt" hidden></label>
@@ -92,21 +92,25 @@ const sp3=(b,r)=>({blue:[8.5,10.5,12.5].map(x=>[x,b]),red:[8.5,10.5,12.5].map(x=
 const BUILTIN=[{id:'gem',mode:'gem',theme:'cave',name:'ごつごつ坑道',builtin:1,w:21,h:33,rows:gm,spawn:sp3(30.5,2.5)},{id:'ko',mode:'ko',theme:'desert',name:'ゴールドアームの渓谷',builtin:1,w:21,h:35,rows:ko,spawn:sp3(33.5,1.5)},{id:'hs',mode:'hs',theme:'candy',name:'お菓子の金庫室',builtin:1,w:21,h:33,rows:hs,spawn:sp3(32.25,.75)}];
 /* ===== モード(ルール)：マップの「中身のルール」。見た目(テーマ)とは別々に選べる ===== */
 const MD={
- gem:{n:'エメラルドハント',c:'#a63ff0',ic:'💎',h:33,def:'cave',r:'中央の鉱山(ピンクのひし形)からジェムが出る。10個集めて12秒守ったチームの勝ち。'},
+ gem:{n:'エメラルドハント',c:'#a63ff0',ic:'💎',h:33,def:'cave',r:'中央の鉱山からジェムが出る。10個集めて12秒守ったチームの勝ち。'},
  ko:{n:'ノックアウト',c:'#f58a16',ic:'🎯',h:35,def:'desert',r:'相手を全滅させたらラウンド勝ち。3ラウンドのうち先に2ラウンド取ったチームの勝ち。時間がたつと毒ガスが外側から迫ってきます。'},
- hs:{n:'強奪',c:'#e83fa0',ic:'🔒',h:33,def:'candy',r:'相手の金庫(HP 40000)を先に壊したチームの勝ち。金庫(S)は下(青チーム)と上(赤チーム)に1つずつ置きます。置かなかった側は、真ん中の奥に自動で置かれます。マルチプレイでは遊べません。'},
- wo:{n:'殲滅',c:'#f723ae',ic:'💀',h:33,def:'candy',r:'先に相手チームを10回キルしたチームの勝ち。制限時間3分で、時間切れはキルが多いチームの勝ち(同点ならサドンデス)。やられても少しすると復活できます。金庫(S)は使いません。'},
- hz:{n:'ホットゾーン',c:'#e8452c',ic:'🎯',h:33,def:'desert',r:'「ゾーン」ボタンで、丸いゾーンを置きます(最初から真ん中に半径3.5マスのものがあります)。空いた所をタップ＝追加、ゾーンの中をドラッグ＝移動、➖➕＝大きさ(半径)、🗑＝選んだゾーンを消す。ブロックの上にも重ねて置けます。中にいるチームの占拠メーターが0.5秒ごとに約1%上がり、先に100%のチームの勝ち(制限時間3分)。ゾーンを1つも置かなかった時は、真ん中に自動で置かれます。'},
- sd:{n:'ソロバトルロイヤル',c:'#33b43a',ic:'☠',h:60,w:60,def:'desert',r:'10人で戦って最後の1人が勝ち。60×60マス。パワーボックス(X)を壊すとパワーキューブが出て、拾うほど体力・ダメージが10%ずつ上がります。出撃位置は10か所(緑の丸)置いてください(ゲームのたびにランダムに割り当て)。毒ガスは外側から迫ります。テーマは砂漠かお菓子。マルチプレイでは遊べません。'}};
+ hs:{n:'強奪',c:'#e83fa0',ic:'🔒',h:33,def:'candy',r:'相手の金庫を先に壊したチームの勝ち。金庫Sは下の青チームと上の赤チームに1つずつ置きます。置かなかった側は、真ん中の奥に自動で置かれます。マルチプレイでは遊べません。'},
+ wo:{n:'殲滅',c:'#f723ae',ic:'💀',h:33,def:'candy',r:'先に相手チームを10回キルしたチームの勝ち。制限時間3分で、時間切れはキルが多いチームの勝ち。同点ならサドンデスです。やられても少しすると復活できます。金庫Sは使いません。'},
+ hz:{n:'ホットゾーン',c:'#e8452c',ic:'🎯',h:33,def:'desert',r:'「ゾーン」ボタンで、丸いゾーンを置きます。最初から真ん中に半径3.5マスのものがあります。空いた所をタップ＝追加、ゾーンの中をドラッグ＝移動、➖➕＝大きさ、🗑＝選んだゾーンを消す。ブロックの上にも重ねて置けます。中にいるチームの占拠メーターが0.5秒ごとに約1%上がり、先に100%のチームの勝ち。制限時間は3分です。ゾーンを1つも置かなかった時は、真ん中に自動で置かれます。'},
+ du:{n:'デュエル',c:'#14a3e6',ic:'⚔',h:33,def:'desert',r:'1対1で戦います。自分も相手も3体のキャラを選び、1体ずつ順番に出てきます。どちらかのキャラがやられたら1ラウンド終了。勝ったキャラは残り、やられた側は次のキャラに交代します。相手の3体を先に全部倒したほうの勝ち。ラウンド開始から18秒で毒ガスが外側から迫ります。'},
+ sd:{n:'ソロバトルロイヤル',c:'#33b43a',ic:'☠',h:60,w:60,def:'desert',r:'10人で戦って最後の1人が勝ち。60×60マス。パワーボックスXを壊すとパワーキューブが出て、拾うほど体力・ダメージが10%ずつ上がります。緑の丸の出撃位置を10か所置いてください。ゲームのたびにランダムに割り当てられます。毒ガスは外側から迫ります。テーマは砂漠・お菓子・おもちゃ・クリスマス。マルチプレイでは遊べません。'}};
 /* ===== テーマ(見た目＋使えるブロック)：t=使えるブロック / edge=外周の作り(ring=四辺がけ・ud=上下が柵・none=なし) / sp=出撃位置のふちからの距離 ===== */
 const TH={
- cave:{n:'洞窟',c:'#6d3fd0',ic:'💎',bg:'#6c5462',t:'#RKCBb',edge:'ring',bc:'#',sp:2.5,bush:['#2fbfa0','#7cf0d0'],r:'洞窟：がけ(#)・岩・クリスタル・木箱・たる・ブッシュ。外周はがけ(#)で囲まれます。'},
- desert:{n:'砂漠',c:'#d9782a',ic:'🌵',bg:'#f4a775',t:'WCB~bcF',edge:'ud',bc:'F',sp:1.5,bush:['#f1a31a','#ffd445'],r:'砂漠：壁(W・壊せる攻撃で壊れる)・木箱・たる・水・ブッシュ・サボテン・柵。上下の端は柵(F)で囲まれます。'},
- candy:{n:'お菓子',c:'#e0307f',ic:'🍭',bg:'#3f8791',t:'WLMPYb',edge:'none',bc:'.',sp:.75,bush:['#e0307f','#ff9ec7'],r:'お菓子：クッキーの壁(W・壊せる攻撃で壊れる)・ロリポップ・マシュマロ・ロープ・さくらんぼ(通れないが弾は通る)・ブッシュ。外周のかこいはありません(まわりは自動でお菓子の国になります)。'}};
-const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ',X:'パワーボックス',Z:'ゾーン'};
+ cave:{n:'洞窟',c:'#6d3fd0',ic:'💎',bg:'#6c5462',t:'#RKCBb',edge:'ring',bc:'#',sp:2.5,bush:['#2fbfa0','#7cf0d0'],r:'洞窟：がけ#・岩・クリスタル・木箱・たる・ブッシュ。外周はがけで囲まれます。'},
+ desert:{n:'砂漠',c:'#d9782a',ic:'🌵',bg:'#f4a775',t:'WCB~bcF',edge:'ud',bc:'F',sp:1.5,bush:['#f1a31a','#ffd445'],r:'砂漠：壁W・木箱・たる・水・ブッシュ・サボテン・柵。上下の端は柵で囲まれます。'},
+ candy:{n:'お菓子',c:'#e0307f',ic:'🍭',bg:'#3f8791',t:'WLMPYb',edge:'none',bc:'.',sp:.75,bush:['#e0307f','#ff9ec7'],r:'お菓子：クッキーの壁W・ロリポップ・マシュマロ・ロープ・さくらんぼ・ブッシュ。外周のかこいはありません。まわりは自動でお菓子の国になります。'},
+ toy:{n:'おもちゃ',c:'#6a3fd0',ic:'🧸',bg:'#4a4c9f',t:'AEDNHb',edge:'none',bc:'.',sp:1.5,bush:['#1fbf2a','#b6ff9a'],r:'おもちゃ：ピンクのブロックA・水色のブロックE・サイコロD・ポーンN・ナイトHは、ぜんぶ通れなくて弾も止まる壁です。ブッシュだけは隠れられます。外周のかこいはありません。まわりは自動でおもちゃの国になります。'},
+ xmas:{n:'クリスマス',c:'#1fa0e0',ic:'🎄',bg:'#3b4685',t:'IGTABCDEb',edge:'none',bc:'.',sp:1.5,bush:['#a9c4f2','#ffffff'],r:'クリスマス：アイスブロックI・プレゼントG・XブロックTは、ぜんぶ通れなくて弾も止まる壁です(壊れません)。ブッシュ(雪)だけは隠れられます。ワープ装置は床なので歩けて弾も通ります：A(赤)・B(青)・C(緑)・D(黄)・E(紫)を、同じ色で必ず2個ずつ置くと1組になります(線でつながって見えます)。1秒乗ると起動して相手の装置へワープ→2.5秒開く→4秒使えない。外周のかこいはありません。まわりは自動で雪のクリスマスの国になります。'}};
+const NM={'#':'がけ',R:'岩',K:'クリスタル',C:'木箱',B:'たる',W:'壁',F:'柵','~':'水',b:'ブッシュ',c:'サボテン',S:'金庫',L:'ロリポップ',M:'マシュマロ',P:'ロープ',Y:'さくらんぼ',X:'パワーボックス',Z:'ゾーン',A:'ピンクのブロック',E:'水色のブロック',D:'サイコロ',N:'ポーン',H:'ナイト',I:'アイスブロック',G:'プレゼント',T:'Xブロック'};
 const NMC={W:'クッキーの壁'};
-const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a',X:'#ff8a1c',Z:'#ffd23f'};
-const nmOf=(th,k)=>(th==='candy'&&NMC[k])||NM[k];
+const COL={'#':'#252a78',R:'#d8d0f4',K:'#e650e0',C:'#e0963a',B:'#8f5a2c',F:'#c98a4b','~':'#2fa3f0',c:'#3fa860',S:'#4f86d8',L:'#2f8cff',M:'#ff9fc8',P:'#e0307f',Y:'#e0123a',X:'#ff8a1c',Z:'#ffd23f',A:'#d4147a',E:'#1a95e0',D:'#2f86e0',N:'#d9264f',H:'#e88bb4',I:'#2fb4f0',G:'#e0293a',T:'#d9d0fa'};
+const NMX={A:'ワープ 赤(AA)',B:'ワープ 青(BB)',C:'ワープ 緑(CC)',D:'ワープ 黄(DD)',E:'ワープ 紫(EE)'},PADCOL={A:'#ff4a5a',B:'#3a8cff',C:'#3ddc6a',D:'#ffd23f',E:'#b36bff'},PN={A:'赤',B:'青',C:'緑',D:'黄',E:'紫'};   /* クリスマスのA〜Eはワープ装置(同じ文字が2個で1組) */
+const nmOf=(th,k)=>(th==='candy'&&NMC[k])||(th==='xmas'&&NMX[k])||NM[k];
 const SYM=['反転なし','左右反転','上下反転','点対称','4方向反転'];
 const LS={g:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let selZ=-1,zRad=3.5,zdrag=null;   /* selZ=選んでいるゾーン / zRad=次に置くゾーンの半径 / zdrag=ドラッグ中のゾーン */
@@ -131,7 +135,7 @@ const thOf=m=>TH[m.theme]?m.theme:(MD[m.mode]||MD.gem).def;                 /* t
 const tools=(md,th)=>TH[th].t+(md==='hs'?'S':'')+(md==='sd'?'X':'')+(md==='hz'?'Z':'');                            /* そのマップで使えるブロック(強奪の時は金庫も) */
 const border=(th,x,z,h,md)=>md==='sd'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ring'?(x==0||z==0||x==W-1||z==h-1):TH[th].edge==='ud'?(z==0||z==h-1):false;
 const isB=(x,z)=>border(M.theme,x,z,M.rows.length,M.mode);
-const bcOf=(md,th)=>md==='sd'?(th==='candy'?'P':'F'):TH[th].bc;   /* ソロバトルロイヤルの外周は四辺ぜんぶ囲む */
+const bcOf=(md,th)=>md==='sd'?(th==='candy'?'P':th==='toy'?'A':th==='xmas'?'I':'F'):TH[th].bc;   /* ソロバトルロイヤルの外周は四辺ぜんぶ囲む */
 const half=(z,h)=>(z+.5>=h/2)?0:1;                                           /* 0=下半分(青チーム) / 1=上半分(赤チーム)。script.js の金庫の判定と同じ */
 const cs=()=>JSON.stringify([M.rows,M.sp,M.zones]);
 const toast=t=>{const e=$('#ts');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,t.length>24?3200:1800)};
@@ -172,6 +176,13 @@ function tile(x,px,py,T,t,th){
  if(t==='.')return;
  const rr=(a,b,c,d,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+c,b,a+c,b+d,r);x.arcTo(a+c,b+d,a,b+d,r);x.arcTo(a,b+d,a,b,r);x.arcTo(a,b,a+c,b,r);x.closePath()};
  const ci=(a,b,r)=>{x.beginPath();x.arc(px+T*a,py+T*b,T*r,0,7)};
+ if(th==='xmas'&&(t==='A'||t==='B'||t==='C'||t==='D'||t==='E'||t==='I'||t==='G'||t==='T')){   /* クリスマス：ワープ装置(八角形)・アイスブロック・プレゼント・Xブロック */
+  if(t==='I'){x.fillStyle=COL.I;rr(px+.5,py+.5,T-1,T-1,3);x.fill();x.fillStyle='#0003';rr(px+T*.27,py+T*.27,T*.46,T*.46,2);x.fill();return}
+  if(t==='G'){x.fillStyle=COL.G;rr(px+1,py+1,T-2,T-2,2);x.fill();x.fillStyle='#f6c63a';x.fillRect(px+T*.42,py+1,T*.16,T-2);x.fillRect(px+1,py+T*.42,T-2,T*.16);return}
+  if(t==='T'){x.fillStyle=COL.T;rr(px+.5,py+.5,T-1,T-1,3);x.fill();x.strokeStyle='#8f80d6';x.lineWidth=Math.max(1.5,T*.1);x.lineCap='round';x.beginPath();x.moveTo(px+T*.28,py+T*.28);x.lineTo(px+T*.72,py+T*.72);x.moveTo(px+T*.72,py+T*.28);x.lineTo(px+T*.28,py+T*.72);x.stroke();return}
+  const cx=px+T/2,cy=py+T/2,oc=(r)=>{x.beginPath();for(let k=0;k<8;k++){const a=Math.PI/8+k*Math.PI/4;x[k?'lineTo':'moveTo'](cx+Math.cos(a)*T*r,cy+Math.sin(a)*T*r)}x.closePath()};
+  oc(.5);x.fillStyle='#8f99b0';x.fill();oc(.36);x.fillStyle=PADCOL[t];x.fill();
+  x.fillStyle='#fff';x.font='800 '+Math.max(8,T*.32)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,cx,cy+T*.02);return}
  x.fillStyle=t==='b'?TH[th].bush[0]:t==='W'?(th==='candy'?'#f7a31f':'#d0613f'):COL[t];
  if(t==='Z'){x.globalAlpha=.8;x.fillRect(px,py,T,T);x.globalAlpha=1;x.strokeStyle='#ff9d00';x.lineWidth=1.5;x.strokeRect(px+1,py+1,T-2,T-2);return}
  if(t==='#'){x.fillRect(px,py,T,T);return}
@@ -189,14 +200,27 @@ function tile(x,px,py,T,t,th){
  if(t==='S'){rr(px-1,py-1,T+2,T+2,4);x.fill();x.strokeStyle='#1b2a5a';x.lineWidth=1.8;x.stroke();x.fillStyle='#ffd23f';ci(.5,.5,.24);x.fill();x.fillStyle='#fff3';rr(px+T*.18,py+T*.14,T*.64,T*.12,2);x.fill();return}
  if(t==='L'||t==='M'||t==='Y'){ci(.5,.5,.38);x.fill();x.fillStyle='#fff7';ci(.38,.36,.1);x.fill();return}
  if(t==='P'){rr(px,py+T*.22,T,T*.56,T*.26);x.fill();x.fillStyle='#fff5';x.fillRect(px+T*.2,py+T*.3,T*.18,T*.4);x.fillRect(px+T*.62,py+T*.3,T*.18,T*.4);return}
+ if(t==='A'||t==='E'){rr(px+.5,py+.5,T-1,T-1,3);x.fill();x.fillStyle='#0004';rr(px+T*.27,py+T*.27,T*.46,T*.46,2);x.fill();return}
+ if(t==='D'){rr(px+.5,py+.5,T-1,T-1,4);x.fill();x.fillStyle='#fff';[[.3,.3],[.7,.3],[.5,.5],[.3,.7],[.7,.7]].forEach(([a,b])=>{ci(a,b,.1);x.fill()});return}
+ if(t==='N'){ci(.5,.36,.22);x.fill();rr(px+T*.2,py+T*.56,T*.6,T*.34,3);x.fill();return}
+ if(t==='H'){rr(px+T*.16,py+T*.66,T*.68,T*.26,3);x.fill();x.beginPath();x.moveTo(px+T*.26,py+T*.7);x.lineTo(px+T*.3,py+T*.3);x.lineTo(px+T*.5,py+T*.1);x.lineTo(px+T*.84,py+T*.42);x.lineTo(px+T*.74,py+T*.56);x.lineTo(px+T*.6,py+T*.5);x.lineTo(px+T*.66,py+T*.7);x.closePath();x.fill();return}
  rr(px+1,py+1,T-2,T-2,3);x.fill();x.strokeStyle='#0006';x.lineWidth=1.3;x.stroke();
  if(t==='C'){x.beginPath();x.moveTo(px+3,py+3);x.lineTo(px+T-3,py+T-3);x.moveTo(px+T-3,py+3);x.lineTo(px+3,py+T-3);x.stroke()}}
+/* ===== ワープ装置(クリスマス)：同じ文字を上の行から順(同じ行は左から)に2個ずつペアにする。ゲームの WARP と同じ決め方 ===== */
+function padList(rows){const o={};rows.forEach((r,z)=>[...r].forEach((c,i)=>{if(c==='A'||c==='B'||c==='C'||c==='D'||c==='E')(o[c]=o[c]||[]).push([i,z])}));return o}
+function drawPads(x,T){const o=padList(M.rows);
+ Object.keys(o).forEach(c=>{const L=o[c];
+  for(let i=0;i+1<L.length;i+=2){const a=L[i],b=L[i+1];x.save();x.setLineDash([T*.3,T*.2]);x.lineWidth=Math.max(2,T*.12);x.strokeStyle=PADCOL[c];x.globalAlpha=.9;x.beginPath();x.moveTo((a[0]+.5)*T,(a[1]+.5)*T);x.lineTo((b[0]+.5)*T,(b[1]+.5)*T);x.stroke();x.restore()}
+  if(L.length%2){const q=L[L.length-1],cx=(q[0]+.5)*T,cy=(q[1]+.5)*T;x.beginPath();x.arc(cx,cy-T*.55,T*.3,0,7);x.fillStyle='#ff2a2a';x.fill();x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke();x.fillStyle='#fff';x.font='800 '+Math.max(9,T*.45)+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('!',cx,cy-T*.53)}})}
+const padMsg=m=>{if(thOf(m)!=='xmas')return'';const n={};m.rows.forEach(r=>[...r].forEach(c=>{if(c==='A'||c==='B'||c==='C'||c==='D'||c==='E')n[c]=(n[c]||0)+1}));
+ const bad=Object.keys(n).sort().filter(k=>n[k]%2).map(k=>PN[k]+'('+k+')が'+n[k]+'個');return bad.length?'　※ワープ装置は同じ色を2個で1組にします：'+bad.join('・')+'。余った1個は何も無い床になります':''};
 function draw(){
  const T=zoom,H=M.rows.length,d=devicePixelRatio||1,x=cv.getContext('2d');
  cv.width=W*T*d;cv.height=H*T*d;cv.style.width=W*T+'px';cv.style.height=H*T+'px';
  x.setTransform(d,0,0,d,0,0);x.fillStyle=TH[M.theme].bg;x.fillRect(0,0,W*T,H*T);
  if(grid){x.strokeStyle='#0000002e';x.lineWidth=1;x.beginPath();for(let i=1;i<W;i++){x.moveTo(i*T+.5,0);x.lineTo(i*T+.5,H*T)}for(let j=1;j<H;j++){x.moveTo(0,j*T+.5);x.lineTo(W*T,j*T+.5)}x.stroke()}
  for(let z=0;z<H;z++)for(let i=0;i<W;i++)tile(x,i*T,z*T,T,M.rows[z][i],M.theme);
+ if(M.theme==='xmas')drawPads(x,T);   /* ワープ装置：ペアを線でつなぐ。相手がいない装置には赤い ! */
  if(M.mode==='hz')drawZones(x,T);   /* ゾーンはブロックの上に重ねて描く(ブロックが透けて見える) */
  /* 金庫：下半分=青チーム / 上半分=赤チームの色の輪をつける */
  if(M.mode==='hs')for(let z=0;z<H;z++)for(let i=0;i<W;i++)if(M.rows[z][i]==='S'){x.beginPath();x.arc((i+.5)*T,(z+.5)*T,T*.78,0,7);x.lineWidth=3;x.strokeStyle=half(z,H)?'#ff4a4a':'#37a3ff';x.stroke()}
@@ -226,9 +250,9 @@ function zoneAct(k){
  if(k==='zx'){if(!M.zones[selZ])return toast('消したいゾーンを、先に「ゾーン」ボタンでタップして選んでください');mark();M.zones.splice(selZ,1);selZ=-1;done();draw();return toast('ゾーンを消しました')}
  const d=k==='z+'?.5:-.5,q=M.zones[selZ];
  if(q){const r=zcl(q[2]+d);if(r!==q[2]){mark();q[2]=r;done()}zRad=r}else zRad=zcl(zRad+d);
- draw();toast('ゾーンの半径 '+zRad+'マス（直径 '+zRad*2+'マス）'+(q?'':'　※次に置くゾーンの大きさ'))}
+ draw();toast('ゾーンの半径 '+zRad+'マス'+(q?'':'　※次に置くゾーンの大きさ'))}
 /* ===== パレット ===== */
-function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').flatMap(k=>k==='Z'?[[k,0,'ゾーン'],['z-','➖','半径−'],['z+','➕','半径＋'],['zx','🗑','ゾーン削除']]:[[k,0,nmOf(th,k)]]),...(md==='sd'?[['sb',0,'出撃位置(10)']]:[['sb',0,'青スポーン'],['sr',0,'赤スポーン']])];
+function buildPal(){const md=M.mode,th=M.theme,it=[['e','🗑','削除'],['h','✋','移動'],...tools(md,th).split('').flatMap(k=>k==='Z'?[[k,0,'ゾーン'],['z-','➖','半径−'],['z+','➕','半径＋'],['zx','🗑','ゾーン削除']]:[[k,0,nmOf(th,k)]]),...(md==='sd'?[['sb',0,'出撃位置×10']]:[['sb',0,'青スポーン'],['sr',0,'赤スポーン']])];
  pal.innerHTML=it.map(([k,i,n])=>`<button class="it${k===tool?' on':''}" data-k="${k}">${i?`<span>${i}</span>`:'<canvas width="80" height="80"></canvas>'}<small>${n}</small></button>`).join('');
  pal.querySelectorAll('canvas').forEach(c=>{const k=c.parentNode.dataset.k,x=c.getContext('2d');x.fillStyle=TH[th].bg;x.fillRect(0,0,80,80);
   if(k[0]==='s'&&k.length==2){x.beginPath();x.arc(40,40,30,0,7);x.fillStyle=k=='sr'?'#ff3a3acc':'#3a5bffcc';x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()}else if(k==='Z'){x.beginPath();x.arc(40,40,31,0,7);x.fillStyle='rgba(50,135,235,.55)';x.fill();x.lineWidth=6;x.strokeStyle='#37a3ff';x.stroke();x.beginPath();x.arc(40,40,20,0,7);x.lineWidth=2;x.strokeStyle='#fffa';x.stroke()}else tile(x,6,6,68,k,th)})}
@@ -283,13 +307,14 @@ $('#ex').onclick=()=>{location.href='index.html'};
 /* ===== 保存・出力 ===== */
 const saved=()=>custom.some(c=>c.id===M.id);
 /* 強奪：金庫が上下に1つずつ無ければ、そのことを知らせる(無い側はゲームが真ん中の奥に自動で置きます) */
-function safeMsg(m){if(m.mode==='hz')return(m.zones&&m.zones.length)?'':'　※ゾーンが無いので、ゲームでは真ん中に自動で置かれます';if(m.mode!=='hs')return'';const h=m.rows.length,n=[0,0];m.rows.forEach((r,z)=>[...r].forEach(c=>{if(c==='S')n[half(z,h)]++}));
- const miss=[n[1]?'':'上(赤)',n[0]?'':'下(青)'].filter(Boolean);return miss.length?'　※'+miss.join('と')+'の金庫が無いので、ゲームでは真ん中の奥に自動で置かれます':''}
+function safeMsg(m){return padMsg(m)+safeMsg0(m)}
+function safeMsg0(m){if(m.mode==='hz')return(m.zones&&m.zones.length)?'':'　※ゾーンが無いので、ゲームでは真ん中に自動で置かれます';if(m.mode!=='hs')return'';const h=m.rows.length,n=[0,0];m.rows.forEach((r,z)=>[...r].forEach(c=>{if(c==='S')n[half(z,h)]++}));
+ const miss=[n[1]?'':'上側の赤チーム',n[0]?'':'下側の青チーム'].filter(Boolean);return miss.length?'　※'+miss.join('と')+'の金庫が無いので、ゲームでは真ん中の奥に自動で置かれます':''}
 function saveCur(){if(gone(M.id)){del[M.id]=false;LS.s('mm_deleted',del)}const d=toData(M),i=custom.findIndex(c=>c.id===M.id);i<0?custom.push(d):custom[i]=d;LS.s('mm_custom',custom);dirty=false}
 $('#sv').onclick=()=>{if(!dirty&&!saved())return toast('まだ変更がありません');saveCur();toast('保存しました'+safeMsg(M))};
 function fileText(){
  const all=allMaps(),q=JSON.stringify,dead=BUILTIN.filter(m=>gone(m.id)).map(m=>m.id);
- const head='/* マップメーカー出力 (既存マップ + 作ったマップ)\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪(ヘイスト) / wo=殲滅 / hz=ホットゾーン / sd=ソロバトルロイヤル   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子   ← 見た目と使えるブロック(無ければモードのもとのテーマ)\n   rows : 1行=横21マス、上から下へ\n   文字 : (洞窟)   . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          (砂漠)   . 床  W 壁(壊せる)  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          (お菓子) . 床  W クッキーの壁(壊せる)  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          S 金庫(強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ)\n   zones: ホットゾーンの丸いゾーン [x,z,半径]。マス単位(0.5=マスの中心)。ブロックの上にも重ねて置ける(無ければ真ん中に自動で置く)\n   spawn: blue=下のチーム red=上のチーム 座標は(x,z)マス単位(0.5=マスの中心) */\n';
+ const head='/* マップメーカー出力\n   mode : gem=エメラルドハント / ko=ノックアウト / hs=強奪 / wo=殲滅 / hz=ホットゾーン / sd=ソロバトルロイヤル / du=デュエル   ← ルール\n   theme: cave=洞窟 / desert=砂漠 / candy=お菓子 / toy=おもちゃ / xmas=クリスマス   ← 見た目と使えるブロック\n   rows : 1行=横21マス、上から下へ\n   文字 : 洞窟     . 床  # がけ  R 岩  K クリスタル  C 木箱  B たる  b ブッシュ\n          砂漠     . 床  W 壁  C 木箱  B たる  ~ 水  b ブッシュ  c サボテン  F 柵\n          お菓子   . 床  W クッキーの壁  L ロリポップ  M マシュマロ  P ロープ  Y さくらんぼ  b ブッシュ\n          おもちゃ . 床  A ピンクのブロック  E 水色のブロック  D サイコロ  N ポーン  H ナイト  b ブッシュ   ← ぜんぶ通れない・弾も止まる・壁を壊せる攻撃で壊れる(ブッシュは通れる・壊れる・燃える)\n          クリスマス . 床  I アイスブロック  G プレゼント  T Xブロック  b ブッシュ(雪)   ← ぜんぶ通れない・弾も止まる。T(Xブロック)は絶対に壊れない / I・G は壁を壊せる攻撃で壊れる / ブッシュは壊れる・燃える\n                     A〜E ワープ装置(床なので歩ける・弾も通る)。同じ文字が2つで1組：A=赤 B=青 C=緑 D=黄 E=紫。1秒乗ると起動して相手へワープ→2.5秒開く→4秒使えない\n          S 金庫   強奪のときだけ。下半分=青チーム・上半分=赤チームに1つずつ\n   zones: ホットゾーンの丸いゾーン [x,z,半径]。マス単位で、0.5がマスの中心。ブロックの上にも重ねて置ける。無ければ真ん中に自動で置く\n   spawn: blue=下のチーム red=上のチーム 座標はx,zのマス単位で、0.5がマスの中心 */\n';
  return head+'window.MAPS=[\n'+all.map(m=>' {"id":'+q(m.id)+',"mode":'+q(m.mode)+',"theme":'+q(thOf(m))+',"name":'+q(m.name)+(m.builtin?',"builtin":1':'')+',"w":'+(m.rows[0]||'').length+',"h":'+m.rows.length+',\n  "rows":[\n'+m.rows.map(r=>'   '+q(r)).join(',\n')+'\n  ],\n'+(m.mode==='hz'&&Array.isArray(m.zones)&&m.zones.length?'  "zones":'+q(m.zones)+',\n':'')+'  "spawn":'+q(m.spawn)+'}').join(',\n')+'\n];\n'+(dead.length?'window.MAPS_DELETED='+q(dead)+';\n':'')}
 $('#ou').onclick=()=>{if(dirty||saved())saveCur();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fileText()],{type:'text/javascript'}));a.download='maps.js';document.body.appendChild(a);a.click();a.remove();
@@ -320,7 +345,7 @@ $('#nw').onclick=()=>{if(dirty&&!confirm('保存していない変更は消え�
 $('#ls').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=allMaps(),m=all[b.dataset.i];
  if(b.dataset.a==='ed'){if(dirty&&!confirm('保存していない変更は消えます。開きますか？'))return;loadMap(JSON.parse(JSON.stringify(m)),1);$('#dlg').classList.remove('on')}
  else if(all.length<2)toast('最後の1つは削除できません');
- else if(confirm('「'+m.name+'」を削除しますか？'+(m.builtin?'\n（最初から入っているマップです）':'')))removeMap(m.id)};
+ else if(confirm('「'+m.name+'」を削除しますか？'+(m.builtin?'\n最初から入っているマップです。':'')))removeMap(m.id)};
 /* ===== 起動 ===== */
 let dr=LS.g('mm_draft');if(dr&&gone(dr.id))dr=null;loadMap(dr||blank('ko','desert'));if(dr)dirty=true;toast('1本指で配置・2本指でスクロール');
 })();

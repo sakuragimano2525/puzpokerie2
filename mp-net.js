@@ -3,18 +3,24 @@
    ------------------------------------------------------------
    DBの形（すべて gr/ の下。別ゲームのデータとは混ざらない）
      gr/open                         … いま入れるルームの目印 { room, ts }
-     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', mode:'team'|'sd', jo, players:{pid:{slot,jo,name,nc,ch,ready,lost}}, game:{t0,cfg[6|10]} }   nc＝名前の色の番号(0〜11)
+     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', mode:'team'|'sd'|'du', jo, players:{pid:{slot,jo,name,nc,ch,lu,lm,ready,lost}}, game:{t0,cfg[6|10]} }   nc＝名前の色の番号(0〜11)
      gr/rooms/{rid}/st/{pid}         … その人が持っているユニットの状態（位置・HPなど。約16回/秒）
      gr/rooms/{rid}/ev/{push}        … みんなに配るイベント（攻撃・ジェム・やられ・終了）
      gr/rooms/{rid}/gm/{gemId}       … ジェムの取り合い判定（先にtransactionで取った人の勝ち）
 
    スロット：チーム戦は0〜2=A / 3〜5=B、ソロBRは0〜9の全員別陣営。空き枠はBOT。
+    デュエル(mode:'du')：最大2人。スロットは 0=上(A) / 3=下(B) の2つだけ(上下に分かれて重ならない)。
+      lu=その人の出す3体(キャラ番号を「,」でつないだ文字列・出る順) / lm=3体のスキン(「|」区切り)
+      game.cfg は6つ(A側の3体 → B側の3体)。人間の側は3つとも同じ pid、空き側はBOT3体
    ============================================================ */
 (function (root) {
   'use strict';
   const P = 'gr/';
   let MAXP = 6;
   let openPath = 'open';
+  /* モードごとの最大人数と、募集の目印(gr/open*)の場所 */
+  const maxOf = m => m === 'sd' ? 10 : m === 'du' ? 2 : 6;
+  const pathOf = m => m === 'sd' ? 'open_sd' : m === 'du' ? 'open_du' : 'open';
   const START_DELAY = 1800;   // 「開始」から試合の頭までの猶予(ms)。全員の端末が準備する時間
   const STALE_MS = 15000;     // これ以上状態が来なければ「切断」とみなす(iPhoneは描画の作り直し等で数秒止まることがあるので長めに待つ)
   const FIRST_MS = 20000;     // まだ一度も状態が届いていない人(読み込み中・アプリが裏にいる等)には、もっと長く待つ
@@ -79,6 +85,7 @@
     N.leaderOf = leaderOf;
     function pickSlot(ps) {
       const used = new Set(keys(ps).map(k => ps[k].slot));
+      if (MAXP === 2) { for (const s of [0, 3]) if (!used.has(s)) return s; return -1; }      // デュエル：上(0)と下(3)の2枠だけ
       const cnt = [0, 0];
       used.forEach(s => cnt[s < 3 ? 0 : 1]++);
       if (MAXP === 10) { for (let i = 0; i < 10; i++) if (!used.has(i)) return i; return -1; }
@@ -90,7 +97,7 @@
       const cfg = [];
       let bn = 0;
       /* バトロワ(10人)以外：ボットは人間プレイヤーともほかのボットとも別のキャラにする */
-      const uniq = MAXP !== 10;
+      const uniq = true;   /* バトロワ含め、BOTは人間ともBOT同士とも被らない */
       const taken = new Set();
       if (uniq) for (let s = 0; s < MAXP; s++) {
         const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
@@ -101,21 +108,66 @@
         for (let i = 0; i < chCount; i++) if (!taken.has(i)) pool.push(i);
         for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
       }
+      /* ソロバトロワ(10人)：開始位置(sp=0〜9)をシャッフルして割り当てる。座席(slot)と開始位置を切り離し、
+         BOTも含め全員被らない。cfg で全端末に配られるので全員の画面で同じ開始位置になる */
+      const sps = MAXP === 10 ? Array.from({ length: 10 }, (_, i) => i) : null;
+      if (sps) for (let i = sps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [sps[i], sps[j]] = [sps[j], sps[i]]; }
       for (let s = 0; s < MAXP; s++) {
         const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
-        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0, sm: ps[k].sm || '' });
-        else cfg.push({ bot: 1, name: 'ボット' + (++bn), ch: (uniq && pool.length) ? pool.pop() : Math.floor(Math.random() * chCount) });
+        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0, sm: ps[k].sm || '', ...(sps ? { sp: sps[s] } : {}) });
+        else {
+          const ch = (uniq && pool.length) ? pool.pop() : Math.floor(Math.random() * chCount);
+          /* BOTのスキン: スキンがあるキャラは5%で通常と違うランダムなスキン。cfgのsmで全端末に同期される */
+          let sm = '';
+          try {
+            const a = (typeof GSK === 'object' && GSK && Array.isArray(GSK[ch])) ? GSK[ch].filter(x => x && x.m != null && x.m !== '' && typeof GOD === 'object' && GOD && GOD[x.m]) : [];
+            if (a.length && Math.random() < .05) sm = String(a[Math.floor(Math.random() * a.length)].m);
+          } catch (e) {}
+          cfg.push({ bot: 1, name: 'ボット' + (++bn), ch, sm, ...(sps ? { sp: sps[s] } : {}) });
+        }
       }
+      return cfg;
+    }
+    /* デュエル：人が出す3体の並び(lu)を、いくつ目も重ならない0〜chCount-1のキャラ番号3つに直す。おかしければ ch から作る */
+    function luOf(p) {
+      const a = String(p.lu || '').split(',').map(x => parseInt(x, 10));
+      if (a.length === 3 && a.every(v => Number.isInteger(v) && v >= 0 && v < chCount) && new Set(a).size === 3) return a;
+      const o = [Math.max(0, Math.min(chCount - 1, p.ch | 0))];
+      for (let i = 0; o.length < 3 && i < chCount; i++) if (!o.includes(i)) o.push(i);
+      return o;
+    }
+    /* デュエルの cfg：A側の3体 → B側の3体の合計6つ。人のいる側は3つとも同じ pid(持ち主は同じ人)。空き側はBOTがランダムの3体(重ならない) */
+    function buildCfgDu(ps) {
+      const cfg = [];
+      [0, 3].forEach((slot, t) => {
+        const k = keys(ps).find(q => ps[q].slot === slot && !ps[q].lost);
+        if (k) {
+          const p = ps[k], lu = luOf(p), sms = String(p.lm || '').split('|');
+          for (let i = 0; i < 3; i++) cfg.push({ pid: k, name: p.name, ch: lu[i], nc: p.nc | 0, sm: sms[i] || '' });
+        } else {
+          const pool = [];
+          for (let i = 0; i < chCount; i++) pool.push(i);
+          for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+          pool.slice(0, 3).forEach(ch => {
+            let sm = '';
+            try {
+              const a = (typeof GSK === 'object' && GSK && Array.isArray(GSK[ch])) ? GSK[ch].filter(x => x && x.m != null && x.m !== '' && typeof GOD === 'object' && GOD && GOD[x.m]) : [];
+              if (a.length && Math.random() < .05) sm = String(a[Math.floor(Math.random() * a.length)].m);
+            } catch (e) {}
+            cfg.push({ bot: 1, name: 'ボット', ch, sm });
+          });
+        }
+      });
       return cfg;
     }
     function derive(v) {
       const ps = v.players || {};
-      return { state: v.state, players: ps, leader: leaderOf(ps), game: v.game || null, map: v.map || null, me: pid };
+      return { state: v.state, players: ps, leader: leaderOf(ps), game: v.game || null, map: v.map || null, mode: v.mode || 'team', me: pid };
     }
     function freshLobby(profile) {
       const o = { state: 'lobby', jo: 0, ts: N.now(), players: {}, mode: profile.mode || 'team' };
       if (profile.map) o.map = profile.map;          // ルームのマップ(リーダーが左下のボタンで変えられる)
-      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', ready: false };
+      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', ready: false };
       return o;
     }
     const newRoomId = () => 'r' + Date.now().toString(36) + makeId();
@@ -134,7 +186,7 @@
             const slot = pickSlot(ps);
             if (slot < 0) return;
             cur.jo = (cur.jo || 0) + 1;
-            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', ready: false };
+            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', ready: false };
             return cur;
           }, undefined, false);
           if (res.committed) return 'ok';
@@ -154,8 +206,8 @@
 
     N.joinRandom = async function (profile, cb) {
       await N.leave(true);
-      MAXP = profile.mode === 'sd' ? 10 : 6;
-      openPath = profile.mode === 'sd' ? 'open_sd' : 'open';
+      MAXP = maxOf(profile.mode);
+      openPath = pathOf(profile.mode);
       const deadline = Date.now() + 15000;
       while (Date.now() < deadline) {
         const op = (await ref(openPath).once('value')).val();
@@ -203,8 +255,8 @@
         first = false; clearTimeout(firstT);
         try { const m = JSON.parse(JSON.stringify(v.players[pid])); delete m.lost; m.ready = false; myRec = m; } catch (e) {}
         /* マップ変更でモードが切り替わった場合、参加者全員の上限・待機ルームを同期する */
-        MAXP = v.mode === 'sd' ? 10 : 6;
-        openPath = v.mode === 'sd' ? 'open_sd' : 'open';
+        MAXP = maxOf(v.mode);
+        openPath = pathOf(v.mode);
         /* 切断扱いが取り消された人は、「最後に状態が届いた時刻」をいまに戻す(すぐ再判定されないように) */
         const prevPs = N.lobby && N.lobby.players;
         if (prevPs) for (const k of keys(v.players)) if (prevPs[k] && prevPs[k].lost && !v.players[k].lost) lastRecv[k] = performance.now();
@@ -247,7 +299,7 @@
       const L = N.lobby, rid = N.rid;
       if (!L || !rid || !lobbyRef || leaving || migrating || rejoining) return;
       if (L.state !== 'lobby' || L.leader !== pid) return;
-      const mx = L.mode === 'sd' ? 10 : 6, path = L.mode === 'sd' ? 'open_sd' : 'open';
+      const mx = maxOf(L.mode), path = pathOf(L.mode);
       const liveN = live(L.players).length;
       if (liveN >= mx) return;                                   // 満員なら募集しない
       const mk = (await ref(path).once('value')).val();
@@ -270,7 +322,7 @@
       migrating = true;
       const oldRid = N.rid, oldLr = lobbyRef, oldLis = lobbyListener, cb = lobbyCb, mode = N.lobby.mode || 'team';
       try {
-        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', mode });
+        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', lu: myRec.lu || '', lm: myRec.lm || '', mode });
         if (r !== 'ok') {
           dbg('[MP] 合流できず: ' + r + ' (' + target + ')');
           if (r === 'dead' || r === 'started') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
@@ -354,7 +406,8 @@
     N.moveTo = slot => lobbyTx(cur => {
       if (cur.state !== 'lobby') return;
       const ps = cur.players, me = ps[pid];
-      if (!(slot >= 0 && slot < MAXP) || me.slot === slot) return;
+      const okSlot = cur.mode === 'du' ? (slot === 0 || slot === 3) : (slot >= 0 && slot < MAXP);      // デュエルは上(0)と下(3)だけ
+      if (!okSlot || me.slot === slot) return;
       const other = keys(ps).find(k => ps[k].slot === slot);
       if (other) ps[other].slot = me.slot;
       me.slot = slot;
@@ -371,14 +424,16 @@
       if (p.nc != null) cur.players[pid].nc = p.nc | 0;
       if (p.ch != null) cur.players[pid].ch = p.ch;
       if (p.sm != null) cur.players[pid].sm = String(p.sm);          // スキンのモデルID(通常スキンは空文字)
+      if (p.lu != null) cur.players[pid].lu = String(p.lu);          // デュエル：出す3体(キャラ番号を , でつないだもの)
+      if (p.lm != null) cur.players[pid].lm = String(p.lm);          // デュエル：3体のスキン( | 区切り)
       return cur;
     });
     // リーダーだけ：ルームのマップを変える(全員の端末に配られ、各自そのマップの画面へ移る)。変えたら全員の「準備完了」は外れる
     N.setMap = async id => {
       if (!/^[\w-]+$/.test(id || '')) return 'fail';
       const selected = (root.MAPS || []).find(m => m && m.id === id);
-      const nextMode = selected && selected.mode === 'sd' ? 'sd' : 'team';
-      const nextMax = nextMode === 'sd' ? 10 : 6;
+      const nextMode = selected && selected.mode === 'sd' ? 'sd' : selected && selected.mode === 'du' ? 'du' : 'team';
+      const nextMax = maxOf(nextMode);
       const oldPath = openPath;
       const roomId = N.rid;
       let reason = 'fail';
@@ -390,14 +445,14 @@
         cur.mode = nextMode;
         cur.map = id;
         /* モード間で枠数が変わるため、参加者を入室順に並べ直す。チーム戦は3対3になる */
-        ids.forEach((k, i) => { cur.players[k].slot = i; });
+        ids.forEach((k, i) => { cur.players[k].slot = nextMode === 'du' ? i * 3 : i; });      // デュエルは上(0)と下(3)
         keys(cur.players).forEach(k => { cur.players[k].ready = false; });
         reason = 'ok';
         return cur;
       });
       if (!res.committed) return reason;
       MAXP = nextMax;
-      openPath = nextMode === 'sd' ? 'open_sd' : 'open';
+      openPath = pathOf(nextMode);
       /* 旧モードの募集札を外し、新モードの部屋として募集し直す */
       try {
         await ref(oldPath).transaction(c => (c && c.room === N.rid) ? null : c, undefined, false);
@@ -460,7 +515,7 @@
         if (leaderOf(ps) !== pid) { msg = 'leader'; return; }
         for (const k of live(ps)) if (k !== pid && !ps[k].ready) { msg = 'notready'; return; }
         cur.state = 'playing';
-        cur.game = { t0: N.now() + START_DELAY, cfg: buildCfg(ps) };
+        cur.game = { t0: N.now() + START_DELAY, cfg: cur.mode === 'du' ? buildCfgDu(ps) : buildCfg(ps) };
         return cur;
       });
       if (!res.committed) return msg;

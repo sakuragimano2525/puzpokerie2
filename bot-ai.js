@@ -132,7 +132,7 @@ function resetTac(S,u){
  S.av=[];S.bad=[];S.stuckAll=0;S.stuckT=-9;S.prPath=null;S.prLen=0;S.hx=0;S.hz=0;S.hl=0;S.pause=0;S.glanceT=S.t;S.wph=rnd()*6.28;S.unreach=-9;S.noPath=0;
  S.lastShot=-9;S.push=0;S.engT=S.t;S.tgtT=null;
  S.hsP=null;S.hsD=null;S.hsF=0;S.pushT=2.5+rnd()*4;S.pat=null;S.patT=0;S.patI=0;S.huntT=0;
- S.hsRole='atk';S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null;
+ S.hsRole='atk';S.wp=null;S.wpCd=0;S.wpNext=0;S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null;
  /* ソロバトルロイヤル用：性格(攻撃的かどうか。一度決めたらずっと同じ)／敵ごとの判断の記録／箱ごとの「行けなかった」記録 など */
  if(S.sdAg==null)S.sdAg=.2+rnd()*.65;
  S.sdSeen=new WeakMap();S.sdFight=false;S.sdDec=null;S.sdFightT=-9;S.badB=new Map();S.sdRest=0;S.sdRestT=0;S.sdRP=null;S.sdHunting=0;S.sdSp=null;S.sdBg=null;S.sdCamp=null;S.sdBias=new Map();S.sdBadSp=[];S.sdProg=null;S.gasHurtAt=-9;S.avAt=-99;S.ix=u.x;S.iz=u.z;S.it=S.t;S.brk=-9;S.wdT=-9;S.jg=null}
@@ -360,7 +360,7 @@ function shootAt(u,S,T){
  if(L.cover&&!a.en&&u.ammo*3/(a.am||3)<2&&d>R*.8&&!T.empty&&e.hp>killDmg(u))return;   /* 弾を節約 */
  if(rnd()<L.hesitate){S.fc=.1+rnd()*.25;return}
  const p=aimPoint(u,S,T,d),ang=atan2(p.z-u.z,p.x-u.x)+gauss()*L.aimSd*(.7+d/15);
- const D=(a.lob||a.tent)?clamp(hyp(p.x-u.x,p.z-u.z)+gauss()*.35,.8,R):d;
+ const D=a.splitA?clamp(hyp(p.x-u.x,p.z-u.z)-1.15+gauss()*.3,a.smin,a.rng-a.fr):(a.lob||a.tent)?clamp(hyp(p.x-u.x,p.z-u.z)+gauss()*.35,.8,R):d;
  atk(u,ang,0,D);S.lastShot=S.t;S.fc=a.en?.12:.04+rnd()*.06;
  if(S.ph==='peek')S.volley++;
  if(L.cover&&S.volley>=S.volMax)S.tt=min(S.tt,.1)}           /* 撃ち終えたらすぐ隠れる */
@@ -393,7 +393,13 @@ function tryProbe(u,S,dt){
   if(tot>0){let r0=rnd()*tot;for(const c of cand){r0-=c.w;if(r0<=0){tx=c.x+(rnd()-.5)*.6;tz=c.z+(rnd()-.5)*.6;break}}}}
  if(tx==null){S.pb=.4+rnd()*.3;return}
  const d=hyp(tx-u.x,tz-u.z),ang=atan2(tz-u.z,tx-u.x)+gauss()*L.aimSd*(.7+d/15);
- atk(u,ang,0,(a.lob||a.tent)?clamp(d+gauss()*.4,.8,R):d);S.pb=fast?1+rnd()*.8:3+rnd()*3.5}
+ atk(u,ang,0,a.splitA?clamp(d-1.15,a.smin,a.rng-a.fr):(a.lob||a.tent)?clamp(d+gauss()*.4,.8,R):d);S.pb=fast?1+rnd()*.8:3+rnd()*3.5}
+/* 風の弾のキャラ：敵がいなければ、まだ風が乗っていない味方を撃って速くする */
+function tryWind(u,S){
+ const a=u.c.a;if(!a.windA||S.fc>0||(u.acd||0)>0||u.ammo<2)return;
+ let best=null,bs=1e9;
+ for(const e of U){if(e.team!==u.team||e===u||!e.alive||e.sow||e.windT>0.6)continue;const d=hyp(e.x-u.x,e.z-u.z);if(d<2||d>a.rng*.9)continue;if(!los(u.x,u.z,e.x,e.z))continue;if(d<bs){bs=d;best=e}}
+ if(!best)return;atk(u,atan2(best.z-u.z,best.x-u.x)+gauss()*S.L.aimSd,0,bs);S.fc=.15}
 /* 回復弾のキャラ：敵がいなければ弱った味方を撃つ */
 function tryHeal(u,S){
  const a=u.c.a;if(!a.heal||S.fc>0||(u.acd||0)>0||u.ammo<1)return;
@@ -406,6 +412,8 @@ function ultKind(s){
  if(s.det)return'det';
  if(s.rew)return'rewind';   /* クロノア：巻き戻し */
  if(s.hook&&s.slam)return'pull';
+ if(s.wxSup)return'wx';if(s.quakeSup)return'quake';if(s.phase)return'phase';if(s.magSup)return'mag';if(s.windSup)return'wind';if(s.splitSup)return'split';
+ if(s.skSup)return'sksup';   /* 村野さやか: トリプルアクセル(飛んで巻き込む) */
  if(s.swap)return'swap';if(s.portal)return'portal';if(s.evoSup)return'evo';if(s.cresSup)return'cres';if(s.selfLaunch)return'launch';   /* アンカー：全員引き寄せて叩きつけ */
  if(s.tentAct)return'tent';
  if(s.stake)return'stake';
@@ -418,7 +426,7 @@ function ultKind(s){
  if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
  if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.storm||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
-const ultDmg=s=>s.slam?(s.d||0)+s.slam:(s.d||0)*(s.n||s.sh||1)*.6;   /* アンカーは1人にフック＋叩きつけ */
+const ultDmg=s=>s.skSup?(s.spinD||0)*(s.spins||3)+(s.d||0):s.slam?(s.d||0)+s.slam:(s.d||0)*(s.n||s.sh||1)*.6;   /* さやかは回転+着地の合計 */   /* アンカーは1人にフック＋叩きつけ */
 function escapeAngle(u,e){
  const base=e?atan2(u.z-e.z,u.x-e.x):u.dir+Math.PI;let best=base,bd=-1;
  for(const off of[0,.5,-.5,1,-1,1.5,-1.5]){const a=base+off;let d=0;for(;d<7;d+=.4)if(hit(u.x+cos(a)*d,u.z+sin(a)*d,.4))break;if(d>bd+.01){bd=d;best=a}if(d>=6.8&&off===0)break}
@@ -427,7 +435,10 @@ function cast(u,S,T,k){
  const e=T&&T.e;let ang=u.dir,D=null;
  if(e){const d=hyp(e.x-u.x,e.z-u.z),p=aimPoint(u,S,T,d);ang=atan2(p.z-u.z,p.x-u.x)+gauss()*S.L.aimSd*.6;D=hyp(p.x-u.x,p.z-u.z)}
  if(k==='piper'){ang=escapeAngle(u,e);D=null}
- if(k==='cres'&&D!=null)D=min(u.c.s.rng,D+1.65);   /* セレーネ：敵の少し先までダッシュして刃の輪に捉える */
+ if(k==='cres'&&D!=null)D=min(u.c.s.rng,D+1.65);
+ if(k==='sksup'&&D!=null)D=min(u.c.s.rng,D+1.4);   /* さやか: 敵の少し先に着地して巻き込みながら連れていく */
+ if(k==='split'&&D!=null)D=max(u.c.s.smin,min(u.c.s.rng-u.c.s.fr,D-1.3));   /* フラクタ：敵の少し手前で分裂させて扇を当てる */
+ if(k==='phase'||k==='wind'||k==='quake'||k==='mag')D=null;   /* セレーネ：敵の少し先までダッシュして刃の輪に捉える */
  atk(u,ang,1,D);S.upT=null;S.fc=.3;return true}
 function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);
@@ -446,6 +457,9 @@ function tryUlt(u,S,T){
  /* ジジ：1回目。少し離れた敵のところへ出現する */
  if(k==='gigi'){if(!T)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0>2&&d0<=s.rng+.5&&u.hp>u.mx*.45&&(d0>5||wait>2||e0.hp<=s.d))?cast(u,S,T,k):false}
  if(k==='heal')return useSup(u,0)?cast(u,S,null,k):false;
+ if(k==='wind'){const allies=U.filter(q=>q.team===u.team&&q.alive&&!q.isBox&&!q.sow).length;
+  const near=T?hyp(T.e.x-u.x,T.e.z-u.z):99;
+  return(allies>=2&&(near<9||u.hp<u.mx*.45||wait>13))?cast(u,S,T,k):false}   /* ツムジ：味方がいて戦闘中/ピンチ/ためすぎで追い風 */
  /* シリウス：ストックがあって敵が射程内なら、影を解き放つ(2体以上ためたか、近くで戦っているか、しばらく待った時) */
  if(k==='shsum'){if(!T||(u.shs|0)<1)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0<=s.rng+1&&((u.shs|0)>=2||d0<8||wait>6))?cast(u,S,T,k):false}
  /* クロノア：2段階。設置中はピンチ/回復が見込める/切れる直前に戻る。未設置は敵が近くHPに余裕がある時に置く */
@@ -478,6 +492,19 @@ function tryUlt(u,S,T){
   case'portal':ok=d>3&&(nIn>=2||wait>4||hoard||pinch);break;
   case'evo':ok=d<8&&(killable||nIn>=2||wait>2.5||hoard||(u.evo||0)<2);break;   /* フローリア：進化のために早めに使う */
   case'cres':ok=clean()&&d>1.6&&d<6.2&&((u.orbN||0)>=2||killable||nIn>=2||pinch||wait>5||hoard);break;   /* セレーネ：刃が2枚以上回っている時に敵へ飛び込む(刃が無い時はとどめ・ピンチ・温存しすぎの時だけ) */
+  case'wx':{const cur=(typeof WX!=='undefined'&&WX.on)?WX.cur:'cloudy';
+   /* ハレ女：雨/曇りの時に必殺技で快晴に変える。晴れ/快晴の間は温存し、とどめ・ピンチ・ためすぎの時だけ撃つ。
+      次が晴れに変わる直前(曇り残りわずか)も温存して、晴れの時間を快晴で上書きしない */
+   const soonSunny=cur==='cloudy'&&typeof WX!=='undefined'&&WX.seq===0&&WX.t<2.5;
+   ok=clean()&&d<s.rng&&(killable||pinch||hoard||((cur==='rain'||cur==='cloudy')&&!soonSunny&&(nIn>=1||wait>3)));break}
+  case'quake':ok=clean()&&d<s.rng&&(killable||nIn>=2||pinch||wait>5||hoard);break;   /* ドドン：敵が波の届く所にいる時に大きな地震波 */
+  case'phase':ok=d<8.5&&(!clean()||killable||pinch||wait>4||hoard);break;   /* スペクタ：壁の向こうの敵へ抜ける/とどめ/ピンチで逃げる */
+  case'mag':{let nc=0;const ga=atan2(e.z-u.z,e.x-u.x);
+   for(const m of S.mem.values()){if(!m.vis)continue;const q=m.e,dd=hyp(q.x-u.x,q.z-u.z);
+    if(dd<s.rng&&Math.abs(atan2(sin(atan2(q.z-u.z,q.x-u.x)-ga),cos(atan2(q.z-u.z,q.x-u.x)-ga)))<s.spr/2)nc++}
+   ok=clean()&&d<s.rng&&(nc>=2||killable||pinch||wait>5||hoard);break}   /* マグナ：扇に2人以上入る時に磁石を付けて引き合わせる */
+  case'split':ok=clean()&&d>2.5&&d<s.rng&&(killable||nIn>=2||pinch||wait>5||hoard);break;   /* フラクタ：敵の手前で分裂させて扇を当てる */
+  case'sksup':ok=d>1.6&&d<s.rng+1&&(killable||nIn>=2||pinch||wait>2.5||hoard);break;   /* さやか: トリプルアクセル。壁越しでも飛び越えて巻き込めるので視線は問わない。集団・とどめ・ピンチで使う */
   case'launch':ok=d>2.8&&(killable||nIn>=2||wait>4||hoard);break;   /* ドッカン：敵のところへ自分を撃ち込む */
   case'pull':ok=clean()&&d>1.8&&(nIn>=2||killable||pinch||wait>4||hoard);break;   /* アンカー：2人以上まとめて引く/とどめ/ピンチで引き寄せる */
   case'det':{let mx=0,tot=0;for(const q of U){if(q.team===u.team||!q.alive||!(q.psn>0))continue;if(hyp(q.x-u.x,q.z-u.z)<=s.rng){mx=Math.max(mx,q.psn);tot+=q.psn}}
@@ -504,7 +531,7 @@ function fire(u,S,dt,T){
   const pk=hsPick(u,S,T);
   if(pk==='safe'){hsShoot(u,S,dt);return}
   if(pk==='enemy'&&T){shootAt(u,S,T);return}}
- if(T)shootAt(u,S,T);else if(SD&&sdShootBox(u,S)){}else{tryHeal(u,S);if(!SD||S.sdHunting)tryProbe(u,S,dt)}}
+ if(T)shootAt(u,S,T);else if(SD&&sdShootBox(u,S)){}else{tryHeal(u,S);tryWind(u,S);if(!SD||S.sdHunting)tryProbe(u,S,dt)}}
 
 /* ---------- 方針：どこへ向かい、どう戦うか ---------- */
 const ownBase=u=>spawn(u.team,u.si);
@@ -545,7 +572,7 @@ const SDB={
  avoidCd:10         /* 「避ける」を終えたあと、次に「避ける」を始められるまでの秒数 */
 };
 const dmgMul=x=>1+(SDM.CFG.cubeDmg||.1)*(x.cubes||0);
-const dpsOf=x=>{const a=x.c.a||{};return max(.3,(a.d||1)*(a.n||a.sh||1)*(a.en?3:1)/max(.55,x.c.rl||1.3))};
+const dpsOf=x=>{const a=(x.c.a&&x.c.a.wx&&typeof atkSpec==='function')?atkSpec(x):(x.c.a||{});const rl=(a.wxrl!=null?a.wxrl:x.c.rl)||1.3;return max(.3,(a.d||1)*(a.n||a.sh||1)*(a.en?3:1)/max(.55,rl))};   /* ハレ女は天気で変わる今の威力で評価(晴れで積極的・雨で慎重に) */
 /* 自分から見た有利さ(1=互角、2=自分が倍強い)。体力・キューブ・火力・射程を大まかに比べる */
 function sdAdv(u,e,R,Re){
  let adv=(u.hp*dmgMul(u))/max(1,e.hp*dmgMul(e))*Math.sqrt(dpsOf(u)/dpsOf(e));
@@ -918,7 +945,7 @@ function withdraw(u,S,e){
 function planCombat(u,S,T){                                   /* 壁に隠れて顔を出す／ヒット&アウェイ */
  const L=S.L,e=T.e,now=S.t,R=reach(u),a=u.c.a,lob=!!(a.lob||a.tent),short=R<=5.6;
  const d=max(.01,T.d),ux=(e.x-u.x)/d,uz=(e.z-u.z)/d,hpf=u.hp/u.mx,ammo=u.ammo*3/(u.c.a.am||3);
- const rHp=L.retreatHp+(u.gems>0?.1:0),cresN=a.cres?(u.orbN||0):0,lo=lob?2.6:cresN?1.15:max(1.8,R*.36),hi=R*.92;   /* セレーネ：刃が回っている間は刃の輪(半径1.65)が当たる距離まで詰める */
+ const rHp=L.retreatHp+(u.gems>0?.1:0),cresN=a.cres?(u.orbN||0):0,lo=lob?2.6:cresN?1.15:(u.c.s.skSup&&u.sup>=100)?1.8:max(1.8,R*.36),hi=R*.92;   /* さやか：必殺(半径3)が溜まったら下がらず、回転ジャンプが当たる距離に留まる */   /* セレーネ：刃が回っている間は刃の輪(半径1.65)が当たる距離まで詰める */
  S.sneak=false;
  /* 睨み合い・隠れっぱなしが続いた → 隠れるのをやめて一気に詰める(ある程度近づいたら撃ちながら左右に動く) */
  if(S.push>S.t&&hpf>rHp*.8){
@@ -964,6 +991,71 @@ function planCombat(u,S,T){                                   /* 壁に隠れて
  if(c&&hyp(c.x-u.x,c.z-u.z)<.5)c=null;                       /* 着いたのに撃てない(角の影) → 目的地を変えて詰める */
  if(c){S.mv='goal';S.goal=c;S.goalKind='peek'}else{S.mv='goal';S.goal={x:e.x,z:e.z};S.goalKind='chase'}}
 
+/* ---------- ワープ装置(クリスマステーマ)をBOTも状況判断で使う ----------
+   使う場面だけに絞る(雑に使わない):
+   ・エメラルドを多く持った敵/倒せそうな敵へ、歩くよりずっと速く近づける時
+   ・近距離キャラが、歩いて近づくより安全に(敵の射程を横切らずに)近づける時
+   ・目的の場所へ歩くより大幅に近道になる時 / 宝石を持って自陣へ戻る・体力が少なく安全な側へ逃げる時
+   使わない: 出口に敵が待ち構えている / 体力が少なく攻めに行く / 近道にならない / 目的から遠ざかる。
+   一度決めたら装置まで行って乗り続け、終わったら12秒は次を考えない(往復・うろうろ防止)。 */
+const WPB={save:4,saveGem:2.5,saveClose:2.2,cd:12,abortCd:6,think:.7,timeout:7};
+function wpDanger(u,x,z,except){let n=0,close=0;for(const e of U){if(e.team===u.team||!e.alive||e.isBox||e.cc||e===except)continue;const d=hyp(e.x-x,e.z-z);if(d<3.6){n++;if(d<2)close++}}return{n,close}}
+function wpObjective(u,S,T){
+ /* 攻めの目的: 宝石を多く持った見えている敵 > 倒せそうな敵 > 今の目標の敵 > モードの目的地 */
+ let best=null,bs=-1e9;
+ for(const m of S.mem.values()){if(!m.vis||!m.e.alive)continue;const e=m.e;
+  let sc=0;if(e.gems>=3)sc+=e.gems*2;if(e.hp<=killDmg(u)*1.4)sc+=5;if(T&&e===T.e)sc+=2;
+  if(sc>bs&&sc>0){bs=sc;best={x:e.x,z:e.z,e,gem:e.gems>=3,kill:e.hp<=killDmg(u)*1.4}}}
+ if(best)return best;
+ /* 宝石を多く持った敵は、味方の誰かに見えていれば目的にする(自分から遠くてもワープで追える) */
+ for(const e of U){if(e.team===u.team||!e.alive||e.isBox||e.gems<3)continue;
+  if(U.some(m=>m.team===u.team&&m.alive&&hyp(m.x-e.x,m.z-e.z)<=13.5&&vis(e,m)))return{x:e.x,z:e.z,e,gem:true,kill:e.hp<=killDmg(u)*1.4}}
+ if(T)return{x:T.e.x,z:T.e.z,e:T.e};
+ if(HS){const en=hsEn(u);if(en)return{x:en.x,z:en.z}}
+ if(HZ&&HZZ.zs.length){const Z=hzInfo(u).Z;return{x:Z.cx,z:Z.cz}}
+ return{x:MX,z:MZ}}
+function wpPlan(u,S,T){
+ if(typeof WARP==='undefined'||!WARP.on)return false;
+ const now=S.t,hpf=u.hp/u.mx;
+ if(S.wp){
+  const wp=S.wp;
+  if(u.wpI===wp.to||hyp(u.x-wp.to.x,u.z-wp.to.z)<.8){S.wp=null;S.wpCd=now+WPB.cd;S.path=null;return false}   /* ワープ完了 */
+  const dg=wpDanger(u,wp.to.x,wp.to.z,wp.e);
+  if(now>wp.until||wp.pad.q.st==='cool'||(wp.why!=='retreat'&&hpf<.32)||dg.n>=2||(dg.close>=1&&hpf<.7)||(wp.e&&!wp.e.alive)||(wp.why==='gem'&&wp.e&&wp.e.gems<3)){   /* 目的の敵が倒れた/宝石を失ったら追わない */
+   S.wp=null;S.wpCd=now+WPB.abortCd;S.path=null;return false}   /* 危険になった/間に合わない → やめる */
+  S.mv=hyp(wp.pad.x-u.x,wp.pad.z-u.z)<.4?'hold':'goal';S.goal={x:wp.pad.x,z:wp.pad.z};S.goalKind='warp';S.sneak=false;return true}
+ if(now<S.wpCd||now<S.wpNext||u.lp||u.dash||u.kn||u.phaseT>0)return false;
+ S.wpNext=now+WPB.think+rnd()*.3;
+ const R=reach(u),close=R<=5.6,obj=wpObjective(u,S,T);
+ const dObj=hyp(obj.x-u.x,obj.z-u.z);
+ const retreat=(hpf<.42&&T&&T.d<R+4)||u.gems>=5;
+ if(!retreat&&(hpf<.45||u.ammo<1.4||dObj<7))return false;          /* 体力・弾が無い時の攻めワープはしない/目的が近いなら歩く */
+ if(!retreat&&u.gems>=4&&obj.e&&!obj.kill)return false;             /* 宝石をたくさん持って敵へ飛び込まない(退避ワープは塞がない) */
+ let best=null,bs=-1e9;
+ for(const q of WARP.pairs){if(q.st==='cool')continue;
+  for(let k=0;k<2;k++){const pad=q.pads[k],to=q.pads[1-k];if(pad===u.wpI)continue;   /* 偶然ワープで着いた直後のパッドは降りるまで無効なので再選択しない(立ち往生防止) */
+   const dPad=hyp(pad.x-u.x,pad.z-u.z);if(dPad>9)continue;        /* 装置まで遠すぎるなら歩いた方が速い */
+   const stand=q.st==='open'?0:1;
+   if(retreat){
+    const home=ownBase(u),dHome=hyp(home.x-u.x,home.z-u.z),dToHome=hyp(home.x-to.x,home.z-to.z);
+    const dg=wpDanger(u,to.x,to.z,null);if(dg.n>=1)continue;      /* 逃げ先に敵がいたら使わない */
+    const save=dHome-(dPad+stand*2.6+dToHome);
+    if(save<3.5||dToHome>dHome-3)continue;
+    const sc=save-dPad*.3;if(sc>bs){bs=sc;best={pad,to,why:'retreat',e:null}}continue}
+   const dExit=hyp(obj.x-to.x,obj.z-to.z);
+   const save=dObj-(dPad+stand*2.6+dExit);                        /* 歩く距離との差(乗り続ける1秒ぶんも引く) */
+   const need=obj.gem?WPB.saveGem:close?WPB.saveClose:WPB.save;
+   if(save<need||dExit>dObj-3)continue;                           /* 近道にならない/目的から遠ざかる */
+   if(close&&dExit>R+3.2&&!obj.gem)continue;                      /* 近距離は出口からすぐ戦える時だけ */
+   const dg=wpDanger(u,to.x,to.z,obj.e);
+   if(dg.n>=2||(dg.close>=1&&hpf<.75))continue;                   /* 出口で待ち構えられている */
+   if(obj.e&&hyp(obj.e.x-to.x,obj.e.z-to.z)<1.7&&hpf<.85&&u.sup<100)continue;   /* 敵の目の前に出ない */
+   let sc=save+(obj.gem?obj.e.gems:0)+(obj.kill?3:0)+(close?1.5:0)-dg.n*2-dPad*.25;
+   if(sc>bs){bs=sc;best={pad,to,why:obj.gem?'gem':close?'close':'shortcut',e:obj.e||null}}}}
+ if(!best)return false;
+ S.wp={...best,until:now+WPB.timeout};S.path=null;
+ S.mv='goal';S.goal={x:best.pad.x,z:best.pad.z};S.goalKind='warp';S.sneak=false;return true}
+
 function plan(u,S,T){
  S.dtPlan=max(.05,S.t-(S.planT==null?S.t-.3:S.planT));S.planT=S.t;
  if(KO&&inGas(u.x,u.z,1.2)){S.mv='goal';S.goal={x:MX,z:MZ};S.goalKind='gas';S.sneak=false;return}   /* 毒ガスが最優先 */
@@ -976,8 +1068,10 @@ function plan(u,S,T){
   else{S.sdFight=false;S.sdDec=null}
   if(S.sdFight)S.sdFightT=S.t;
   if(sdCubeNear(u,S,T))return}                                   /* 近くのキューブを最優先(戦闘中は撃ちながら近いものだけ) */
+ if(u.phaseT>0&&T){S.mv='goal';S.goal={x:T.e.x,z:T.e.z};S.goalKind='chase';S.sneak=false;return}   /* スペクタ：すり抜け中は壁を無視して敵へまっすぐ詰める */
  if(HZ&&T&&!hzEngaged(u,S,T))T=null;                         /* ホットゾーン：ゾーンから離れすぎ／遠くの敵は追わず、ゾーンを守る */
  if(HS){S.hsRole=hsRoleOf(u);if(T&&!hsEngaged(u,S,T))T=null}   /* 強奪：遠くに見えているだけの敵は追わず、金庫(攻め)／守りの動きを続ける */
+ if(wpPlan(u,S,T))return;                                       /* ワープ装置を使うと決めたら、装置へ向かって乗り続ける */
  if(T){
   S.huntT=0;
   if(S.tgtT!==T.e){S.tgtT=T.e;S.engT=S.t}                  /* 目標が変わった → 数え直し */
@@ -995,11 +1089,13 @@ function pathTo(u,S,g){
   if(!okc(tx+1,tz)||!okc(tx-1,tz)||!okc(tx,tz+1)||!okc(tx,tz-1))c+=.25;     /* 壁ぎわは少し遠回り扱い(角で引っかかりにくい道を選ぶ) */
   for(const a of S.av)if(S.t-a.t<6&&abs(tx+.5-a.x)<1.1&&abs(tz+.5-a.z)<1.1)c+=3;   /* さっき詰まった場所は避ける */
   if(SD&&!S.sdFight&&S.mem.size)for(const m of S.mem.values()){if(!m.vis)continue;const dx=tx+.5-m.x,dz=tz+.5-m.z,dd=dx*dx+dz*dz;if(dd<20)c+=(4.5-Math.sqrt(dd))*1.2}   /* ソロBR：戦うつもりのない敵の近くは通らない(うっかり鉢合わせしない) */
+  if(typeof WARP!=='undefined'&&WARP.on&&S.goalKind!=='warp')for(const p of WARP.pads){const dx=tx+.5-p.x,dz=tz+.5-p.z;if(dx*dx+dz*dz<2.6)c+=p.q.st==='open'?9:2.5}   /* ワープ装置は目的でない時は踏まない(開いている装置をうっかり踏んで飛ばされない) */
   return c})}
 function remLen(u,P){let l=0,x=u.x,z=u.z;for(const p of P){l+=hyp(p.x-x,p.z-z);x=p.x;z=p.z}return l}
 function follow(u,S){
  const g=S.goal;if(!g)return null;
  const dg=hyp(g.x-u.x,g.z-u.z);if(dg<.45)return null;                /* 着いた(ジェムは .85 以内で拾える) */
+ if(u.phaseT>0){S.path=null;return g}                            /* スペクタ：すり抜け中は経路探索せずまっすぐ */
  if(dg<3&&sweep(u,g.x,g.z)){S.path=null;return g}              /* 近くて壁も無い → まっすぐ */
  if(!S.path||(S.t-S.pathT>(S.L.cover?1.1:1.6)||hyp(S.pg.x-g.x,S.pg.z-g.z)>1.3)&&!(performance.now()-(NAV.pt||0)<6)){   /* ★追加：経路探索は1フレームに1人まで。同じフレームに何人も探索が重なって一瞬カクつくのを防ぐ(道がまだ無い時だけは待たずに探索する) */
   S.path=pathTo(u,S,g);NAV.pt=performance.now();S.pathT=S.t;S.pg={x:g.x,z:g.z};
@@ -1083,7 +1179,7 @@ function move(u,S,dt){
    if(!hit(u.x+cx*.8,u.z+cz*.8,r)&&!hit(u.x+cx*.4,u.z+cz*.4,r)){mx=cx;mz=cz}}}}
  let l=hyp(mx,mz);let vx=0,vz=0,jg=false;
  /* 立ち止まらない：待つ・回復する・睨み合う時も、スティックを止めっぱなしにせず小さく動き続ける */
- if(!(k>0&&l>.02)&&!(u.fz>0||u.lp||u.dash||u.kn)){const w=jiggle(u,S);if(w){mx=w.x;mz=w.z;k=w.k;l=hyp(mx,mz);jg=true}}
+ if(!(k>0&&l>.02)&&!(u.fz>0||u.lp||u.dash||u.kn)&&S.goalKind!=='warp'){const w=jiggle(u,S);   /* ワープ装置の上ではうろうろしない(1秒乗り続けて起動するため) */if(w){mx=w.x;mz=w.z;k=w.k;l=hyp(mx,mz);jg=true}}
  if(!jg&&S.jg)S.jg.on=0;
  S.want=0;
  if(k>0&&l>.02){

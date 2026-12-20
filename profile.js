@@ -35,7 +35,7 @@
       ls.set(NK, name);
     }
     nc = clampCol(ls.get(CK));
-    ic = clampIc(ls.get(IK));
+    { const raw = ls.get(IK); ic = clampIc(raw === '45' ? 44 : raw); if (raw === '45' || raw === '46') ls.set(IK, String(ic)); }   /* 旧45=さやか→新44へ移行。旧46=姫芽は0へ。44は現行さやかとしてそのまま */
   }
 
   const PF = {

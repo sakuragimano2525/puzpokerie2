@@ -9,13 +9,17 @@
    ・攻撃/ジェム/やられ/終了は「イベント」で全員に配り、各端末が同じ弾を再生する。
        イベントの遅れ分は弾を進めて合わせる（遅延補正）
    ・ダメージ判定は「やられる側の端末」で行う → 自分の画面で当たったものが当たり
+   ・位置の権威は持ち主の端末だけ。分身は状態パックへ寄せるだけ（ダッシュ/跳躍の再生中も
+     パックで少しずつ補正し、位置交換・ポータル等の瞬間移動はワープ印で即座に合わせる）
+   ・攻撃イベントには撃った瞬間の持ち主の正確な位置を乗せる（分身の補間位置から撃たない）
    ・座標は「Aチーム基準」で通信。Bチームの端末は点対称に反転して使う（マップは点対称）
+    ・デュエル：cfg は6つ(A側3体→B側3体)。人は自分の3体すべての持ち主。出場中の1体ぶんだけ状態を送る(待機中は送らない・受け取っても使わない)
    ============================================================ */
 (function () {
   'use strict';
   const M = window.MPG;
   let net = null, cfg = null, flip = false, myT = 0, myS = 0;
-  let wset = new Set(), wDirty = false, wLast = 0, wRecv = {};   // 壊れた壁(全員共通の座標)の一覧／送る必要があるか／最後に送った時刻／他の人から届いた最新の一覧
+  let wset = new Set(), bset = new Set(), wDirty = false, wLast = 0, wRecv = {}, wRound = 0;   // 壊れた壁／焼けたブッシュ(全員共通の座標)の一覧／送る必要があるか／最後に送った時刻／他の人から届いた最新の一覧
   let claimed = {}, pend = {}, gseq = 0, lastSend = 0, lastJson = '', spend = [0, 0], lastSafe = 0;
   const KINDS = ['', 'stealth', 'guard', 'blaze'];
   const SPX = [8.5, 10.5, 12.5];
@@ -38,7 +42,7 @@
     M.t0 = game.t0; M.bt0 = game.t0 + 4400;      // 4.4秒 = イントロの長さ
     M.rt0 = M.bt0; M.rts = 0; M.rrT = 0; M.rrL = 0;
     claimed = {}; pend = {}; gseq = 0; lastSend = 0; lastJson = ''; spend = [0, 0]; lastSafe = 0;
-    wset = new Set(); wDirty = false; wLast = 0; wRecv = {};
+    wset = new Set(); bset = new Set(); wDirty = false; wLast = 0; wRecv = {};
     M.U = {}; M.dropped = false; M.reqT = 0; M.reqL = 0; M.noLobbyT = 0; M.rjT = 0;
     M.on = true;
     refreshHost();
@@ -85,8 +89,10 @@
       const e = cfg[s], t = SD ? s : ((s < 3 ? 0 : 1) === myT ? 0 : 1);
       const ci = Math.max(0, Math.min(CH.length - 1, e.ch | 0));
       /* 相手(人間)が選んでいるスキンで作る。届いた値は skinMid で確かめる(スキン一覧にない・モデルが無い時は通常モデル)。自分は mkUnit が自分の選択を使う */
-      const mid = (!e.bot && s !== myS) ? skinMid(ci, e.sm) : undefined;
-      const u = mkUnit(ci, t, SD ? s : s % 3, s === myS, mid);
+      const mid = (s !== myS && e.sm) ? skinMid(ci, e.sm) : undefined;   /* 人間の選択スキンもBOTの5%ランダムスキン(cfg.sm)も同じ経路で同期 */
+      /* ソロバトロワ：開始位置は cfg の sp(リーダーがシャッフル済み)。座席 s・陣営 t=s はそのまま。sp が無い旧cfgでは座席どおり */
+      const spI = SD && Number.isInteger(e.sp) && e.sp >= 0 ? e.sp : s;
+      const u = mkUnit(ci, t, SD ? spI : s % 3, s === myS, mid);
       if (mid != null) u.skp = skinCardDiff(ci, mid);     // VSカットインの顔絵：自分のカードと違うスキンの時だけ、そのスキン専用の絵を使う
       u.slot = s;
       u.pn = e.name;                                    // VSカットイン・結果画面の名前（自分もプロフィールの名前）
@@ -95,9 +101,10 @@
         if (window.PF) u.ncol = PF.colorOf(e.nc);
       }
       if (s === myS) P0 = u;
+      if (DU && (s < 3 ? 0 : 1) === myT) u.dmine = 1;      // デュエル：自分が出す3体(顔絵・結果画面の印用)。P0 は script.js の duInit が出場中の1体にする
       u.rem = ownerPid(s) !== net.pid;
       if (u.rem) {
-        const p = SD ? spawn(s, s) : baseSpawn(s);
+        const p = SD ? spawn(s, spI) : baseSpawn(s);
         u.x = cX(p.x); u.z = cZ(p.z);
         u.root.position.set(u.x, 0, u.z);
       }
@@ -122,20 +129,27 @@
   /* ノックアウト：ラウンドごとの時計。全員が同じサーバー時刻で進める */
   M.now = () => net ? net.now() : Date.now();
   M.roundT = () => net ? (net.now() - M.rt0) / 1000 : 0;
-  M.setRound = (fs, rts) => { M.rt0 = fs; M.rts = rts; };
+  M.setRound = (fs, rts) => { M.rt0 = fs; M.rts = rts;
+    /* ラウンドが替わると壁・ブッシュは元に戻る。壊れた一覧も両端末で消す
+       (消さないと、次ラウンドで同じ壁を壊しても「知っている壁」扱いで一覧に載らず、
+        イベントを取りこぼした端末が永遠に追いつけない) */
+    wset = new Set(); bset = new Set(); wDirty = false; wRecv = {}; wRound = fs; };
 
   /* ---------- 状態の送受信 ---------- */
+  const slotOf = o => (o && o.slot != null) ? Math.min(15, (o.slot | 0) + 1) : 0;   // 状態パックに「誰の効果か」を座席番号+1で入れる(0=なし)
   function pack(u, now) {
     let n = u._pk;
     if (!n) n = u._pk = { t: now, x: u.x, z: u.z, vx: 0, vz: 0 };
     const dtp = (now - n.t) / 1000;
     if (dtp >= .04) {
       let vx = (u.x - n.x) / dtp, vz = (u.z - n.z) / dtp;
-      if (Math.abs(vx) > 30 || Math.abs(vz) > 30) { vx = 0; vz = 0; }    // ワープ（復活など）は速度0
-      n.vx = vx; n.vz = vz; n.t = now; n.x = u.x; n.z = u.z;
+      if (Math.hypot(vx, vz) > 26 || u._warp) { vx = 0; vz = 0; n.vx = 0; n.vz = 0; }    // ワープ（位置交換・ポータル・復活など）は速度0。先読みで行き過ぎない
+      else { n.vx = n.vx * .35 + vx * .65; n.vz = n.vz * .35 + vz * .65; }               // 速度は少しならして、補間の小刻みな揺れを減らす
+      n.t = now; n.x = u.x; n.z = u.z;
     }
     const bk = u.bf ? Math.max(0, KINDS.indexOf(u.bf.k)) : 0;
-    const fl = (u.alive ? 1 : 0) | ((u.fz > 0 && !(u.stn > 0)) ? 2 : 0) | (bk << 2) | (u.bn > 0 ? 16 : 0) | ((u.str > 0 && u.c.a.en) ? 32 : 0) | (u.kn ? 64 : 0) | (u.stn > 0 ? 128 : 0);
+    const warp = u._warp ? 1024 : 0; u._warp = 0;      // 瞬間移動した直後のパック：分身は滑らず即座にこの位置へ合わせる
+    const fl = (u.alive ? 1 : 0) | ((u.fz > 0 && !(u.stn > 0)) ? 2 : 0) | (bk << 2) | (u.bn > 0 ? 16 : 0) | ((u.str > 0 && u.c.a.en) ? 32 : 0) | (u.kn ? 64 : 0) | (u.stn > 0 ? 128 : 0) | (u.magT > 0 ? 256 : 0) | (u.phaseT > 0 ? 512 : 0) | warp | (u.dash ? 2048 : 0) | (u.lp ? 4096 : 0) | (u.rsh > 0 ? 8192 : 0);   // 磁石・すり抜け・ワープ・ダッシュ中・跳躍中・復活バリア中
     const out = [u.slot, Math.round(cX(u.x) * 100), Math.round(cZ(u.z) * 100), Math.round(cA(u.dir || 0) * 100),
       Math.round(cV(n.vx) * 10), Math.round(cV(n.vz) * 10), Math.round(Math.max(0, u.hp)), Math.round(Math.max(0, u.ammo) * 10),
       u.gems | 0, fl, Math.round(cA(u.sa || 0) * 100), Math.round(u.stt.dm), Math.round(u.stt.hl),
@@ -144,7 +158,18 @@
       u.stg | 0,
       u.shs | 0,      // ジゴネビュラの影のストック数(他の人の画面でも頭上のバッジがそろう) / サージの強化段階・最大HP(パワーキューブで増える)・パワーキューブの数 ← 他の人の画面でも体力バーとダメージ倍率がそろうように送る
       u.evo | 0,      // フローリアの進化段階(atkの再生を取りこぼした端末でも通常攻撃の段階がそろうように)
-      u.orbN | 0];    // セレーネの回る刃の枚数(命中を取りこぼした端末でも刃の枚数がそろうように)
+      u.orbN | 0,    // セレーネの回る刃の枚数(命中を取りこぼした端末でも刃の枚数がそろうように)
+      Math.round(Math.max(0, u.phaseT || 0) * 10),      // スペクタ：すり抜けの残り時間
+      Math.round(Math.max(0, u.magT || 0) * 10),      // マグナ：磁石の残り時間
+      Math.round(Math.max(0, u.magS || 0) * 100),     // マグナ：磁石の引き合う速さ
+      Math.round(Math.max(0, u.windT || 0) * 10),       // ツムジ：風(速度アップ)の残り時間
+      u.magT > 0 ? (u.magTeam | 0) + 1 : 0,           // マグナ：磁石の持ち主のチーム(+1。0=磁石なし)
+      /* ここから先は後から足した分（古い端末は読まないだけ）。通信量を増やさないよう数個ずつ1つの数に詰める */
+      (Math.min(5, u.psn | 0)) | (slotOf(u.psn > 0 ? u.psnO : null) << 3) | (slotOf(u.swpT > 0 ? u.swpO : null) << 7) | (Math.min(8, Math.round(Math.max(0, u.swpT || 0) * 2)) << 11),   // 毒スタック(ガスルベルド)・毒の持ち主・入れ替えの印(グレイア)の持ち主と残り時間
+      (u.magT > 0 ? Math.min(1023, Math.round(u.magD || 0)) : 0) | (slotOf(u.magT > 0 ? u.magO : null) << 10),   // マグナ：ぶつかった時のダメージ・磁石の持ち主（弾の再生を取りこぼした端末でも起爆/衝突がそろう）
+      Math.min(63, Math.round(Math.max(0, u.windT > 0 ? (u.windS || 0) : 0) * 100)) | (Math.min(15, Math.round(Math.max(0, u.orbWide || 0) * 10)) << 6) | (Math.min(127, Math.round(Math.max(0, u.tf ? u.tf.t : 0) * 10)) << 10),   // ツムジ：風の速さ倍率／エルカストル：刃が広がっている残り／セイリュウ：変身の残り
+      Math.round(Math.max(0, Math.min(100, u.sup || 0))),   // 必殺技ゲージ（分身の2段階必殺技・表示が持ち主とそろうように）
+      (u.c && u.c.id === 43 && typeof WX !== 'undefined' && WX.on) ? (wxCode() | (Math.min(255, Math.round(WX.t * 10)) << 2)) : -1];   // ハレ女：戦場の天気コード+残り時間(全端末で天気をそろえる)
     for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;     // NaN/undefined が混ざると送信が例外で止まり「切断」扱いになるので0へ直す
     return out;
   }
@@ -154,7 +179,11 @@
     const ts = o.t || net.now();
     for (const a of o.u) {
       if (!a) continue;
-      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0, sh: a[17] | 0, ev: a[18] == null ? null : a[18] | 0, ob: a[19] == null ? null : a[19] | 0 };
+      const e = { ts, x: a[1] / 100, z: a[2] / 100, a: a[3] / 100, vx: a[4] / 10, vz: a[5] / 10, hp: a[6], am: a[7] / 10, gm: a[8], fl: a[9], sa: a[10] / 100, dm: a[11], hl: a[12], fr: (a[13] | 0) / 100, mx: a[14] | 0, cb: a[15] | 0, sg: a[16] | 0, sh: a[17] | 0, ev: a[18] == null ? null : a[18] | 0, ob: a[19] == null ? null : a[19] | 0, phs: a[20] == null ? null : a[20] / 10, mgt: a[21] == null ? null : a[21] / 10, mgs: a[22] == null ? null : a[22] / 100, wnd: a[23] == null ? null : a[23] / 10, mteam: a[24] == null ? null : a[24] | 0,
+        psn: a[25] == null ? null : a[25] & 7, psnO: a[25] == null ? null : (a[25] >> 3) & 15, swpO: a[25] == null ? null : (a[25] >> 7) & 15, swpT: a[25] == null ? null : ((a[25] >> 11) & 15) / 2,
+        magD: a[26] == null ? null : a[26] & 1023, magO: a[26] == null ? null : (a[26] >> 10) & 15,
+        windS: a[27] == null ? null : (a[27] & 63) / 100, orbWide: a[27] == null ? null : ((a[27] >> 6) & 15) / 10, tfT: a[27] == null ? null : ((a[27] >> 10) & 127) / 10,
+        sup: a[28] == null ? null : a[28] | 0, wx: a[29] == null ? null : a[29] | 0 };
       const u = M.U[a[0]];
       if (!u) { pend[a[0]] = e; continue; }      // まだユニットを作る前
       if (!u.rem) continue;                      // 自分が持ち主のユニットの情報は使わない
@@ -163,6 +192,7 @@
   }
 
   function apply(u, e) {
+    if (u.dsb) return;                           // デュエル：待機中・やられたキャラの状態は使わない(出番になった時に script.js 側が元に戻す)
     if (e.ts < (M.rts || 0)) return;             // ラウンドが切り替わる前に送られた古い状態(やられた状態など)は無視
     if (u.nt && e.ts < u.nt.ts) return;          // 古い状態が追い越してきた
     const n = u.nt || (u.nt = {});
@@ -170,7 +200,8 @@
     const al = !!(e.fl & 1);
     if (al && !u.alive) {
       if (e.ts <= (u.dieTs || 0)) return;        // やられる前に送られた古い状態は無視
-      u.alive = true; u.root.visible = true; u.hp = e.hp; u.x = n.x; u.z = n.z; u.ammo = u.c.a.am || 3; u.fz = 0; u.bf = null; u.rsh = (typeof RSH_T === 'number' ? RSH_T : 2.5);
+      u.alive = true; u.root.visible = true; u.hp = e.hp; u.x = n.x; u.z = n.z; u.ammo = Math.min(1, u.c.a.am || 3); /* 復活時はリロード1発分から(直後に持ち主の状態パックの弾数で上書きされる) */ u.fz = 0; u.bf = null; u.rsh = (typeof RSH_T === 'number' ? RSH_T : 2.5);
+      u.dash = null; u.lp = null; u.kn = null; u.q = []; u.iv = null;   // やられる前のダッシュ/跳躍/撃ちかけの再生が復活後に再開しないように。滑走速度も復活で消す
       try { fx(u.x, 1, u.z, 0xffffff, 12); } catch (_) {}
     } else if (!al && u.alive) {
       u.dieTs = Math.max(u.dieTs || 0, e.ts);
@@ -178,7 +209,24 @@
     }
     if (e.ev != null) u.evo = e.ev;      // フローリアの進化段階(やられている間もそろえる)
     if (e.ob != null && typeof cresSync === 'function') cresSync(u, e.ob);      // セレーネの回る刃の枚数(やられている間も0にそろえる)
+    if (e.wx != null && e.wx >= 0 && typeof wxSync === 'function') wxSync(e.wx & 3, (e.wx >> 2) / 10);   // ハレ女：天気をそろえる(やられている間も)
     if (!al) return;
+    /* 位置の合わせ方：持ち主が瞬間移動した直後は滑らず即座に合わせる（位置交換・ポータル・巻き戻し・復活）。
+       ダッシュ/跳躍の再生中は再生を止めず、届いた位置へ少しずつ寄せて着地点のずれを消す
+       （再生は補間位置から始まるぶん、放っておくと終わった瞬間に大きく跳ね戻る） */
+    if (e.fl & 1024) {
+      u.x = n.x; u.z = n.z;
+      if (!(e.fl & 2048)) u.dash = null;         // 持ち主がもうダッシュしていないなら、分身の再生も止める
+      if (!(e.fl & 4096)) u.lp = null;
+    } else if (u.dash || u.lp) {
+      const age = Math.min(.12, Math.max(0, (net.now() - e.ts) / 1000));
+      let ox = n.vx * age, oz = n.vz * age;
+      const ol = Math.hypot(ox, oz); if (ol > 1.6) { ox *= 1.6 / ol; oz *= 1.6 / ol; }
+      let dx = (n.x + ox - u.x) * .45, dz = (n.z + oz - u.z) * .45;
+      const dl = Math.hypot(dx, dz); if (dl > 1.2) { dx *= 1.2 / dl; dz *= 1.2 / dl; }
+      u.x += dx; u.z += dz;
+      if (u.lp) { u.lp.sx += dx; u.lp.sz += dz; u.lp.ex += dx; u.lp.ez += dz; }   // 跳躍は軌道ごとずらす（でないと次のフレームで元に戻る）
+    }
     u.hp = e.hp; u.ammo = e.am; u.gems = e.gm; u.stg = e.sg;
     if (u.c.s && u.c.s.shsum) u.shs = e.sh | 0;
     if (e.mx > 0) u.mx = e.mx;                    // パワーキューブで増えた最大HPを反映(これが無いと他の人のHPバーが増えて見えない)
@@ -193,17 +241,45 @@
     u.bn = (e.fl & 16) ? .3 : 0;
     u.stn = (e.fl & 128) ? .3 : 0;     // 気絶中(ゲイルの必殺技で壁にぶつかった)：頭の上の星だけ映す
     if (e.fl & 32) { u.str = .2; u.sa = cA(e.sa); } else u.str = 0;     // 炎の連射中
+    if (e.phs != null) u.phaseT = e.phs;   // スペクタのすり抜け(持ち主の値をそのまま映す。壁の中でも位置は状態パックで届く)
+    if (e.wnd != null) { u.windT = e.wnd; u.windS = e.wnd > 0 ? (e.windS != null ? e.windS : (u.windS || .3)) : 0; }   // ツムジの風（残り時間だけでなく速さ倍率も持ち主の値。以前は分身だけ固定0.3だった）
+    if (e.mgt != null) {   // マグナの磁石(持ち主の値をそのまま映す。引く動きは持ち主の端末がする)
+      u.magT = e.mgt; u.magS = e.mgs || 0; u.magTeam = e.mteam ? e.mteam - 1 : null;
+      if (e.magD) u.magD = e.magD;
+      if (e.magO) u.magO = M.U[e.magO - 1] || u.magO;   // 持ち主が分かれば、弾の再生を取りこぼした端末でも衝突ダメージが入る
+      if (!e.mgt) { u.magO = null; u.magD = 0; }
+    }
+    if (e.psn != null) {   // ガスルベルドの毒：スタック数は「やられる側の持ち主」が正。弾の再生を取りこぼしても起爆の可否・ダメージがそろう
+      u.psn = e.psn;
+      if (e.psn > 0) { if (e.psnO) u.psnO = M.U[e.psnO - 1] || u.psnO; u.psnT = Math.max(u.psnT || 0, .6); }
+      else { u.psnT = 0; u.psnO = null; }
+    }
+    if (e.swpO != null) {   // グレイアの印：付いているかどうかは持ち主が正（印の弾の再生を取りこぼした端末でも必殺技が使える）
+      if (e.swpO > 0) { u.swpO = M.U[e.swpO - 1] || u.swpO; u.swpT = Math.max(u.swpT || 0, e.swpT || .5); }
+      else if ((u.swpT || 0) < .4) { u.swpT = 0; u.swpO = null; }   // 付けた直後の古いパックで消さないよう、切れかけの時だけ消す
+    }
+    if (e.sup != null) u.sup = e.sup;   // 必殺技ゲージ
+    if (u.c.id === 44) u.iv = { x: n.vx, z: n.vz };   // さやか：分身も滑走の軌跡・音が出るよう、届いた速度を入れる
+    if (e.orbWide != null && u.c.a.cres) u.orbWide = e.orbWide;   // エルカストル：刃が広がっている残り時間
+    if (e.tfT != null && u.c.tf) {   // セイリュウの変身：ダッシュ再生が途中で止まっても姿・攻撃がそろう
+      if (e.tfT > 0) { if (!u.tf && typeof tfStart === 'function') { try { tfStart(u); } catch (_) {} } if (u.tf) u.tf.t = e.tfT; }
+      else if (u.tf && typeof tfEnd === 'function') { try { tfEnd(u, 1); } catch (_) {} }
+    }
+    if (e.fl & 8192) u.rsh = Math.max(u.rsh || 0, .25);   // 復活バリア中（やられたのを取りこぼして復活だけ見えた端末でも無敵表示がそろう）
   }
 
-  // 分身の動き：届いた位置へ滑らかに寄せる（速度で先読みして遅れを消す）
+  // 分身の動き：届いた位置へ滑らかに寄せる（速度で先読みして遅れを消す。ただし先読み量に上限を付け、
+  // 止まった・向きを変えた瞬間に行き過ぎて跳ね戻るのを抑える）
   M.move = function (u, dt) {
     const n = u.nt;
     if (!n) { u.mvg = 0; return; }
-    const age = Math.min(n.kn ? .08 : .25, Math.max(0, (net.now() - n.ts) / 1000));   // ノックバック中は減速するので先読みを短く
-    const tx = n.x + n.vx * age, tz = n.z + n.vz * age;
+    const age = Math.min(n.kn ? .08 : .2, Math.max(0, (net.now() - n.ts) / 1000));   // ノックバック中は減速するので先読みを短く
+    let ox = n.vx * age, oz = n.vz * age;
+    const ol = Math.hypot(ox, oz); if (ol > 1.25) { ox *= 1.25 / ol; oz *= 1.25 / ol; }   // ダッシュ等の速い移動でも先読みは1.25マスまで
+    const tx = n.x + ox, tz = n.z + oz;
     const dx = tx - u.x, dz = tz - u.z;
-    if (dx * dx + dz * dz > 25) { u.x = tx; u.z = tz; }
-    else { const k = 1 - Math.exp(-dt * 24); u.x += dx * k; u.z += dz * k; }
+    if (dx * dx + dz * dz > 10.24) { u.x = tx; u.z = tz; }   // 3.2マス以上離れたら滑らず合わせる（壁をすり抜けて滑る見た目を防ぐ）
+    else { const k = 1 - Math.exp(-dt * 16); u.x += dx * k; u.z += dz * k; }
     u.mvg = (!n.kn && n.vx * n.vx + n.vz * n.vz > .5) ? 1 : 0;
     u.dir = n.a;
   };
@@ -211,6 +287,7 @@
   /* ---------- 毎フレーム：持ち主の見直し・状態の送信 ---------- */
   function adopt(u) {                // 切断した人／ボットのユニットを、この端末のAIが引き継ぐ
     u.isP = false; u.at = 0; u.cd = .5; u.pk = { x: u.x, z: u.z }; u.kn = null; u.iv = { x: 0, z: 0 }; u.nt = null;
+    u.q = []; u._pk = null; u._lx = u.x; u._lz = u.z; u._la = u.alive;   // 再生途中の撃ちかけを二重に撃たない／速度の計算をやり直す
   }
   M.tick = function (dt) {
     if (!net || !net.rid || M.dropped) return;
@@ -237,13 +314,24 @@
       if (own === !u.rem) continue;
       u.rem = !own;
       if (own) adopt(u);
+      else u.q = [];      // 持ち主でなくなった：撃ちかけの再生は新しい持ち主の攻撃イベントで届くので、こちらでは撃たない
+    }
+    /* 瞬間移動の検出：自分のユニットが1フレームで0.9マス以上跳んだらワープ印を付ける
+       （位置交換・ポータル・巻き戻し・復活・壁からの押し出し。ダッシュ/ノックバックは1フレーム0.5マス未満） */
+    let urgent = false, fast = false;
+    for (const u of U) {
+      if (u.rem || u.slot == null) continue;
+      if (u._lx != null && u.alive && u._la && Math.hypot(u.x - u._lx, u.z - u._lz) > Math.max(.9, (dt || .016) * 28)) u._warp = 1;   // 低FPSでもダッシュ/吹き飛びを誤検出しない
+      u._lx = u.x; u._lz = u.z; u._la = u.alive;
+      if (u._warp) urgent = true;
+      if (u.dash || u.lp || u.kn) fast = true;
     }
     const now = performance.now();
     try { syncWalls(now); } catch (e) { console.error(e); }
     if ((spend[0] > 0 || spend[1] > 0) && now - lastSafe > 90) { try { flushSafe(now); } catch (e) { console.error(e); } }
-    if (now - lastSend < 60) return;
+    if (now - lastSend < (urgent ? 25 : fast ? 45 : 60)) return;   // ワープ直後・ダッシュ/跳躍/吹き飛び中だけ少し細かく送る（普段の通信量は変えない）
     const arr = [];
-    for (const u of U) if (!u.rem && u.slot != null) arr.push(pack(u, now));
+    for (const u of U) if (!u.rem && u.slot != null && !u.dsb) arr.push(pack(u, now));      // デュエル：待機中のキャラは送らない
     const j = JSON.stringify(arr);
     if (j === lastJson && now - lastSend < 400) return;      // 変化がなければ0.4秒ごとの生存通知だけ
     lastSend = now; lastJson = j;
@@ -261,25 +349,37 @@
     if (!wset.has(id)) { wset.add(id); wDirty = true; }
   };
   function onWalls(pid, val) { wRecv[pid] = val; }
+  /* 焼けたブッシュも壁と同じ一覧で突き合わせる（マス番号+100000で区別。1回きりの「b」イベントを取りこぼしても追いつける） */
+  function burnKnown(tx, tz) {
+    const id = Math.floor(cZ(tz + .5)) * W + Math.floor(cX(tx + .5));
+    if (!bset.has(id)) { bset.add(id); wDirty = true; }
+  }
   function syncWalls(now) {
     if (wDirty && now - wLast > 1000 && net) {
       wLast = now; wDirty = false;
-      try { net.sendWalls([...wset].join(',')); } catch (_) {}
+      try { net.sendWalls('r' + (wRound || 0) + ':' + [...wset, ...[...bset].map(id => id + 100000)].join(',')); } catch (_) {}   /* 先頭にラウンド印。切り替え前に送られた古い一覧で、戻った壁を壊し直さないように */
     }
     if (state !== 'play') return;
     for (const k in wRecv) {
       const val = wRecv[k]; delete wRecv[k];
       if (typeof val !== 'string' || !val) continue;
-      let n = 0, lx = 0, lz = 0;
-      for (const t of val.split(',')) {
-        const id = +t;
-        if (!(id >= 0) || wset.has(id)) continue;
+      let body = val;
+      if (val[0] === 'r') { const ci = val.indexOf(':'); const rd = +val.slice(1, ci); if (rd !== (wRound || 0)) continue; body = val.slice(ci + 1); }   // 別のラウンドの一覧は捨てる(印なしの旧形式はそのまま受ける)
+      if (!body) continue;
+      let n = 0, lx = 0, lz = 0, bn = 0, bx = 0, bz = 0;
+      for (const t of body.split(',')) {
+        const raw = +t;
+        if (!(raw >= 0)) continue;
+        const burn = raw >= 100000, id = burn ? raw - 100000 : raw, set = burn ? bset : wset;
+        if (set.has(id)) continue;
         const cx = id % W, cz = Math.floor(id / W);
         const tx = Math.floor(cX(cx + .5)), tz = Math.floor(cZ(cz + .5));
-        if (brkT(tx, tz)) { n++; lx = tx + .5; lz = tz + .5; }
-        wset.add(id);        // すでに壊れている/壊せないマスも「知っている」ことにして、毎回調べ直さない
+        if (burn) { if (scorchT(tx, tz)) { bn++; bx = tx + .5; bz = tz + .5; } }
+        else if (brkT(tx, tz)) { n++; lx = tx + .5; lz = tz + .5; }
+        set.add(id);        // すでに壊れている/壊せないマスも「知っている」ことにして、毎回調べ直さない
       }
-      if (n) { try { snd('crack', lx, lz); } catch (_) {} }
+      /* 崩壊音は brkT の中で素材別に鳴るので、ここでは重ねない */
+      if (bn) { try { snd('flame', bx, bz); } catch (_) {} }
     }
   }
 
@@ -294,8 +394,22 @@
 
   /* ---------- イベント ---------- */
   M.sendAtk = function (u, ang, sp, d) {
-    const ev = { k: 'a', s: u.slot, a: Math.round(cA(ang) * 1000) / 1000, p: sp ? 1 : 0, d: d == null ? -1 : Math.round(d * 100) / 100 };
+    /* ox/oz＝撃った瞬間の持ち主の正確な位置。分身の補間位置（遅れ分ずれている）から撃つと
+       弾の出所・ダッシュの開始点・ポータルの入口・巻き戻しの記録位置が全部ずれるので、必ず一緒に送る */
+    const ev = { k: 'a', s: u.slot, a: Math.round(cA(ang) * 1000) / 1000, p: sp ? 1 : 0, d: d == null ? -1 : Math.round(d * 10000) / 10000   /* さやかの速度比は細かく送る(ダメージが1ずれないように) */, ox: Math.round(cX(u.x) * 100), oz: Math.round(cZ(u.z) * 100) };
     if (sp && u.c.s && u.c.s.shsum) ev.n = Math.max(0, Math.min(3, u.shs | 0));      // ジゴネビュラ：解き放つシャドウの数(他の端末で同じ数だけ出す)
+    if (sp && u.c.s && u.c.s.swap && typeof swpTarget === 'function') {
+      /* グレイア：入れ替える相手と、その相手の位置（持ち主が見ている位置）を送る。
+         相手の端末で印の弾の再生を取りこぼしていても、同じ相手と入れ替わる */
+      const t = swpTarget(u, u.c.s);
+      if (t && t.slot != null) { ev.g = t.slot; ev.gx = Math.round(cX(t.x) * 100); ev.gz = Math.round(cZ(t.z) * 100); }
+    }
+    if (sp && u.c.s && u.c.s.portal && typeof chrFree === 'function') {
+      /* エルスリーズ：出口の正確な位置を送る（壁の壊れ具合が端末で違うと chrFree の結果がずれるため） */
+      const D = d == null ? u.c.s.rng : Math.max(1.5, Math.min(u.c.s.rng, d));
+      const p = chrFree(Math.max(.6, Math.min(W - .6, u.x + Math.cos(ang) * D)), Math.max(.6, Math.min(H - .6, u.z + Math.sin(ang) * D)));
+      ev.gx = Math.round(cX(p.x) * 100); ev.gz = Math.round(cZ(p.z) * 100);
+    }
     net.sendEvent(ev);
   };
   /* ジゴネビュラ：影の呼び戻し(x=null)/移動の指示を全員へ知らせる(座標は「Aチーム基準」に直して送る) */
@@ -313,7 +427,9 @@
   };
   /* ブッシュが焼けたマスを全員へ知らせる(壁と同じ形式) */
   M.sendBurn = function (tiles) {
-    if (!net || !tiles || !tiles.length) return;
+    if (!tiles || !tiles.length) return;
+    for (const [x, z] of tiles) burnKnown(x, z);      // 一覧にも入れて、イベントを取りこぼした端末が後から追いつけるようにする
+    if (!net) return;
     net.sendEvent({ k: 'b', t: tiles.map(([x, z]) => [Math.floor(cX(x + .5)), Math.floor(cZ(z + .5))]) });
   };
   M.gemNew = function (q) {
@@ -382,6 +498,7 @@
         for (const c of ev.t) {
           if (!c) continue;
           const tx = Math.floor(cX(c[0] + .5)), tz = Math.floor(cZ(c[1] + .5));
+          burnKnown(tx, tz);
           if (scorchT(tx, tz)) { n++; lx = tx + .5; lz = tz + .5; }
         }
         if (n) { try { snd('flame', lx, lz); } catch (_) {} }
@@ -395,7 +512,7 @@
           const tx = Math.floor(cX(c[0] + .5)), tz = Math.floor(cZ(c[1] + .5));
           if (brkT(tx, tz)) { n++; lx = tx + .5; lz = tz + .5; }
         }
-        if (n) { try { snd('crack', lx, lz); } catch (_) {} }
+        /* 崩壊音は brkT の中で素材別に鳴るので、ここでは重ねない */
         break;
       }
       case 'xb': {      // ソロバトルロイヤル：他の端末でパワーボックスが壊れた → こちらでも同じ箱を壊す(キューブも同じ場所に出る)
@@ -425,21 +542,72 @@
     }
   }
 
-  // 他の人の攻撃を、この画面で再生する（イベントの遅れ分だけ弾を進める）
+  // 他の人の攻撃を、この画面で再生する（イベントの遅れ分だけ弾・ダッシュ・跳躍を進める）
   function replay(ev) {
     const u = M.U[ev.s];
     if (!u || !u.rem || !u.alive || state !== 'play') return;
-    const lag = Math.min(.2, Math.max(0, (net.now() - ev.ts) / 1000));
-    const n0 = B.length, q0 = u.q.length;
+    const rawLag = Math.max(0, (net.now() - ev.ts) / 1000);
+    const lag = Math.min(.2, rawLag);
+    const n0 = B.length, q0 = u.q.length, dash0 = u.dash, lp0 = u.lp, yoy0 = u.yoy;
     if (ev.p && ev.n != null && u.c.s && u.c.s.shsum) u.shs = ev.n | 0;      // ジゴネビュラ：持ち主が解き放った数だけ出す
+    /* 撃った瞬間の正確な位置へ分身を合わせてから再生する（弾の出所・鎖の起点・ダッシュ/跳躍の開始点がそろう）。
+       ただし大きく遅れたイベントでは、もう移動した後の分身を過去へ引き戻さない。
+       位置交換/ポータルは、移動後の状態パックがイベントより先に届くことがある（分身はもう移動先にいる）ので、
+       距離によらず撃った位置から再生し直す（でないと入れ替えが二重にかかって元に戻る） */
+    const isSwap = !!(ev.p && u.c.s && u.c.s.swap), isPortal = !!(ev.p && u.c.s && u.c.s.portal);
+    let ox = null, oz = null;
+    if (ev.ox != null && rawLag < .6) {
+      ox = cX(ev.ox / 100); oz = cZ(ev.oz / 100);
+      if (Math.hypot(ox - u.x, oz - u.z) < 5 || isSwap || isPortal) { u.x = ox; u.z = oz; }
+    }
+    if (ev.p && ev.g != null && isSwap) {
+      /* グレイア：持ち主が決めた相手を、持ち主が見ていた位置に置いて印を付け直す。
+         印の弾の再生を取りこぼしていても同じ相手と入れ替わる（相手が自分のユニットでも同じ） */
+      const t = M.U[ev.g];
+      if (t && t.alive && !t.lp) {
+        if (ev.gx != null && rawLag < .6) { t.x = cX(ev.gx / 100); t.z = cZ(ev.gz / 100); }
+        t.swpO = u; t.swpT = Math.max(t.swpT || 0, 1);
+      }
+    }
     try { atk(u, cA(ev.a), !!ev.p, ev.d < 0 ? null : ev.d); } catch (e) { console.error(e); }
+    if (ev.p && ev.gx != null && isPortal && typeof PRTS !== 'undefined') {
+      /* エルスリーズ：入口＝撃った位置、出口＝持ち主が決めた位置にそろえる */
+      for (const q of PRTS) if (q.o === u) { if (ox != null) { q.ax = ox; q.az = oz; } q.bx = cX(ev.gx / 100); q.bz = cZ(ev.gz / 100); }
+    }
     for (let i = n0; i < B.length; i++) {
-      const b = B[i];
-      if (b.lob) continue;
-      b.x += b.vx * lag; b.z += b.vz * lag; b.l -= Math.hypot(b.vx, b.vz) * lag;
+      const b = B[i], sp = Math.hypot(b.vx, b.vz);
+      if (b.xk) {          // ラミゼルのカーブ弾：軌道上の進み具合を進める（直線でずらすと次のフレームで戻ってしまう）
+        b.xd = Math.min(b.xc ? b.xc.total : 1e9, (b.xd || 0) + sp * lag); b.l -= sp * lag;
+        if (typeof chrAt === 'function' && b.xc) { const q = chrAt(b.xc, b.xd); b.x = q.x; b.z = q.z; }
+      } else if (b.orb) {  // アンドロメダの周回弾：中心と回転を進める
+        b.orb.cx += b.vx * lag; b.orb.cz += b.vz * lag; b.orb.ph += (b.orb.w || 0) * lag;
+        b.x += b.vx * lag; b.z += b.vz * lag; b.l -= sp * lag;
+      } else {
+        const adv = b.lob && sp > 0 ? Math.min(lag, Math.max(0, b.l / sp) * .9) : lag;   // 山なり弾も遅れ分進める（着弾直前で止めて一瞬だけ見せる）
+        /* エクリアの通常の鎖：遅れ分を一気に進めると敵/ボックスを飛び越えて「何にも当たらず壁に当たった」扱いになり、
+           持ち主は移動しないのに分身だけ壁へ移動してしまう。進める区間で当たった相手を記録しておく */
+        if (b.hk && !b.hsup && adv > 0 && typeof U !== 'undefined') {
+          const steps = Math.max(1, Math.ceil(sp * adv / .2));
+          for (let si = 1; si <= steps; si++) {
+            const px = b.x + b.vx * adv * si / steps, pz = b.z + b.vz * adv * si / steps;
+            for (const e of U) if (e !== b.o && e.alive && !e.lp && !e.cc && e.team !== b.o.team && Math.hypot(e.x - px, e.z - pz) < b.r + (e.c && e.c.hr != null ? e.c.hr : .4)) b.h.add(e);
+          }
+        }
+        b.x += b.vx * adv; b.z += b.vz * adv; b.l -= sp * adv;
+      }
       if (b.m && b.m.position) { b.m.position.x = b.x; b.m.position.z = b.z; }
     }
     for (let i = q0; i < u.q.length; i++) u.q[i].t -= lag;
+    /* ダッシュ/跳躍も遅れ分だけ進めておく（でないと分身だけ遅れて着地し、終わった瞬間に跳ね戻る） */
+    if (u.dash && u.dash !== dash0) {
+      const d = u.dash, adv = Math.min(lag, Math.max(0, d.t - .02));
+      if (adv > 0 && typeof mv === 'function') { try { mv(u, Math.cos(d.a) * d.v * adv, Math.sin(d.a) * d.v * adv); } catch (_) {} d.t -= adv; }
+    }
+    if (u.lp && u.lp !== lp0) u.lp.t = Math.min(u.lp.T - .01, u.lp.t + lag);
+    if (u.yoy && u.yoy !== yoy0) {   // ヨーヨーも遅れ分進める
+      const y = u.yoy, adv = Math.min(y.v * lag, Math.max(0, y.l - .1));
+      y.x += Math.cos(y.a) * adv; y.z += Math.sin(y.a) * adv; y.l -= adv;
+    }
   }
 
   function onClaim(id, slot) {

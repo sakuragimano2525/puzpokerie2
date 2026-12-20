@@ -72,6 +72,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
   <button id="hmi" aria-label="イベント情報">i</button>
 </div>
  <button id="hp" class="tx">プレイ</button>
+ <div id="dul" hidden><b class="dlh tx">たたかう3体（左から順に出ます）</b><div class="dlr"><button class="dlc" data-i="0" aria-label="1番目のキャラ"><span class="dlp"></span><i class="dlk tx">1</i><b class="dln tx"></b></button><button class="dlc" data-i="1" aria-label="2番目のキャラ"><span class="dlp"></span><i class="dlk tx">2</i><b class="dln tx"></b></button><button class="dlc" data-i="2" aria-label="3番目のキャラ"><span class="dlp"></span><i class="dlk tx">3</i><b class="dln tx"></b></button></div></div>
 </div>
 <div id="ms" class="ov" hidden>
  <div class="tb"><button class="tbb l" id="msb" aria-label="戻る"><svg viewBox="0 0 24 24"><path d="M15.5 3 6 12l9.5 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b class="tx tt">マップ</b><button class="tbb r" id="msh" aria-label="ホーム"><svg viewBox="0 0 24 24"><path d="M12 2.5 1.5 12h3.2v9.5h5.6v-6.2h3.4v6.2h5.6V12h3.2z" fill="#fff"/></svg></button></div>
@@ -137,7 +138,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
 
  /* ===== ゲームモード（旧 game.html） ===== */
  if(!GF.wrap){
-  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','hot1','hot2','banner','banner2','banner3'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
+  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','duel','hot1','hot2','banner','banner2','banner3','banner4','banner5'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
   var tpl=document.getElementById('game-markup'),html=tpl.textContent;tpl.parentNode.removeChild(tpl);
   /* 裏で先読みされるフレーム(bg=1)は動画を自動再生・事前読み込みしない(複数マップ分の動画デコードで重くなるのを防ぐ)。手前に出た時に script.js が再生する */
   if(/[?&]bg=1/.test(Q))html=html.replace(' autoplay','').replace('preload="auto"','preload="none"');

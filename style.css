@@ -479,6 +479,10 @@ html.has-gouda .mi.hs{background:url(gouda.png) center/contain no-repeat;filter:
 html.has-gouda .mi.hs svg{display:none}
 .mb.candy{background-image:linear-gradient(170deg,#ff9ed0,#ff6fae 55%,#52c7c0)}.mb.candy::after{content:'🍭'}
 html.has-banner3 .mb.candy{background-image:url(banner3.png)}html.has-banner3 .mb.candy::after{content:none}
+.mb.toy{background-image:linear-gradient(170deg,#3b8cff,#6a4fe0 55%,#ff5fa8)}.mb.toy::after{content:'🧸'}
+html.has-banner4 .mb.toy{background-image:url(banner4.png)}html.has-banner4 .mb.toy::after{content:none}   /* おもちゃテーマ：banner4.png(無ければ上のグラデーション) */
+.mb.xmas{background-image:linear-gradient(170deg,#2fb4f0,#3b4fd0 55%,#e0293a)}.mb.xmas::after{content:'🎄'}
+html.has-banner5 .mb.xmas{background-image:url(banner5.png)}html.has-banner5 .mb.xmas::after{content:none}   /* クリスマステーマ：banner5.png(無ければ上のグラデーション) */
 html.hs-mode #top>.s{display:none}
 html.hs-mode #top{justify-content:center}
 html.hs-mode #clock{position:relative;z-index:2;min-width:15vmin;padding:.7vmin 3.4vmin;border-radius:3vmin;background:#0009;color:#fff;font-size:5.4vmin;font-weight:800;text-align:center;line-height:1.2}
@@ -527,6 +531,8 @@ html.wo-mode .hx,html.wo-mode .hx.r{width:auto;height:auto;clip-path:none;backgr
 html.wo-mode .hx::before{content:'💀';font-size:4.8vmin;line-height:1}
 html.has-solo .mi.sd{background:url(solo.png) center/contain no-repeat;filter:drop-shadow(0 .4vmin 0 #0007)}   /* ソロバトルロイヤルのアイコン=solo.png(無ければ描いたドクロ) */
 html.has-solo .mi.sd svg{display:none}
+html.has-duel .mi.du{background:url(duel.png) center/contain no-repeat;filter:drop-shadow(0 .4vmin 0 #0007)}   /* デュエルのアイコン=duel.png(無ければ描いた青と赤の顔) */
+html.has-duel .mi.du svg{display:none}
 html.has-sen.wo-mode .hx::before{content:'';width:6vmin;height:6vmin;background:url(sen.png) center/contain no-repeat}
 html.wo-mode .hx b::after{content:'/10'}
 html.wo-mode .bar,html.wo-mode .bar.r{height:2vmin;border:0;border-radius:1vmin;overflow:hidden;gap:.3vmin;background:rgba(0,0,0,.45)}
@@ -646,3 +652,35 @@ html.has-hot1 .hzr.r .hzi{background-image:url(hot1.png)}
 #sup.rwback{box-shadow:0 0 18px 6px #37c8ff}
 #sup.rwback::after{inset:0;background:radial-gradient(#aee9ff,#1e9be0)}
 html.has-ui5 #sup.rwback::after{filter:hue-rotate(160deg) saturate(1.4)}
+
+
+/* ================= デュエル(1対1・3体を順番に出す) ================= */
+/* ホーム：たたかう3体 */
+#dul{position:absolute;right:3.5%;bottom:calc(18% + 2.4vmin);z-index:2}
+#dul[hidden]{display:none}
+#dul .dlh{display:block;text-align:right;font-size:2.7vmin;line-height:1.2;margin-bottom:.9vmin;color:#ffe98a;font-weight:inherit}
+#dul .dlr{display:flex;gap:1.6vmin;justify-content:flex-end}
+#home #dul .dlc{position:relative;width:16vmin;height:20vmin;border-radius:1.1vmin;background:#14163a;border:.6vmin solid #000;border-bottom-width:1vmin;overflow:hidden;display:block;padding:0;box-shadow:0 .5vmin 0 #0006}
+#home #dul .dlc:active{transform:translateY(.5vmin)}
+#dul .dlp{position:absolute;inset:0;background:linear-gradient(var(--pc,#2a2e5c),#14163a)}
+#dul .dlp .vp{position:absolute;inset:0;width:100%;height:100%;border:0;box-shadow:none}
+#dul .dlp .vp::after{display:none}
+#dul .dlp .vp span{font-size:9vmin}
+#dul .dlk{position:absolute;left:.7vmin;top:.2vmin;z-index:2;font-style:normal;font-size:3.4vmin;line-height:1.2;color:#ffd23f}
+#dul .dln{position:absolute;left:0;right:0;bottom:0;z-index:2;display:block;padding:.5vmin 0;text-align:center;font-size:2.4vmin;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:inherit;background:linear-gradient(transparent,#000b)}
+/* 試合中の上のバー：デュエルは真ん中のラウンド印を出さず、いま出ているキャラを光らせる */
+html.du-mode #kot .komid{display:none}
+#kot .kof.cur{box-shadow:0 0 0 .3vmin #0a1a60,0 0 0 .75vmin #ffd23f,0 .5vmin 0 #0007;z-index:2}
+#kot .kof.e.cur{box-shadow:0 0 0 .3vmin #50050f,0 0 0 .75vmin #ffd23f,0 .5vmin 0 #0007}
+/* VSカットイン：プレイヤー名と、キャラ名(少し小さめ) */
+html.du-mode .vn{font-size:3.1vmin}
+#vs .vpn{position:absolute;font-size:4.4vmin;line-height:1.1;white-space:nowrap;color:#fff;font-weight:inherit;z-index:3}
+#vsr .vpn{top:32.6%;right:3%}
+#vsb .vpn{top:65.6%;left:5%}
+
+/* デュエルのルーム：上段=1人目の3体 / 下段=2人目の3体 */
+#mrpn.duroom .mrrow{gap:4.2vmin}
+.mrc.dc .dcn{position:absolute;left:0;right:0;top:.5vmin;z-index:3;padding:0 .6vmin;text-align:center;font-size:2.4vmin;line-height:1.25;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;font-weight:inherit}
+.mrc.dc .mrn{color:#ffe98a}.mrc.dc.bot .mrn{color:#9eb0ff}
+.mrbar.sub{color:#fff;background:#1a8bf0;font-size:2.15vmin;white-space:nowrap}
+.mrc.dc.me .mrbar.sub{background:#1a8bf0}

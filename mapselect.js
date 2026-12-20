@@ -3,7 +3,7 @@
    ・モードごとにカードが並ぶ。カードのヘッダ＝モードの色・アイコン・モード名・マップ名、下の絵＝バナー
        モードの色・アイコン：エメラルドハント=紫 ui1.png / ノックアウト=オレンジ nocki.png / 強奪=ピンク gouda.png / 殲滅=ピンク sen.png / ホットゾーン=赤 hot1.png(無ければ描いたマーク)
        殲滅(新) … ピンク(本家の色) / アイコン=sen.png(無ければ描いたドクロ) ← 先に10キルしたチームの勝ち
-       バナーは「マップのテーマ」で決まる(モードは関係なし)：洞窟 → banner.png / 荒野(砂漠) → banner2.png / お菓子 → banner3.png
+       バナーは「マップのテーマ」で決まる(モードは関係なし)：洞窟 → banner.png / 荒野(砂漠) → banner2.png / お菓子 → banner3.png / おもちゃ → banner4.png / クリスマス → banner5.png
      画像が同じフォルダに無いときは、描いたマークとグラデーションで代用する
    ・カードをタップ → そのマップを選んで読み込み直す(マップは起動時に組み立てるため)
    ・カード右上の i → マップ全体の簡易マップ(地形・出撃位置・凡例)
@@ -24,22 +24,25 @@
       rule: '相手チームを全滅させたらそのラウンドの勝ち。やられたら、そのラウンドが終わるまで復活できない。3ラウンドのうち先に2ラウンド取ったチームの勝ち。時間がたつと毒ガスが迫ってくる。内側の壁は、壁を壊せる攻撃で壊れる。',
       maps: [{ id: 'ko', name: 'ゴールドアームの渓谷', bg: 'desert' }] },
     { id: 'hs', name: '強奪', col: '#e83fa0', dark: '#9c1a6c',
-      rule: '相手チームの金庫(HP 40000)を先に壊したチームの勝ち。制限時間内に壊せなければ、金庫のHPが多く残っているチームの勝ち。やられても少しすると復活できるので、自分の金庫も守ろう。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
+      rule: '相手チームの金庫を先に壊したチームの勝ち。制限時間内に壊せなければ、金庫のHPが多く残っているチームの勝ち。やられても少しすると復活できるので、自分の金庫も守ろう。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
       maps: [{ id: 'hs', name: 'お菓子の金庫室', bg: 'candy' }] },
     { id: 'wo', name: '殲滅', col: '#f723ae', dark: '#b1157f',
-      rule: '先に相手チームを10回キルしたチームの勝ち。制限時間は3分で、時間切れのときはキルが多いチームの勝ち。同点ならサドンデス(次にキルしたチームの勝ち)。やられても少しすると復活できる。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
+      rule: '先に相手チームを10回キルしたチームの勝ち。制限時間は3分で、時間切れのときはキルが多いチームの勝ち。同点ならサドンデス。やられても少しすると復活できる。内側のクッキーの壁は、壁を壊せる攻撃で壊れる。',
       maps: [] },  /* 殲滅のマップは maps.js の mode:"wo" のマップが自動で並ぶ */
     { id: 'hz', name: 'ホットゾーン', col: '#e8452c', dark: '#a82a14',
       rule: 'マップにある丸いゾーンの中にいると、自分のチームの占拠メーターが0.5秒ごとに約1%ずつ上がる。敵がゾーンに入っていても邪魔されないし、何人乗っても上がる速さは同じ。タレットなどの召喚物は数えない。いちど上がったメーターは戻らず、先に100%にしたチームの勝ち。制限時間は3分で、時間切れのときはメーターが多いチームの勝ち。同点なら延長。やられても少しすると復活できる。',
       maps: [] },  /* ホットゾーンのマップは maps.js の mode:"hz" のマップが自動で並ぶ。マップの Z のマスがゾーン */
     { id: 'sd', name: 'ソロバトルロイヤル', col: '#33b43a', dark: '#1b7a2a',
       rule: '10人で戦って、最後まで生き残った1人の勝ち。味方はいない。パワーボックスを壊すとパワーキューブが出て、拾うほど体力とダメージが10%ずつアップする。時間がたつと毒ガスが外側から迫ってくる。やられたら復活できず、その時の残り人数が順位になる。',
-      maps: [] }   /* ソロバトルロイヤルのマップは maps.js の mode:"sd" のマップが自動で並ぶ */
+      maps: [] },   /* ソロバトルロイヤルのマップは maps.js の mode:"sd" のマップが自動で並ぶ */
+    { id: 'du', name: 'デュエル', col: '#14a3e6', dark: '#0a62a6',
+      rule: '1対1で戦うモード。自分も相手も3体のキャラを選び、1体ずつ順番に出てくる。1ラウンドは、どちらかのキャラがやられたら終わり。勝ったキャラはそのまま残り、やられた側は次のキャラに交代する。相手の3体を先に全部倒したほうの勝ち。必殺技ゲージは%のまま次のキャラに引き継がれる。ラウンドが始まって18秒たつと、毒ガスが外側から迫ってくる。内側の壁は、壁を壊せる攻撃で壊れる。',
+      maps: [] }   /* デュエルのマップは maps.js の mode:"du" のマップが自動で並ぶ */
   ];
   /* マップメーカーで作った maps.js のマップを、モードごとのカード一覧に足す */
-  /* マップのテーマ(見た目)：maps.js の "theme"('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子)。無ければモードのもとのテーマ。ルール(mode)とは別々に選べる */
-  const themeOf = m => (m.theme === 'cave' && m.mode === 'sd') ? 'desert' : (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy') ? m.theme : (m.mode === 'ko' || m.mode === 'sd') ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
-  /* バナーはモードではなく「マップのテーマ」で決める(洞窟=banner.png / 荒野=banner2.png / お菓子=banner3.png)。
+  /* マップのテーマ(見た目)：maps.js の "theme"('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子 / 'toy'=おもちゃ / 'xmas'=クリスマス)。無ければモードのもとのテーマ。ルール(mode)とは別々に選べる */
+  const themeOf = m => (m.theme === 'cave' && m.mode === 'sd') ? 'desert' : (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy' || m.theme === 'toy' || m.theme === 'xmas') ? m.theme : (m.mode === 'ko' || m.mode === 'sd' || m.mode === 'du') ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
+  /* バナーはモードではなく「マップのテーマ」で決める(洞窟=banner.png / 荒野=banner2.png / お菓子=banner3.png / おもちゃ=banner4.png)。
      最初から入っているマップも、maps.js の theme に合わせて変わる(例：エメラルドハントでもテーマがお菓子なら banner3.png) */
   MODES.forEach(md => md.maps.forEach(mp => { const m = (window.MAPS || []).find(x => x.id === mp.id); if (m) mp.bg = themeOf(m); }));
   (window.MAPS || []).forEach(m => { if (m.builtin) return; const md = MODES.find(x => x.id === m.mode); if (md) md.maps.push({ id: m.id, name: String(m.name).replace(/[<>&"]/g, ''), bg: themeOf(m) }); });
@@ -75,13 +78,16 @@
   const sdSVG = (() => {   /* ソロバトルロイヤルのアイコン：バツ目のドクロ */
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><path d="M32 5C18 5 8 14.5 8 28c0 8.5 4.5 14 10 17v7c0 2.5 1.8 4.5 4.5 4.5h19c2.7 0 4.5-2 4.5-4.5v-7c5.5-3 10-8.5 10-17C56 14.5 46 5 32 5Z" fill="#fff"/></g><path d="M17 21l11 11M28 21 17 32M36 21l11 11M47 21 36 32" stroke="#1b0a33" stroke-width="4.2" stroke-linecap="round"/><path d="M32 37l-4.5 8h9Z" fill="#33b43a" stroke="#1b0a33" stroke-width="2.2" stroke-linejoin="round"/><path d="M25 52v7M32 52v7M39 52v7" stroke="#1b0a33" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   })();
-  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : id === 'hz' ? hzSVG : id === 'sd' ? sdSVG : gemSVG}</span>`;
+  const duSVG = (() => {   /* デュエルのアイコン：向かい合う青と赤の顔と、まんなかの稲妻 */
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b0a33" stroke-width="2.6" stroke-linejoin="round"><rect x="3" y="14" width="31" height="31" rx="9" fill="#2f8cff" transform="rotate(-9 18 30)"/><rect x="30" y="19" width="31" height="31" rx="9" fill="#ff4a4a" transform="rotate(9 46 34)"/></g><g fill="#fff" stroke="#1b0a33" stroke-width="1.8"><circle cx="13" cy="28" r="4.2"/><circle cx="25" cy="26" r="4.2"/><circle cx="39" cy="33" r="4.2"/><circle cx="51" cy="35" r="4.2"/></g><g fill="#1b0a33"><circle cx="14" cy="29" r="1.8"/><circle cx="26" cy="27" r="1.8"/><circle cx="38" cy="34" r="1.8"/><circle cx="50" cy="36" r="1.8"/></g><path d="M12 37h14M40 42h14" stroke="#1b0a33" stroke-width="3" stroke-linecap="round"/><path d="M36 6 27 26h7l-5 15 14-22h-8l5-13Z" fill="#ffd23f" stroke="#1b0a33" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+  })();
+  const iconHTML = id => `<span class="mi ${id}">${id === 'ko' ? koSVG : id === 'hs' ? hsSVG : id === 'wo' ? woSVG : id === 'hz' ? hzSVG : id === 'sd' ? sdSVG : id === 'du' ? duSVG : gemSVG}</span>`;
 
   /* ---------- ホームのイベント枠 ---------- */
   function applyHome() {
     const c = cur();
     HTML.classList.toggle('ko-sel', c.mode.id !== 'gem');   /* ジェム以外(ノックアウト・強奪)の時は、ホームの枠のジェムの絵をモードのアイコンに差し替える */
-    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : c.mode.id === 'hz' ? 'hz' : c.mode.id === 'sd' ? 'sd' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : c.mode.id === 'hz' ? hzSVG : c.mode.id === 'sd' ? sdSVG : koSVG; }
+    const k = $('#hmko'); if (k) { k.className = 'mi ' + (c.mode.id === 'hs' ? 'hs' : c.mode.id === 'wo' ? 'wo' : c.mode.id === 'hz' ? 'hz' : c.mode.id === 'sd' ? 'sd' : c.mode.id === 'du' ? 'du' : 'ko'); k.innerHTML = c.mode.id === 'hs' ? hsSVG : c.mode.id === 'wo' ? woSVG : c.mode.id === 'hz' ? hzSVG : c.mode.id === 'sd' ? sdSVG : c.mode.id === 'du' ? duSVG : koSVG; }
     const n = $('#hmn'), m = $('#hmm');
     if (n) n.textContent = c.mode.name;
     if (m) m.textContent = c.map.name;
@@ -174,12 +180,17 @@
   const PAL = {
     gem: { bg: '#6c5462', '#': '#252a78', R: '#d8d0f4', K: '#e650e0', C: '#e0963a', B: '#8f5a2c', b: '#2fbfa0', S: '#4f86d8', X: '#ff8a1c', Z: '#ffd23f' },
     ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8', X: '#ff8a1c', Z: '#ffd23f' },
-    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c', Z: '#ffd23f' }
+    hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c', Z: '#ffd23f' },
+    toy: { bg: '#4a4c9f', A: '#d4147a', E: '#1a95e0', D: '#2f86e0', N: '#d9264f', H: '#e88bb4', b: '#1fbf2a', X: '#ff8a1c', Z: '#ffd23f' },
+    xmas: { bg: '#3b4685', I: '#2fb4f0', G: '#e0293a', T: '#d9d0fa', b: '#a9c4f2', A: '#ff4a5a', B: '#3a8cff', C: '#3ddc6a', D: '#ffd23f', E: '#b36bff', X: '#ff8a1c', Z: '#ffd23f' }
   };
-  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁(壊せる攻撃で壊れる)', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫(HP 40000)', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス', Z: 'ゾーン(ここを占領する)' };
-  const NAMES_HS = { W: 'クッキーの壁(壊せる攻撃で壊れる)', L: 'ロリポップ(通れないが弾は通る)', M: 'マシュマロ(通れないが弾は通る)', P: 'キャンディロープ(通れないが弾は通る)', Y: 'さくらんぼ(通れないが弾は通る)', S: '金庫(HP 40000)', b: 'ブッシュ' };
-  const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
-  const PK = { cave: 'gem', desert: 'ko', candy: 'hs' };   /* テーマ → パレット・出撃位置のキー */
+  const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス', Z: 'ゾーン',
+    A: 'ピンクのブロック', E: '水色のブロック', D: 'サイコロ', N: 'ポーン', H: 'ナイト',
+    I: 'アイスブロック', G: 'プレゼント', T: 'Xブロック' };
+  const NAMES_XM = { A: 'ワープ装置(赤)', B: 'ワープ装置(青)', C: 'ワープ装置(緑)', D: 'ワープ装置(黄)', E: 'ワープ装置(紫)', b: 'ブッシュ(雪)' };   /* クリスマス：A〜Eはワープ装置 */
+  const NAMES_HS = { W: 'クッキーの壁', L: 'ロリポップ', M: 'マシュマロ', P: 'キャンディロープ', Y: 'さくらんぼ', S: '金庫', b: 'ブッシュ' };
+  const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 }, toy: { b: 31.5, t: 1.5 }, xmas: { b: 31.5, t: 1.5 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
+  const PK = { cave: 'gem', desert: 'ko', candy: 'hs', toy: 'toy', xmas: 'xmas' };   /* テーマ → パレット・出撃位置のキー */
   const SPX = [8.5, 10.5, 12.5];
   const SPP = {};
   Object.keys(SPAWN).forEach(k => { SPP[k] = { b: SPX.map(x => [x, SPAWN[k].b]), t: SPX.map(x => [x, SPAWN[k].t]) }; });
@@ -200,6 +211,17 @@
       x.fillStyle = c;
       if (t === 'Z') { x.globalAlpha = .85; x.fillRect(px, py, T, T); x.globalAlpha = 1; x.strokeStyle = '#ff9d00'; x.lineWidth = 1; x.strokeRect(px + .5, py + .5, T - 1, T - 1); continue; }
       if (t === '#') { x.fillRect(px, py, T, T); continue; }
+      /* クリスマス：A〜Eはワープ装置(八角形)、Iはアイスブロック、Gはプレゼント、TはXブロック */
+      if (pal === PAL.xmas) {
+        if (t === 'A' || t === 'B' || t === 'C' || t === 'D' || t === 'E') {
+          const cx = px + T / 2, cy = py + T / 2, r = T * .5;
+          x.beginPath(); for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; x[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); x.fill();
+          x.strokeStyle = '#e8edf8'; x.lineWidth = 1.5; x.stroke(); continue;
+        }
+        if (t === 'I') { rr(px + .5, py + .5, T - 1, T - 1, 3); x.fill(); x.fillStyle = 'rgba(0,0,0,.22)'; rr(px + T * .27, py + T * .27, T * .46, T * .46, 2); x.fill(); continue; }
+        if (t === 'G') { rr(px + 1, py + 1, T - 2, T - 2, 2); x.fill(); x.fillStyle = '#f6c63a'; x.fillRect(px + T * .42, py + 1, T * .16, T - 2); x.fillRect(px + 1, py + T * .42, T - 2, T * .16); continue; }
+        if (t === 'T') { rr(px + .5, py + .5, T - 1, T - 1, 3); x.fill(); x.strokeStyle = '#8f80d6'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px + T * .28, py + T * .28); x.lineTo(px + T * .72, py + T * .72); x.moveTo(px + T * .72, py + T * .28); x.lineTo(px + T * .28, py + T * .72); x.stroke(); continue; }
+      }
       if (t === 'X') { rr(px, py, T, T, 2); x.fill(); x.strokeStyle = '#6a2a08'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(px + T * .58, py + T * .14); x.lineTo(px + T * .3, py + T * .56); x.lineTo(px + T * .5, py + T * .56); x.lineTo(px + T * .42, py + T * .88); x.lineTo(px + T * .72, py + T * .44); x.lineTo(px + T * .52, py + T * .44); x.closePath(); x.fill(); continue; }
       if (t === 'S') { rr(px - 2, py - 2, T + 4, T + 4, 4); x.fill(); x.strokeStyle = '#1b2a5a'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .24, 0, 7); x.fill(); continue; }
       if (t === 'L' || t === 'M' || t === 'Y') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .38, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.arc(px + T * .38, py + T * .36, T * .1, 0, 7); x.fill(); continue; }
@@ -208,7 +230,7 @@
       if (t === '~') { rr(px + 1, py + 1, T - 2, T - 2, 4); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(px + 4, py + 5, T * .45, 2); continue; }
       if (t === 'b') {
         rr(px + 1, py + 1, T - 2, T - 2, 5); x.fill();
-        x.fillStyle = pal === PAL.hs ? '#ff9ec7' : pal === PAL.ko ? '#ffd445' : '#7cf0d0';
+        x.fillStyle = pal === PAL.hs ? '#ff9ec7' : pal === PAL.ko ? '#ffd445' : pal === PAL.toy ? '#b6ff9a' : pal === PAL.xmas ? '#ffffff' : '#7cf0d0';
         [[.3, .35], [.68, .4], [.48, .7]].forEach(([a, b]) => { x.beginPath(); x.arc(px + T * a, py + T * b, T * .16, 0, 7); x.fill(); });
         continue;
       }
@@ -216,6 +238,11 @@
       if (t === 'B') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .4, 0, 7); x.fill(); x.strokeStyle = '#4a2c10'; x.lineWidth = 1.4; x.stroke(); continue; }
       if (t === 'K') { x.beginPath(); x.moveTo(px + T / 2, py + 1); x.lineTo(px + T - 2, py + T * .45); x.lineTo(px + T / 2, py + T - 1); x.lineTo(px + 2, py + T * .45); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.moveTo(px + T / 2, py + 1); x.lineTo(px + 2, py + T * .45); x.lineTo(px + T / 2, py + T * .5); x.closePath(); x.fill(); continue; }
       if (t === 'W') { rr(px + .5, py + .5, T - 1, T - 1, 2); x.fill(); x.strokeStyle = 'rgba(70,20,10,.55)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px + 1, py + T / 2); x.lineTo(px + T - 1, py + T / 2); x.moveTo(px + T / 2, py + 1); x.lineTo(px + T / 2, py + T / 2); x.moveTo(px + T * .25, py + T / 2); x.lineTo(px + T * .25, py + T - 1); x.moveTo(px + T * .75, py + T / 2); x.lineTo(px + T * .75, py + T - 1); x.stroke(); continue; }
+      /* おもちゃ：ブロック(A/E)・サイコロ(D)・ポーン(N)・ナイト(H) */
+      if (t === 'A' || t === 'E') { rr(px + .5, py + .5, T - 1, T - 1, 3); x.fill(); x.fillStyle = 'rgba(0,0,0,.28)'; rr(px + T * .27, py + T * .27, T * .46, T * .46, 2); x.fill(); continue; }
+      if (t === 'D') { rr(px + .5, py + .5, T - 1, T - 1, 4); x.fill(); x.fillStyle = '#fff'; [[.3, .3], [.7, .3], [.5, .5], [.3, .7], [.7, .7]].forEach(([a, b]) => { x.beginPath(); x.arc(px + T * a, py + T * b, T * .1, 0, 7); x.fill(); }); continue; }
+      if (t === 'N') { x.beginPath(); x.arc(px + T / 2, py + T * .36, T * .22, 0, 7); x.fill(); rr(px + T * .2, py + T * .56, T * .6, T * .34, 3); x.fill(); continue; }
+      if (t === 'H') { rr(px + T * .16, py + T * .66, T * .68, T * .26, 3); x.fill(); x.beginPath(); x.moveTo(px + T * .26, py + T * .7); x.lineTo(px + T * .3, py + T * .3); x.lineTo(px + T * .5, py + T * .1); x.lineTo(px + T * .84, py + T * .42); x.lineTo(px + T * .74, py + T * .56); x.lineTo(px + T * .6, py + T * .5); x.lineTo(px + T * .66, py + T * .7); x.closePath(); x.fill(); continue; }
       /* R(岩)・C(木箱) */
       rr(px + 1, py + 1, T - 2, T - 2, 3); x.fill();
       x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.2; x.stroke();
@@ -253,9 +280,9 @@
     rows.forEach(r => { for (const t of r) seen[t] = 1; });
     const L = $('#mpl'); L.innerHTML = '';
     const add = (c, n) => { const s = document.createElement('span'); s.innerHTML = `<i style="background:${c}"></i>${n}`; L.appendChild(s); };
-    Object.keys(NAMES).forEach(t => { if (seen[t] && PAL[key][t]) add(PAL[key][t], (e.map.bg === 'candy' && NAMES_HS[t]) || NAMES[t]); });
+    Object.keys(NAMES).forEach(t => { if (seen[t] && PAL[key][t]) add(PAL[key][t], (e.map.bg === 'candy' && NAMES_HS[t]) || (e.map.bg === 'xmas' && NAMES_XM[t]) || NAMES[t]); });
     if (e.mode.id === 'gem') add('#ff5ce6', 'ジェムが出る場所');
-    if (e.mode.id === 'sd') add('#37e05a', '出撃位置(10か所・ランダム)');
+    if (e.mode.id === 'sd') add('#37e05a', '出撃位置');
     else { add('#37a3ff', '自分のチームの出撃位置'); add('#ff4a4a', '相手の出撃位置'); }
     P.hidden = false;
   }

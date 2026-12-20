@@ -4,14 +4,17 @@
    ・チーム戦は上段=A / 下段=B。ソロBRは10人全員が敵同士
    ・空き枠はBOT。ソロBRではBOTも各自が独立して行動する
    ・BOT枠をタップ → そこへ移動 ／ 人のいる枠をタップ → 場所を交代 ／ 自分の枠をタップ → 名前変更
+   ・デュエル(1対1)：上段=1人目 / 下段=2人目。2人いる時は必ず上下に分かれて重ならない。各自が3体のキャラを選ぶ(自分のカードをタップして変更)
    ・リーダー（オレンジ）は「開始」、それ以外は「準備完了」
    ============================================================ */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
   const NAMEK = 'gemrush_name_v1';
-  let net = null, L = null, started = false, tok = 0, cards = [], built = false, toastT = 0, handing = false, picking = false, adopting = false, adT = 0, mapK = '', doneT0 = 0, givePick = false, lastLead = null;
+  let lastLuPush = 0, net = null, L = null, started = false, tok = 0, cards = [], dcards = [], built = false, toastT = 0, handing = false, picking = false, adopting = false, adT = 0, mapK = '', doneT0 = 0, givePick = false, lastLead = null;
 
+  const roomModeOf = id => { const m = ((window.MAPS || []).find(x => x.id === id) || {}).mode; return m === 'sd' ? 'sd' : m === 'du' ? 'du' : 'team'; };
+  const luArr = p => { const a = String((p && p.lu) || '').split(',').map(x => parseInt(x, 10)); return (a.length === 3 && a.every(v => Number.isInteger(v) && v >= 0 && v < CH.length)) ? a : [Math.max(0, Math.min(CH.length - 1, (p && p.ch) | 0)), -1, -1]; };
   function myName() {
     if (window.PF) return PF.name();          // プロフィール画面で決めた名前
     let n = null;
@@ -46,6 +49,13 @@
       el.innerHTML = '<div class="mrp"></div><div class="mrn tx"></div><div class="mrbar tx"></div>';
       cards[s] = el; tap(el, () => onCard(s));
     }
+    /* デュエル用：上段(slot 0 の人) 3体 / 下段(slot 3 の人) 3体。1体目のカードに名前と「準備」、2・3体目には「キャラクター-2/3」 */
+    for (let i = 0; i < 6; i++) {
+      const el = document.createElement('div');
+      el.className = 'mrc dc bot';
+      el.innerHTML = '<div class="mrp"></div><div class="mrn tx"></div><div class="dcn tx"></div><div class="mrbar tx"></div>';
+      dcards[i] = el; tap(el, () => onDuCard(i));
+    }
   }
 
   function toast(t, ms) {
@@ -76,7 +86,7 @@
     if (!n) { toast('オンライン機能を読み込めませんでした。通信を確認してください', 3200); return; }
     build();
     started = false; L = null; givePick = false; lastLead = null;
-    cards.forEach(c => { c.dataset.k = ''; });
+    cards.concat(dcards).forEach(c => { c.dataset.k = ''; });
     $('#mrh').hidden = true;
     setView('room');
     render();
@@ -84,7 +94,7 @@
     const my = ++tok;
     const fail = () => { if (my !== tok || started) return; back(true); };      // 接続できなかった：全画面のエラー表示は出さず、静かにホームへ戻る
     const wd = setTimeout(() => { if (my === tok && !L) { fail('接続できませんでした（通信状態を確認してください）'); n.leave(); } }, 16000);
-    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, sm: mySkinSm(sel), map: MAPID, mode: ((window.MAPS||[]).find(m=>m.id===MAPID)||{}).mode === 'sd' ? 'sd' : 'team' }, onLobby).then(() => {
+    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, sm: mySkinSm(sel), map: MAPID, mode: roomModeOf(MAPID), lu: DULU.join(','), lm: duSkins().join('|') }, onLobby).then(() => {
       clearTimeout(wd);
       if (my !== tok) { n.leave(); return; }      // 待っている間に戻った
       wait(null);
@@ -115,6 +125,14 @@
     }
     if (adopting) { adopting = false; clearTimeout(adT); wait(null); }
     L = l;
+    /* デュエルの部屋に入った(または別モードの部屋からデュエルのマップに切り替わった)時、自分の出す3体がまだ部屋に伝わっていなければ送る */
+    if (net && l.mode === 'du' && !started) {
+      const me0 = l.players && l.players[net.pid], lu0 = DULU.join(','), lm0 = duSkins().join('|');
+      if (me0 && (me0.lu !== lu0 || (me0.lm || '') !== lm0) && Date.now() - lastLuPush > 1500) {
+        lastLuPush = Date.now();
+        try { net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: lu0, lm: lm0 }); } catch (e) { console.error(e); }
+      }
+    }
     /* リーダーが変わった(譲られた／リーダーが抜けた)時はお知らせ */
     if (lastLead && l.leader && l.leader !== lastLead && net) {
       const lp = l.players[l.leader];
@@ -153,7 +171,7 @@
     if (!n) return;
     build();
     handing = false; picking = false; started = false; L = null; adopting = true; givePick = false; lastLead = null;
-    cards.forEach(c => { c.dataset.k = ''; });
+    cards.concat(dcards).forEach(c => { c.dataset.k = ''; });
     $('#mrh').hidden = true;
     setView('room');
     render();
@@ -197,22 +215,75 @@
     try { box.append(vsPortrait({ c: CH[ci], skp: df })); } catch (e) { box.textContent = CH[ci].ic; }
   }
 
+  function fillDuPortrait(el, ci, sm) {
+    const box = el.querySelector('.mrp');
+    box.innerHTML = '';
+    if (ci == null || ci < 0) { box.innerHTML = SIL; return; }
+    ci = Math.max(0, Math.min(CH.length - 1, ci | 0));
+    box.style.setProperty('--pc', CH[ci].col);
+    let df = null;
+    try { df = skinCardDiff(ci, skinMid(ci, sm)); if (df != null) skinThumbReq(df); } catch (e) { console.error(e); }
+    try { box.append(vsPortrait({ c: CH[ci], skp: df })); } catch (e) { box.textContent = CH[ci].ic; }
+  }
+  /* デュエルの部屋の描画：上段(slot 0)・下段(slot 3)の2人が、それぞれ3体ずつ。空いている側はBOT(3体) */
+  function renderDu(ps, me, leader, ids) {
+    const top = $('#mra'), bot = $('#mrb2');
+    dcards.forEach((el, i) => (i < 3 ? top : bot).append(el));
+    cards.forEach(el => { if (el) el.hidden = true; });
+    let humans = 0;
+    for (let side = 0; side < 2; side++) {
+      const k = ids.find(q => ps[q].slot === side * 3 && !ps[q].lost), p = k ? ps[k] : null;
+      if (p) humans++;
+      const lu = p ? luArr(p) : [-1, -1, -1], sms = p ? String(p.lm || '').split('|') : [];
+      for (let i = 0; i < 3; i++) {
+        const el = dcards[side * 3 + i];
+        el.hidden = false;
+        const key = p ? k + '|' + lu[i] + '|' + (sms[i] || '') : 'bot';
+        if (el.dataset.k !== key) { el.dataset.k = key; fillDuPortrait(el, lu[i] >= 0 ? lu[i] : null, sms[i] || ''); }
+        el.classList.toggle('bot', !p);
+        el.classList.toggle('me', !!k && k === me);
+        el.classList.toggle('lead', !!k && k === leader && i === 0);
+        const cn = el.querySelector('.mrn'), pn = el.querySelector('.dcn'), bar = el.querySelector('.mrbar');
+        cn.textContent = p ? (lu[i] >= 0 ? CH[lu[i]].n : '') : 'BOT';
+        if (i === 0) {
+          const nm = p ? p.name : 'BOT';
+          pn.textContent = nm; pn.style.fontSize = nm.length > 7 ? '1.9vmin' : '';
+          pn.style.color = (p && window.PF) ? PF.colorOf(p.nc) : '';
+          const st = !p ? 'ready' : (k === leader ? 'lead' : (p.ready ? 'ready' : 'wait'));
+          bar.className = 'mrbar tx ' + st;
+          bar.textContent = !p ? 'ボット' : (st === 'wait' ? '準備中' : '準備完了');
+        } else {
+          pn.textContent = '';
+          bar.className = 'mrbar tx sub';
+          bar.textContent = 'キャラクター-' + (i + 1);
+        }
+        const cr = el.querySelector('.crown');
+        if (i === 0 && k && k === leader && !cr) el.insertAdjacentHTML('beforeend', CROWN);
+        else if (!(i === 0 && k && k === leader) && cr) cr.remove();
+      }
+    }
+    return humans;
+  }
+
   function render() {
     if (!built) return;
     const ps = (L && L.players) || {}, me = net ? net.pid : '', leader = L ? L.leader : null;
     const ids = Object.keys(ps);
     const sdRoom = !!(L && L.mode === 'sd');
-    const panel = $('#mrpn'); if (panel) panel.classList.toggle('sdroom', sdRoom);
+    const duRoom = !!(L && L.mode === 'du');
+    const panel = $('#mrpn'); if (panel) { panel.classList.toggle('sdroom', sdRoom); panel.classList.toggle('duroom', duRoom); }
+    dcards.forEach(el => { if (el) el.hidden = !duRoom; });
     const topRow = $('#mra'), bottomRow = $('#mrb2');
     const perRow = sdRoom ? 5 : 3;
     // 通常モードの既存レイアウト(上3・下3)は維持し、
     // ソロBRのときだけ上5・下5に切り替える。
-    for (let s = 0; s < 10; s++) {
+    if (!duRoom) for (let s = 0; s < 10; s++) {
       const el = cards[s];
       if (el) (s < perRow ? topRow : bottomRow).append(el);
     }
     let humans = 0;
-    for (let s = 0; s < 10; s++) {
+    if (duRoom) humans = renderDu(ps, me, leader, ids);
+    else for (let s = 0; s < 10; s++) {
       const el = cards[s]; if (!el) continue;
       el.hidden = !sdRoom && s >= 6;
       const k = ids.find(q => ps[q].slot === s), p = k ? ps[k] : null;
@@ -250,8 +321,8 @@
     /* 中央下：キャラ変更(いま選んでいるキャラを表示) */
     const cb = $('#mrc');
     if (cb) {
-      cb.hidden = !(L && ps[me]);
-      if (ps[me]) {
+      cb.hidden = !(L && ps[me]) || duRoom;      // デュエルは3体ぶんのカードをタップして変える
+      if (ps[me] && !duRoom) {
         const c = CH[Math.max(0, Math.min(CH.length - 1, ps[me].ch | 0))];
         cb.querySelector('.mrci').textContent = c.ic;
         cb.querySelector('small').textContent = c.n;
@@ -279,7 +350,7 @@
     if (isLead) {
       btn.textContent = '開始';
       btn.classList.toggle('off', !allReady);
-      st.textContent = givePick ? 'リーダーを譲る人のカードをタップしてね（やめる時はもう一度ボタンを押す）' : allReady ? humans + '人で' + (sdRoom ? 'ソロバトルロイヤル' : 'バトル') + '開始できます（残りはBOT）' : '全員の準備完了を待っています…';
+      st.textContent = givePick ? 'リーダーを譲る人のカードをタップしてね（やめる時はもう一度ボタンを押す）' : allReady ? humans + '人で' + (sdRoom ? 'ソロバトルロイヤル' : duRoom ? 'デュエル' : 'バトル') + '開始できます（' + (duRoom ? '空いている側はBOT' : '残りはBOT') + '）' : '全員の準備完了を待っています…';
     } else {
       btn.textContent = ps[me].ready ? '準備取消' : '準備完了';
       btn.classList.remove('off');
@@ -288,6 +359,15 @@
   }
 
   /* ---------- 操作 ---------- */
+  /* デュエル：自分のカード → その枠のキャラを選び直す / 空いている側(BOT)のカード → そちら側へ移動 / 相手のカード → 上下を入れ替え */
+  function onDuCard(i) {
+    if (!L || started || !net) return;
+    const ps = L.players, side = i < 3 ? 0 : 1, k = Object.keys(ps).find(q => ps[q].slot === side * 3 && !ps[q].lost);
+    if (k === net.pid) { sfx('cli', .9); givePick = false; try { duRoomPick(i % 3); } catch (e) { console.error(e); } return; }
+    if (givePick) { onCard(side * 3); return; }       // リーダーを譲る人を選んでいる最中は、相手のカードをタップして決める
+    sfx('cli', .9);
+    net.moveTo(side * 3);
+  }
   function onCard(s) {
     if (!L || started) return;
     const ps = L.players, k = Object.keys(ps).find(q => ps[q].slot === s);
@@ -349,7 +429,9 @@
     tap($('#mri'), () => {
       sfx('cli', .9);
       const h = $('#mrh .mrhc');
-      if (h) h.innerHTML = L && L.mode === 'sd'
+      if (h) h.innerHTML = L && L.mode === 'du'
+        ? '<b class="tx">あそびかた（デュエル）</b><p>・1対1で戦います。自分も相手も3体のキャラを選びます</p><p>・上が1人目、下が2人目。2人いる時は必ず上下に分かれます</p><p>・自分のカードをタップすると、その枠のキャラを変えられます（左から順に出てきます）</p><p>・どちらかのキャラがやられたらラウンド終了。勝ったキャラはそのまま、やられた側は次のキャラに交代します</p><p>・必殺技ゲージは%のまま次のキャラに引き継がれます</p><p>・相手の3体を先に全部倒したほうの勝ち。18秒たつと毒ガスが迫ってきます</p><p>・空いている側はBOT(3体)が入ります／リーダーが「開始」でスタート</p>'
+        : L && L.mode === 'sd'
         ? '<b class="tx">あそびかた</b><p>・10人全員が敵同士。チームはありません</p><p>・空き枠はBOTになり、BOTもそれぞれ別々に行動します</p><p>・枠をタップすると参加位置を入れ替えられます</p><p>・左下のマップボタンからソロ用マップを選べます（リーダーのみ）</p><p>・全員の準備ができたらリーダーが「開始」します</p><p>・リーダーは左の「リーダーを譲る」で、ほかの人にリーダーを渡せます</p>'
         : '<b class="tx">あそびかた</b><p>・「？」の枠(BOT)をタップ → そこへ移動</p><p>・人のいる枠をタップ → 場所を交代</p><p>・上がAチーム／下がBチーム。空いた枠はBOTが入ります</p><p>・左下のマップボタンからマップを選べます（リーダーのみ）</p><p>・オレンジの人(リーダー)が「開始」で試合スタート</p><p>・リーダーは左の「リーダーを譲る」で、ほかの人にリーダーを渡せます</p>';
       $('#mrh').hidden = !$('#mrh').hidden;
@@ -373,7 +455,7 @@
   function returnToRoom() {
     if (L && L.game) doneT0 = L.game.t0;
     started = false;
-    cards.forEach(c => { c.dataset.k = ''; });
+    cards.concat(dcards).forEach(c => { c.dataset.k = ''; });
     $('#mrb3').hidden = true;
     $('#mrh').hidden = true;
     wait(null);
@@ -384,7 +466,10 @@
 
   /* ルームでキャラを変えた(script.js の「選択」から)：ロビーの自分のキャラを更新して全員に見せる */
   function setChar(i) {
-    if (net && L && !started) net.setProfile({ ch: i, sm: mySkinSm(i) });
+    if (net && L && !started) {
+      if (L.mode === 'du') net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: DULU.join(','), lm: duSkins().join('|') });      // デュエル：3体ぜんぶ送る
+      else net.setProfile({ ch: i, sm: mySkinSm(i) });
+    }
     render();
   }
 
@@ -400,7 +485,7 @@
     },
     cancelPick() { picking = false; },
     map() { return (L && L.map) || MAPID; },
-    refresh() { if (state === 'room' && built) { cards.forEach(c => { c.dataset.k = ''; }); render(); } },
+    refresh() { if (state === 'room' && built) { cards.concat(dcards).forEach(c => { c.dataset.k = ''; }); render(); } },
   };
   init();
   /* 外枠なしで開いている時にマップが変わって開き直された場合：ルームを引き継ぐ */
