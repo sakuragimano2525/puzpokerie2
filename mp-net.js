@@ -3,7 +3,7 @@
    ------------------------------------------------------------
    DBの形（すべて gr/ の下。別ゲームのデータとは混ざらない）
      gr/open                         … いま入れるルームの目印 { room, ts }
-     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', mode:'team'|'sd'|'du', jo, players:{pid:{slot,jo,name,nc,ch,lu,lm,ready,lost}}, game:{t0,cfg[6|10]} }   nc＝名前の色の番号(0〜11)
+     gr/rooms/{rid}/lobby            … { state:'lobby'|'playing', mode:'team'|'sd'|'du', jo, players:{pid:{slot,jo,name,nc,ch,lu,lm,rk,lr,ready,lost}}   rk=キャラのランク区分(0なし/1銅/2銀/3金)・lr=デュエル3体分の区分, game:{t0,cfg[6|10]} }   nc＝名前の色の番号(0〜11)
      gr/rooms/{rid}/st/{pid}         … その人が持っているユニットの状態（位置・HPなど。約16回/秒）
      gr/rooms/{rid}/ev/{push}        … みんなに配るイベント（攻撃・ジェム・やられ・終了）
      gr/rooms/{rid}/gm/{gemId}       … ジェムの取り合い判定（先にtransactionで取った人の勝ち）
@@ -114,14 +114,14 @@
       if (sps) for (let i = sps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [sps[i], sps[j]] = [sps[j], sps[i]]; }
       for (let s = 0; s < MAXP; s++) {
         const k = keys(ps).find(q => ps[q].slot === s && !ps[q].lost);
-        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0, sm: ps[k].sm || '', ...(sps ? { sp: sps[s] } : {}) });
+        if (k) cfg.push({ pid: k, name: ps[k].name, ch: ps[k].ch, nc: ps[k].nc | 0, sm: ps[k].sm || '', rk: Math.max(0, Math.min(3, ps[k].rk | 0)), ...(sps ? { sp: sps[s] } : {}) });   /* rk=ランク区分(旧バージョン相手は0=黒枠) */
         else {
           const ch = (uniq && pool.length) ? pool.pop() : Math.floor(Math.random() * chCount);
-          /* BOTのスキン: スキンがあるキャラは5%で通常と違うランダムなスキン。cfgのsmで全端末に同期される */
+          /* BOTのスキン: スキンがあるキャラは8%で通常と違うランダムなスキン。cfgのsmで全端末に同期される */
           let sm = '';
           try {
             const a = (typeof GSK === 'object' && GSK && Array.isArray(GSK[ch])) ? GSK[ch].filter(x => x && x.m != null && x.m !== '' && typeof GOD === 'object' && GOD && GOD[x.m]) : [];
-            if (a.length && Math.random() < .05) sm = String(a[Math.floor(Math.random() * a.length)].m);
+            if (a.length && Math.random() < .08) sm = String(a[Math.floor(Math.random() * a.length)].m);
           } catch (e) {}
           cfg.push({ bot: 1, name: 'ボット' + (++bn), ch, sm, ...(sps ? { sp: sps[s] } : {}) });
         }
@@ -142,8 +142,8 @@
       [0, 3].forEach((slot, t) => {
         const k = keys(ps).find(q => ps[q].slot === slot && !ps[q].lost);
         if (k) {
-          const p = ps[k], lu = luOf(p), sms = String(p.lm || '').split('|');
-          for (let i = 0; i < 3; i++) cfg.push({ pid: k, name: p.name, ch: lu[i], nc: p.nc | 0, sm: sms[i] || '' });
+          const p = ps[k], lu = luOf(p), sms = String(p.lm || '').split('|'), lrs = String(p.lr || '').split(',');
+          for (let i = 0; i < 3; i++) cfg.push({ pid: k, name: p.name, ch: lu[i], nc: p.nc | 0, sm: sms[i] || '', rk: Math.max(0, Math.min(3, parseInt(lrs[i], 10) || 0)) });   /* 3体それぞれのランク区分 */
         } else {
           const pool = [];
           for (let i = 0; i < chCount; i++) pool.push(i);
@@ -152,7 +152,7 @@
             let sm = '';
             try {
               const a = (typeof GSK === 'object' && GSK && Array.isArray(GSK[ch])) ? GSK[ch].filter(x => x && x.m != null && x.m !== '' && typeof GOD === 'object' && GOD && GOD[x.m]) : [];
-              if (a.length && Math.random() < .05) sm = String(a[Math.floor(Math.random() * a.length)].m);
+              if (a.length && Math.random() < .08) sm = String(a[Math.floor(Math.random() * a.length)].m);
             } catch (e) {}
             cfg.push({ bot: 1, name: 'ボット', ch, sm });
           });
@@ -167,7 +167,7 @@
     function freshLobby(profile) {
       const o = { state: 'lobby', jo: 0, ts: N.now(), players: {}, mode: profile.mode || 'team' };
       if (profile.map) o.map = profile.map;          // ルームのマップ(リーダーが左下のボタンで変えられる)
-      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', ready: false };
+      o.players[pid] = { slot: 0, jo: 0, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', rk: Math.max(0, Math.min(3, profile.rk | 0)), lr: profile.lr || '', ready: false };
       return o;
     }
     const newRoomId = () => 'r' + Date.now().toString(36) + makeId();
@@ -186,7 +186,7 @@
             const slot = pickSlot(ps);
             if (slot < 0) return;
             cur.jo = (cur.jo || 0) + 1;
-            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', ready: false };
+            ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', rk: Math.max(0, Math.min(3, profile.rk | 0)), lr: profile.lr || '', ready: false };
             return cur;
           }, undefined, false);
           if (res.committed) return 'ok';
@@ -322,7 +322,7 @@
       migrating = true;
       const oldRid = N.rid, oldLr = lobbyRef, oldLis = lobbyListener, cb = lobbyCb, mode = N.lobby.mode || 'team';
       try {
-        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', lu: myRec.lu || '', lm: myRec.lm || '', mode });
+        const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', lu: myRec.lu || '', lm: myRec.lm || '', rk: myRec.rk | 0, lr: myRec.lr || '', mode });
         if (r !== 'ok') {
           dbg('[MP] 合流できず: ' + r + ' (' + target + ')');
           if (r === 'dead' || r === 'started') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
@@ -426,6 +426,8 @@
       if (p.sm != null) cur.players[pid].sm = String(p.sm);          // スキンのモデルID(通常スキンは空文字)
       if (p.lu != null) cur.players[pid].lu = String(p.lu);          // デュエル：出す3体(キャラ番号を , でつないだもの)
       if (p.lm != null) cur.players[pid].lm = String(p.lm);          // デュエル：3体のスキン( | 区切り)
+      if (p.rk != null) cur.players[pid].rk = Math.max(0, Math.min(3, p.rk | 0));   // ランク区分(0なし/1銅/2銀/3金)
+      if (p.lr != null) cur.players[pid].lr = String(p.lr);          // デュエル：3体のランク区分( , 区切り)
       return cur;
     });
     // リーダーだけ：ルームのマップを変える(全員の端末に配られ、各自そのマップの画面へ移る)。変えたら全員の「準備完了」は外れる

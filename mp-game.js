@@ -89,12 +89,13 @@
       const e = cfg[s], t = SD ? s : ((s < 3 ? 0 : 1) === myT ? 0 : 1);
       const ci = Math.max(0, Math.min(CH.length - 1, e.ch | 0));
       /* 相手(人間)が選んでいるスキンで作る。届いた値は skinMid で確かめる(スキン一覧にない・モデルが無い時は通常モデル)。自分は mkUnit が自分の選択を使う */
-      const mid = (s !== myS && e.sm) ? skinMid(ci, e.sm) : undefined;   /* 人間の選択スキンもBOTの5%ランダムスキン(cfg.sm)も同じ経路で同期 */
+      const mid = (s !== myS && e.sm) ? skinMid(ci, e.sm) : undefined;   /* 人間の選択スキンもBOTの8%ランダムスキン(cfg.sm)も同じ経路で同期 */
       /* ソロバトロワ：開始位置は cfg の sp(リーダーがシャッフル済み)。座席 s・陣営 t=s はそのまま。sp が無い旧cfgでは座席どおり */
       const spI = SD && Number.isInteger(e.sp) && e.sp >= 0 ? e.sp : s;
       const u = mkUnit(ci, t, SD ? spI : s % 3, s === myS, mid);
       if (mid != null) u.skp = skinCardDiff(ci, mid);     // VSカットインの顔絵：自分のカードと違うスキンの時だけ、そのスキン専用の絵を使う
       u.slot = s;
+      u.rkt = e.bot ? '' : (['', 'cu', 'ag', 'au'][Math.max(0, Math.min(3, e.rk | 0))] || '');   // VSフレームの銅/銀/金(BOT・旧バージョン相手は黒枠)
       u.pn = e.name;                                    // VSカットイン・結果画面の名前（自分もプロフィールの名前）
       if (!e.bot) {                                     // 人間：頭上の名前と名前の色
         u.nm = e.name;
@@ -169,7 +170,9 @@
       (u.magT > 0 ? Math.min(1023, Math.round(u.magD || 0)) : 0) | (slotOf(u.magT > 0 ? u.magO : null) << 10),   // マグナ：ぶつかった時のダメージ・磁石の持ち主（弾の再生を取りこぼした端末でも起爆/衝突がそろう）
       Math.min(63, Math.round(Math.max(0, u.windT > 0 ? (u.windS || 0) : 0) * 100)) | (Math.min(15, Math.round(Math.max(0, u.orbWide || 0) * 10)) << 6) | (Math.min(127, Math.round(Math.max(0, u.tf ? u.tf.t : 0) * 10)) << 10),   // ツムジ：風の速さ倍率／エルカストル：刃が広がっている残り／セイリュウ：変身の残り
       Math.round(Math.max(0, Math.min(100, u.sup || 0))),   // 必殺技ゲージ（分身の2段階必殺技・表示が持ち主とそろうように）
-      (u.c && u.c.id === 43 && typeof WX !== 'undefined' && WX.on) ? (wxCode() | (Math.min(255, Math.round(WX.t * 10)) << 2)) : -1];   // ハレ女：戦場の天気コード+残り時間(全端末で天気をそろえる)
+      (u.c && u.c.id === 43 && typeof WX !== 'undefined' && WX.on) ? (wxCode() | (Math.min(255, Math.round(WX.t * 10)) << 2)) : -1,   // ハレ女：戦場の天気コード+残り時間(全端末で天気をそろえる)
+      ...(() => { const q = (u.c && u.c.id === 45 && typeof NOTER !== 'undefined') ? NOTER.find(q => q.o === u) : null;
+        return q ? [Math.round(Math.max(0, q.t) * 10), Math.round(cX(q.x) * 100), Math.round(cZ(q.z) * 100), Math.round(cA(q.a || 0) * 100)] : [-1, 0, 0, 0]; })()];   // シオンレムゥ：音符リングの残り時間と位置と向き(縦リングの向きをそろえる)
     for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;     // NaN/undefined が混ざると送信が例外で止まり「切断」扱いになるので0へ直す
     return out;
   }
@@ -183,7 +186,7 @@
         psn: a[25] == null ? null : a[25] & 7, psnO: a[25] == null ? null : (a[25] >> 3) & 15, swpO: a[25] == null ? null : (a[25] >> 7) & 15, swpT: a[25] == null ? null : ((a[25] >> 11) & 15) / 2,
         magD: a[26] == null ? null : a[26] & 1023, magO: a[26] == null ? null : (a[26] >> 10) & 15,
         windS: a[27] == null ? null : (a[27] & 63) / 100, orbWide: a[27] == null ? null : ((a[27] >> 6) & 15) / 10, tfT: a[27] == null ? null : ((a[27] >> 10) & 127) / 10,
-        sup: a[28] == null ? null : a[28] | 0, wx: a[29] == null ? null : a[29] | 0 };
+        sup: a[28] == null ? null : a[28] | 0, wx: a[29] == null ? null : a[29] | 0, ntr: a[30] == null ? null : a[30] | 0, ntx: a[31] == null ? null : a[31] / 100, ntz: a[32] == null ? null : a[32] / 100, nta: a[33] == null ? null : a[33] / 100 };
       const u = M.U[a[0]];
       if (!u) { pend[a[0]] = e; continue; }      // まだユニットを作る前
       if (!u.rem) continue;                      // 自分が持ち主のユニットの情報は使わない
@@ -210,6 +213,13 @@
     if (e.ev != null) u.evo = e.ev;      // フローリアの進化段階(やられている間もそろえる)
     if (e.ob != null && typeof cresSync === 'function') cresSync(u, e.ob);      // セレーネの回る刃の枚数(やられている間も0にそろえる)
     if (e.wx != null && e.wx >= 0 && typeof wxSync === 'function') wxSync(e.wx & 3, (e.wx >> 2) / 10);   // ハレ女：天気をそろえる(やられている間も)
+    if (e.ntr != null && u.c && u.c.id === 45 && typeof NOTER !== 'undefined') {
+      /* シオンレムゥ：リングの位置と残り時間をそろえる(攻撃イベントを取りこぼしても復元する) */
+      let q = NOTER.find(q => q.o === u);
+      if (e.ntr < 0) { if (q) NOTER.splice(NOTER.indexOf(q), 1); }
+      else if (q) { q.t = e.ntr / 10; q.x = cX(e.ntx); q.z = cZ(e.ntz); if (e.nta != null) q.a = cA(e.nta); }
+      else { const sp = u.c.s; NOTER.push({ o: u, x: cX(e.ntx), z: cZ(e.ntz), a: e.nta != null ? cA(e.nta) : (u.dir || 0), r: sp.r, t: e.ntr / 10, t0: sp.t, ntG: sp.ntG, ntPd: sp.ntPd, ntPr: sp.ntPr, ntPn: sp.ntPn }); }
+    }
     if (!al) return;
     /* 位置の合わせ方：持ち主が瞬間移動した直後は滑らず即座に合わせる（位置交換・ポータル・巻き戻し・復活）。
        ダッシュ/跳躍の再生中は再生を止めず、届いた位置へ少しずつ寄せて着地点のずれを消す
@@ -410,6 +420,12 @@
       const p = chrFree(Math.max(.6, Math.min(W - .6, u.x + Math.cos(ang) * D)), Math.max(.6, Math.min(H - .6, u.z + Math.sin(ang) * D)));
       ev.gx = Math.round(cX(p.x) * 100); ev.gz = Math.round(cZ(p.z) * 100);
     }
+    if (sp && u.c.s && u.c.s.ntSup && typeof chrFree === 'function') {
+      /* シオンレムゥ：リングの正確な位置を送る（壁の壊れ具合が端末で違うと chrFree の結果がずれるため） */
+      const D = Math.max(1.6, Math.min(u.c.s.rng, d == null ? 2.4 : d));
+      const p = chrFree(u.x + Math.cos(ang) * D, u.z + Math.sin(ang) * D);
+      ev.gx = Math.round(cX(p.x) * 100); ev.gz = Math.round(cZ(p.z) * 100);
+    }
     net.sendEvent(ev);
   };
   /* ジゴネビュラ：影の呼び戻し(x=null)/移動の指示を全員へ知らせる(座標は「Aチーム基準」に直して送る) */
@@ -570,6 +586,9 @@
       }
     }
     try { atk(u, cA(ev.a), !!ev.p, ev.d < 0 ? null : ev.d); } catch (e) { console.error(e); }
+    if (ev.p && ev.gx != null && u.c.s && u.c.s.ntSup && typeof NOTER !== 'undefined') {
+      for (const q of NOTER) if (q.o === u) { q.x = cX(ev.gx / 100); q.z = cZ(ev.gz / 100); q.a = cA(ev.a); }
+    }
     if (ev.p && ev.gx != null && isPortal && typeof PRTS !== 'undefined') {
       /* エルスリーズ：入口＝撃った位置、出口＝持ち主が決めた位置にそろえる */
       for (const q of PRTS) if (q.o === u) { if (ox != null) { q.ax = ox; q.az = oz; } q.bx = cX(ev.gx / 100); q.bz = cZ(ev.gz / 100); }
@@ -593,7 +612,9 @@
             for (const e of U) if (e !== b.o && e.alive && !e.lp && !e.cc && e.team !== b.o.team && Math.hypot(e.x - px, e.z - pz) < b.r + (e.c && e.c.hr != null ? e.c.hr : .4)) b.h.add(e);
           }
         }
+        const _px = b.x, _pz = b.z;
         b.x += b.vx * adv; b.z += b.vz * adv; b.l -= sp * adv;
+        if (b.nt && typeof noteRingPass === 'function') noteRingPass(b, _px, _pz);   // シオンレムゥ：遅れ分を進める時にリングを飛び越えないよう線分で判定
       }
       if (b.m && b.m.position) { b.m.position.x = b.x; b.m.position.z = b.z; }
     }

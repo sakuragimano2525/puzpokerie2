@@ -94,7 +94,7 @@
     const my = ++tok;
     const fail = () => { if (my !== tok || started) return; back(true); };      // 接続できなかった：全画面のエラー表示は出さず、静かにホームへ戻る
     const wd = setTimeout(() => { if (my === tok && !L) { fail('接続できませんでした（通信状態を確認してください）'); n.leave(); } }, 16000);
-    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, sm: mySkinSm(sel), map: MAPID, mode: roomModeOf(MAPID), lu: DULU.join(','), lm: duSkins().join('|') }, onLobby).then(() => {
+    n.joinRandom({ name: myName(), nc: window.PF ? PF.nc() : 0, ch: sel, sm: mySkinSm(sel), map: MAPID, mode: roomModeOf(MAPID), lu: DULU.join(','), lm: duSkins().join('|'), rk: rkCode(sel), lr: DULU.map(rkCode).join(',') }, onLobby).then(() => {
       clearTimeout(wd);
       if (my !== tok) { n.leave(); return; }      // 待っている間に戻った
       wait(null);
@@ -125,12 +125,18 @@
     }
     if (adopting) { adopting = false; clearTimeout(adT); wait(null); }
     L = l;
-    /* デュエルの部屋に入った(または別モードの部屋からデュエルのマップに切り替わった)時、自分の出す3体がまだ部屋に伝わっていなければ送る */
-    if (net && l.mode === 'du' && !started) {
-      const me0 = l.players && l.players[net.pid], lu0 = DULU.join(','), lm0 = duSkins().join('|');
-      if (me0 && (me0.lu !== lu0 || (me0.lm || '') !== lm0) && Date.now() - lastLuPush > 1500) {
-        lastLuPush = Date.now();
-        try { net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: lu0, lm: lm0 }); } catch (e) { console.error(e); }
+    /* 自分のキャラ・ランク区分が部屋に伝わっていなければ送る(デュエル切替・試合後のランク上昇・旧記録の補完) */
+    if (net && !started) {
+      const me0 = l.players && l.players[net.pid];
+      if (me0 && Date.now() - lastLuPush > 1500) {
+        const lu0 = DULU.join(','), lm0 = duSkins().join('|'), lr0 = DULU.map(rkCode).join(',');
+        if (l.mode === 'du' && (me0.lu !== lu0 || (me0.lm || '') !== lm0 || (me0.lr || '') !== lr0 || (me0.rk | 0) !== rkCode(DULU[0]))) {
+          lastLuPush = Date.now();
+          try { net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: lu0, lm: lm0, rk: rkCode(DULU[0]), lr: lr0 }); } catch (e) { console.error(e); }
+        } else if (l.mode !== 'du' && (me0.rk | 0) !== rkCode(me0.ch)) {
+          lastLuPush = Date.now();
+          try { net.setProfile({ rk: rkCode(me0.ch), lr: lr0 }); } catch (e) { console.error(e); }
+        }
       }
     }
     /* リーダーが変わった(譲られた／リーダーが抜けた)時はお知らせ */
@@ -467,8 +473,8 @@
   /* ルームでキャラを変えた(script.js の「選択」から)：ロビーの自分のキャラを更新して全員に見せる */
   function setChar(i) {
     if (net && L && !started) {
-      if (L.mode === 'du') net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: DULU.join(','), lm: duSkins().join('|') });      // デュエル：3体ぜんぶ送る
-      else net.setProfile({ ch: i, sm: mySkinSm(i) });
+      if (L.mode === 'du') net.setProfile({ ch: DULU[0], sm: mySkinSm(DULU[0]), lu: DULU.join(','), lm: duSkins().join('|'), rk: rkCode(DULU[0]), lr: DULU.map(rkCode).join(',') });      // デュエル：3体ぜんぶ送る(ランク区分も)
+      else net.setProfile({ ch: i, sm: mySkinSm(i), rk: rkCode(i), lr: DULU.map(rkCode).join(',') });
     }
     render();
   }

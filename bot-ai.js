@@ -48,14 +48,14 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const gauss=()=>(rnd()+rnd()+rnd()-1.5)*2;            /* 平均0・標準偏差≒1 */
 
 /* ---------- 強さの設定（全ボット共通。ここを書き換えると調整できます） ----------
-   think   : 周りを見直す間隔(秒)         react  : 敵を見つけてから動き出すまで(秒)
+   think   : 周りを見直す間隔(秒)         react  : 新しく見えた敵に気づいて撃てるようになるまで(秒。実際は敵ごとに0.35〜0.55秒でばらつく)
    sight   : 敵に気づく距離(マス)          aimSd  : エイムのばらつき(ラジアン。距離が遠いほど大きくなる)
    lead    : 動く敵の少し先を撃つ度合い(0=狙わない)   mem : 見失った敵を覚えておく秒数
    los     : 1=壁に遮られる時は撃たない   cover : 1=壁に隠れて顔を出す/ヒット&アウェイ
    probe   : 1=ブッシュに偵察射撃          ambush : 1=ブッシュで待ち伏せ
    dodge   : 0より大きいと弾・爆弾を避けようとする(確率は下の DODGE)
    spd     : 移動速度の倍率                hesitate : 撃つのをためらう確率   retreatHp : この体力割合を切ると下がる */
-const BOT={think:.1,react:.16,sight:13.5,aimSd:.065,lead:.9,mem:8,los:1,cover:1,probe:1,ambush:1,dodge:.7,spd:1,hesitate:.02,retreatHp:.4,turn:13,wob:.1,look:.03,stall:4.5};
+const BOT={think:.1,react:.42,sight:13.5,aimSd:.065,lead:.9,mem:8,los:1,cover:1,probe:1,ambush:1,dodge:.7,spd:1,hesitate:.02,retreatHp:.4,turn:13,wob:.1,look:.03,stall:4.5};
 /*   turn : 向きを変える速さ(大きいほど機敏)   wob : 道中のふらつき(ラジアン)   look : 立ち止まって周りを見回す頻度(回/秒)
      stall: 睨み合い・隠れっぱなしがこの秒数続いたら、一気に詰める(0=しない) */
 
@@ -130,7 +130,7 @@ function resetTac(S,u){
  S.hp=u.hp;S.hurt=0;S.hurtAt=-9;S.dodgeUntil=0;S.dodgeCd=0;S.dodgeVec={x:0,z:0};S.grp=new WeakSet();S.dodged=new WeakSet();S.dwait=new WeakMap();
  S.upT=null;S.upDelay=0;S.escape=0;S.rn=0;S.ra=0;S.sk=.5;S.px=u.x;S.pz=u.z;S.want=0;S.stuck=0;
  S.av=[];S.bad=[];S.stuckAll=0;S.stuckT=-9;S.prPath=null;S.prLen=0;S.hx=0;S.hz=0;S.hl=0;S.pause=0;S.glanceT=S.t;S.wph=rnd()*6.28;S.unreach=-9;S.noPath=0;
- S.lastShot=-9;S.push=0;S.engT=S.t;S.tgtT=null;
+ S.lastShot=-9;S.push=0;S.engT=S.t;S.tgtT=null;S.noFireUntil=0;S.lx=u.x;S.lz=u.z;   /* ワープ直後の攻撃禁止(noFireUntil)と、自分の瞬間移動検出用の前回位置(lx/lz) */
  S.hsP=null;S.hsD=null;S.hsF=0;S.pushT=2.5+rnd()*4;S.pat=null;S.patT=0;S.patI=0;S.huntT=0;
  S.hsRole='atk';S.wp=null;S.wpCd=0;S.wpNext=0;S.rest=0;S.restT=0;S.restP=null;S.pkT=-9;S.pkV=null;
  /* ソロバトルロイヤル用：性格(攻撃的かどうか。一度決めたらずっと同じ)／敵ごとの判断の記録／箱ごとの「行けなかった」記録 など */
@@ -270,9 +270,12 @@ function perceive(u,S){
   const d=hyp(e.x-u.x,e.z-u.z),seen=d<=L.sight&&vis(e,u);   /* vis = ブッシュに隠れている敵は見えない */
   let m=S.mem.get(e);
   if(seen){
-   if(!m){m={e,x:e.x,z:e.z,vx:0,vz:0,first:now,last:now,vis:true,shots:[],hideB:null,d};S.mem.set(e,m)}
+   if(!m){m={e,x:e.x,z:e.z,vx:0,vz:0,first:now,last:now,vis:true,shots:[],hideB:null,d,react:.35+rnd()*.2};S.mem.set(e,m)}   /* 新規視認: 0.35〜0.55秒は撃てない */
    else{
-    if(!m.vis&&now-m.last>.7)m.first=now;                    /* 見失ってから再発見 → 気づき直し */
+    /* 再発見・ブッシュから撃って姿を現した・ワープで目の前に現れた → 気づき直し(反応遅延を入れ直す)。
+       以前はブッシュから撃った敵を「音で知っていた」扱いで、姿が見えた瞬間に即反撃していた */
+    if((!m.vis&&(m.heard||m.hideB||now-m.last>.35))||hyp(e.x-m.x,e.z-m.z)>2.5){m.first=now;m.react=.35+rnd()*.2;m.vx=0;m.vz=0}
+    m.heard=0;
     const k=min(1,dtp*5);m.vx+=((e.x-m.x)/dtp-m.vx)*k;m.vz+=((e.z-m.z)/dtp-m.vz)*k;
     m.x=e.x;m.z=e.z;m.last=now;m.vis=true;m.hideB=null;m.d=d;
     const sp=hyp(m.vx,m.vz);if(sp>9){m.vx*=9/sp;m.vz*=9/sp}}
@@ -283,7 +286,7 @@ function perceive(u,S){
  /* 目標を選ぶ（気づくまで L.react 秒かかる） */
  let best=null,bs=1e9;
  for(const m of S.mem.values()){
-  if(!m.vis||m.e.cc||now-m.first<L.react)continue;
+  if(!m.vis||m.e.cc||now-m.first<(m.react||L.react))continue;   /* 気づくまでは目標にしない=撃てない */
   const e=m.e;let sc=m.d;
   if(HS&&S.hsRole==='def'){const own=hsOwn(u);if(own)sc=hyp(e.x-own.x,e.z-own.z)+m.d*.4}   /* 守り：自分の金庫に近い敵を優先 */
   if(L.cover){sc+=(e.hp/e.mx)*5;if(e.hp<=killDmg(u))sc-=4;if(!KO&&e.gems>=3)sc-=2}   /* 弱った敵・ジェムを持った敵を優先 */
@@ -297,8 +300,8 @@ function hearShot(S,u,b,now){
  if(along<-1||miss>3)return;                                /* こちらに向かってきた弾だけ */
  const e=b.o;if(!e.alive)return;
  const x=e.x+gauss()*1.3,z=e.z+gauss()*1.3;let m=S.mem.get(e);
- if(!m){m={e,x,z,vx:0,vz:0,first:now,last:now,vis:false,shots:[],hideB:null,d:hyp(x-u.x,z-u.z)};S.mem.set(e,m)}
- else{m.x=x;m.z=z;m.last=now;m.d=hyp(x-u.x,z-u.z)}
+ if(!m){m={e,x,z,vx:0,vz:0,first:now,last:now,vis:false,shots:[],hideB:null,d:hyp(x-u.x,z-u.z),heard:1};S.mem.set(e,m)}
+ else{m.x=x;m.z=z;m.last=now;m.d=hyp(x-u.x,z-u.z);if(!m.vis)m.heard=1}   /* 音で位置の見当は付くが、姿が見えた瞬間に即反撃はしない(perceiveで反応遅延を入れ直す) */
  if(inBush(e.x,e.z))m.hideB={x:floor(e.x)+.5,z:floor(e.z)+.5}}
 function guessHide(m){
  m.hideB=null;
@@ -356,10 +359,23 @@ function shootAt(u,S,T){
  if(a.en){if(u.ammo<.15)return}else if(u.ammo<1)return;
  const d=hyp(e.x-u.x,e.z-u.z);
  if(d>R*.97||!vis(e,u))return;                               /* 射程外／ブッシュに入られた */
- if(L.los&&!(a.lob||a.tent)&&!(u.phaseT>0&&hit(u.x,u.z,.34))&&!los(u.x,u.z,e.x,e.z))return;             /* 壁に遮られている */
+ if(L.los&&!(a.lob||a.tent)&&!(u.phaseT>0&&hit(u.x,u.z,.34))&&!los(u.x,u.z,e.x,e.z)){
+  /* シオンレムゥ: 壁越しは跳ね返りで当たる角度を探す */
+  if(a.ntA&&typeof notePath==='function'&&u.ammo>=1&&d<a.rng+2){
+   const base=atan2(e.z-u.z,e.x-u.x);let best=null,bs=1e9;
+   for(const off of[.25,-.25,.45,-.45,.7,-.7,1,-1,1.35,-1.35]){
+    const segs=notePath(u,base+off,a);if(segs.length<2)continue;
+    for(const g of segs){const dd=segDist(e.x,e.z,g.x0,g.z0,g.x1,g.z1);
+     if(dd<bs){bs=dd;best=base+off}}}
+   if(best!=null&&bs<.8){atk(u,best+gauss()*L.aimSd*.6,0,d);S.lastShot=S.t;S.fc=.08+rnd()*.08;return}}
+  return}             /* 壁に遮られている */
  if(L.cover&&!a.en&&u.ammo*3/(a.am||3)<2&&d>R*.8&&!T.empty&&e.hp>killDmg(u))return;   /* 弾を節約 */
  if(rnd()<L.hesitate){S.fc=.1+rnd()*.25;return}
- const p=aimPoint(u,S,T,d),ang=atan2(p.z-u.z,p.x-u.x)+gauss()*L.aimSd*(.7+d/15);
+ const p=aimPoint(u,S,T,d);let ang=atan2(p.z-u.z,p.x-u.x)+gauss()*L.aimSd*(.7+d/15);
+ /* シオンレムゥ: 自分のリングがある時は、リングを通る角度へ寄せて金色化を狙う */
+ if(a.ntA&&typeof NOTER!=='undefined'){const q=NOTER.find(q=>q.o===u);
+  if(q){const ac=atan2(q.z-u.z,q.x-u.x);let df=ang-ac;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;
+   if(Math.abs(df)<1.1)ang=ac+clamp(df,-.3,.3)}}
  const D=a.splitA?clamp(hyp(p.x-u.x,p.z-u.z)-1.15+gauss()*.3,a.smin,a.rng-a.fr):(a.lob||a.tent)?clamp(hyp(p.x-u.x,p.z-u.z)+gauss()*.35,.8,R):d;
  atk(u,ang,0,D);S.lastShot=S.t;S.fc=a.en?.12:.04+rnd()*.06;
  if(S.ph==='peek')S.volley++;
@@ -376,6 +392,7 @@ function tryProbe(u,S,dt){
  if(!L.probe||a.en||u.tf||u.fz>0||u.lp||(u.acd||0)>0||S.fc>0)return;
  S.pb-=dt;if(S.pb>0)return;
  const hp=huntPoint(u,S);let tx=null,tz=null,fast=false;
+ for(const m of S.mem.values())if((m.heard&&S.t-m.last<(m.react||.42))||(m.vis&&S.t-m.first<(m.react||.42)))return;   /* ブッシュから撃たれた直後・見えたばかりの敵がいる間は、偵察射撃の名目でも即座に撃ち返さない(気づくまでの時間) */
  if(hp&&hp.m.hideB&&hp.age<5){                               /* 見失ったブッシュ */
   const d=hyp(hp.x-u.x,hp.z-u.z);
   if(d>2.6&&d<R*.95&&(a.lob||a.tent||los(u.x,u.z,hp.x,hp.z))&&u.ammo>=1&&rnd()<.75){tx=hp.x;tz=hp.z;fast=true}}
@@ -413,6 +430,7 @@ function ultKind(s){
  if(s.rew)return'rewind';   /* クロノア：巻き戻し */
  if(s.hook&&s.slam)return'pull';
  if(s.wxSup)return'wx';if(s.quakeSup)return'quake';if(s.phase)return'phase';if(s.magSup)return'mag';if(s.windSup)return'wind';if(s.splitSup)return'split';
+ if(s.ntSup)return'note';   /* シオンレムゥ: 音符のリング */
  if(s.skSup)return'sksup';   /* 村野さやか: トリプルアクセル(飛んで巻き込む) */
  if(s.swap)return'swap';if(s.portal)return'portal';if(s.evoSup)return'evo';if(s.cresSup)return'cres';if(s.selfLaunch)return'launch';   /* アンカー：全員引き寄せて叩きつけ */
  if(s.tentAct)return'tent';
@@ -426,7 +444,7 @@ function ultKind(s){
  if(s.surge)return'surge';
  if(s.rev)return'heal';if(s.buff)return s.buff;if(s.tur)return'tur';if(s.piper)return'piper';if(s.leap)return'leap';
  if(s.chain)return'chain';if(s.tf)return'tf';if(s.nova)return'nova';if(s.lob||s.bh||s.storm||s.mine||s.zone||s.ice)return'lob';if(s.oil)return'oil';return'shot'}
-const ultDmg=s=>s.skSup?(s.spinD||0)*(s.spins||3)+(s.d||0):s.slam?(s.d||0)+s.slam:(s.d||0)*(s.n||s.sh||1)*.6;   /* さやかは回転+着地の合計 */   /* アンカーは1人にフック＋叩きつけ */
+const ultDmg=s=>s.ntSup?(s.ntPd||0)*2:s.skSup?(s.spinD||0)*(s.spins||3)+(s.d||0):s.slam?(s.d||0)+s.slam:(s.d||0)*(s.n||s.sh||1)*.6;   /* さやかは回転+着地の合計 */   /* アンカーは1人にフック＋叩きつけ */
 function escapeAngle(u,e){
  const base=e?atan2(u.z-e.z,u.x-e.x):u.dir+Math.PI;let best=base,bd=-1;
  for(const off of[0,.5,-.5,1,-1,1.5,-1.5]){const a=base+off;let d=0;for(;d<7;d+=.4)if(hit(u.x+cos(a)*d,u.z+sin(a)*d,.4))break;if(d>bd+.01){bd=d;best=a}if(d>=6.8&&off===0)break}
@@ -435,6 +453,7 @@ function cast(u,S,T,k){
  const e=T&&T.e;let ang=u.dir,D=null;
  if(e){const d=hyp(e.x-u.x,e.z-u.z),p=aimPoint(u,S,T,d);ang=atan2(p.z-u.z,p.x-u.x)+gauss()*S.L.aimSd*.6;D=hyp(p.x-u.x,p.z-u.z)}
  if(k==='piper'){ang=escapeAngle(u,e);D=null}
+ if(k==='note')D=2.4;   /* シオンレムゥ: 敵との間にリングを置く */
  if(k==='cres'&&D!=null)D=min(u.c.s.rng,D+1.65);
  if(k==='sksup'&&D!=null)D=min(u.c.s.rng,D+1.4);   /* さやか: 敵の少し先に着地して巻き込みながら連れていく */
  if(k==='split'&&D!=null)D=max(u.c.s.smin,min(u.c.s.rng-u.c.s.fr,D-1.3));   /* フラクタ：敵の少し手前で分裂させて扇を当てる */
@@ -504,6 +523,7 @@ function tryUlt(u,S,T){
     if(dd<s.rng&&Math.abs(atan2(sin(atan2(q.z-u.z,q.x-u.x)-ga),cos(atan2(q.z-u.z,q.x-u.x)-ga)))<s.spr/2)nc++}
    ok=clean()&&d<s.rng&&(nc>=2||killable||pinch||wait>5||hoard);break}   /* マグナ：扇に2人以上入る時に磁石を付けて引き合わせる */
   case'split':ok=clean()&&d>2.5&&d<s.rng&&(killable||nIn>=2||pinch||wait>5||hoard);break;   /* フラクタ：敵の手前で分裂させて扇を当てる */
+  case'note':ok=d<9.5&&u.ammo>=1&&!(typeof NOTER!=='undefined'&&NOTER.some(q=>q.o===u))&&(nIn>=1||pinch||wait>2.5||hoard);break;   /* シオンレムゥ: リングが無い時に敵の前へ置く */
   case'sksup':ok=d>1.6&&d<s.rng+1&&(killable||nIn>=2||pinch||wait>2.5||hoard);break;   /* さやか: トリプルアクセル。壁越しでも飛び越えて巻き込めるので視線は問わない。集団・とどめ・ピンチで使う */
   case'launch':ok=d>2.8&&(killable||nIn>=2||wait>4||hoard);break;   /* ドッカン：敵のところへ自分を撃ち込む */
   case'pull':ok=clean()&&d>1.8&&(nIn>=2||killable||pinch||wait>4||hoard);break;   /* アンカー：2人以上まとめて引く/とどめ/ピンチで引き寄せる */
@@ -524,7 +544,7 @@ function tryUlt(u,S,T){
 
 function fire(u,S,dt,T){
  S.fc-=dt;
- if(u.fz>0||u.lp)return;
+ if(u.fz>0||u.lp||S.t<(S.noFireUntil||0))return;   /* ワープ直後は0.42秒撃てない(ポータル/プラナハンド/ワープ装置から出た瞬間の即撃ち防止) */
  if(u.sup>=100){if(S.upT==null){S.upT=S.t;S.upDelay=.8+rnd()*2.4}}else S.upT=null;
  if(u.sup>=100&&S.fc<=0&&tryUlt(u,S,T))return;
  if(HS){                                                    /* 強奪：脅かす敵がいれば敵を、そうでなければ敵の金庫を撃つ */
@@ -1200,6 +1220,8 @@ function idleGuard(u,S){
  if(S.t-S.it>IDLE){S.brk=S.t+3;S.it=S.t;S.tt=0;S.pat=null;S.path=null;S.sdCamp=null;S.sdRest=0;S.sdRP=null}}
 function runSmart(u,S,dt){
  const L=S.L;
+ if(S.lx!=null&&hyp(u.x-S.lx,u.z-S.lz)>2.5)S.noFireUntil=S.t+.42;   /* 自分が瞬間移動した(ポータル・出現・位置交換・ワープ装置・巻き戻し) */
+ S.lx=u.x;S.lz=u.z;
  S.sf-=dt;
  S.pt-=dt;if(S.pt<=0){S.pt=L.think*(.8+rnd()*.4);perceive(u,S)}
  trackHurt(u,S,dt);

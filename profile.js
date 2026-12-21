@@ -35,7 +35,7 @@
       ls.set(NK, name);
     }
     nc = clampCol(ls.get(CK));
-    { const raw = ls.get(IK); ic = clampIc(raw === '45' ? 44 : raw); if (raw === '45' || raw === '46') ls.set(IK, String(ic)); }   /* 旧45=さやか→新44へ移行。旧46=姫芽は0へ。44は現行さやかとしてそのまま */
+    { const raw = ls.get(IK), mig = ls.get('pokesta_ic45v2'); ic = clampIc(!mig && raw === '45' ? 44 : raw); if (!mig && (raw === '45' || raw === '46')) ls.set(IK, String(ic)); if (!mig) ls.set('pokesta_ic45v2', '1'); }   /* id45=シオンレムゥ追加後は旧移行を一度だけにする */   /* 旧45=さやか→新44へ移行。旧46=姫芽は0へ。44は現行さやかとしてそのまま */
   }
 
   const PF = {
