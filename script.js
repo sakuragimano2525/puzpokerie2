@@ -425,7 +425,11 @@ function AMX(u){return u.c.a.am||3}   /* 最大弾数(通常は3。チャーリ�
    解像度とマップ先読みはすぐ反映。アンチエイリアスと影は描画の作り直しが必要なので、変更したら再読み込みして反映する(settings.js)。 */
 const GCFG=(()=>{const K='gemrush_cfg',IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
  /* iPhone/iPad は Safari のメモリ上限が厳しく、初期値が全部「高」だと起動直後に落ちて「問題が繰り返し起きました」になる。→ 初めて開く時は軽め(解像度75%・AAなし・軽い影・先読みなし)から始める。設定画面で上げられる */
- D=IOS?{res:1,aa:0,sh:1,pl:0}:{res:2,aa:2,sh:2,pl:2},rd=()=>{const c={...D};try{const o=JSON.parse(localStorage.getItem(K));if(o)for(const k in D){const v=+o[k];if(v===0||v===1||v===2)c[k]=v}}catch(e){}return c},boot=rd();let cur={...boot};
+ /* PCも初期値は軽め(解像度75%・FXAA・軽い影・先読み1つ)。PCは画面が大きく、影2048+MSAA+先読み5フレームが初期値だと内蔵GPU+RAM8GB級では解像度50%でも重いため。設定画面で上げられる */
+ D=IOS?{res:1,aa:0,sh:1,pl:0}:IS_PC?{res:1,aa:1,sh:1,pl:1}:{res:2,aa:2,sh:2,pl:2},
+ /* PCで既に保存済みの設定も1回だけ軽めへ寄せる(解像度は75%へ、AA/影/先読みは「中」までに制限)。以後ユーザーが上げた設定は尊重する */
+ mig=()=>{try{if(IS_PC&&!localStorage.getItem('gemrush_pc_cfg1')){localStorage.setItem('gemrush_pc_cfg1','1');const o=JSON.parse(localStorage.getItem(K)||'null');if(o){if(!(o.res>=1))o.res=1;if(o.aa>1)o.aa=1;if(o.sh>1)o.sh=1;if(o.pl>1)o.pl=1;localStorage.setItem(K,JSON.stringify(o))}}}catch(e){}},
+ rd=()=>{const c={...D};try{const o=JSON.parse(localStorage.getItem(K));if(o)for(const k in D){const v=+o[k];if(v===0||v===1||v===2)c[k]=v}}catch(e){}return c};mig();const boot=rd();let cur={...boot};
  return{K,D,boot,get:k=>cur[k],set(k,v){cur[k]=v;try{localStorage.setItem(K,JSON.stringify(cur))}catch(e){}},sync(){cur=rd()},need:()=>cur.aa!==boot.aa||cur.sh!==boot.sh}})();
 /* 解像度：描画サイズの倍率(低50% / 中75% / 高100%)。100%は従来の min(devicePixelRatio,1.75)。影：中=軽い影(1024) 高=従来(2048・なめらか) 低=なし */
 /* 自動画質(iPhone以外)：重い時だけ描画の細かさを一時的に下げ、軽くなれば戻す。保存はしない＝設定画面の値は変わらない。AUQ.k=倍率 */
@@ -643,7 +647,7 @@ const tile=(x,z)=>x<0||z<0||x>=W||z>=H?'#':g[z][x],/* 当たり判定の文字�
 const HSP=(()=>{const p=[null,null];if(!HS)return p;for(let z=0;z<H;z++)for(let x=0;x<W;x++)if(g[z][x]==='S'){const t=z+.5>=H/2?0:1;if(p[t])g[z][x]='.';else p[t]={x:x+.5,z:z+.5}}
  if(!p[0]){p[0]={x:10.5,z:H-4.5};g[H-5][10]='S'}if(!p[1]){p[1]={x:10.5,z:4.5};g[4][10]='S'}return p})();
 /* 実際のシーン光(環境光+半球光+平行光)の合計。表示したい色を「ライティング後にその色に見える反射率」に直すために使う */
-const LU=KV?[0,1,2].map(i=>KC(KL.a)[i]*KL.ai+KC(KL.hs)[i]*KL.hi+KC(KL.dc)[i]*KL.di*.872):[2.0,1.83,2.24],LS=KV?[0,1,2].map(i=>KC(KL.a)[i]*KL.ai+(KC(KL.hs)[i]+KC(KL.hg)[i])/2*KL.hi+KC(KL.dc)[i]*KL.di*.39):[1.29,1.16,1.56],AN=Math.min(4,R.capabilities.getMaxAnisotropy())   /* 軽量化：異方性フィルタ8→4(斜めの床のサンプリング負荷を半減。見た目の差はごく小さい) */;
+const LU=KV?[0,1,2].map(i=>KC(KL.a)[i]*KL.ai+KC(KL.hs)[i]*KL.hi+KC(KL.dc)[i]*KL.di*.872):[2.0,1.83,2.24],LS=KV?[0,1,2].map(i=>KC(KL.a)[i]*KL.ai+(KC(KL.hs)[i]+KC(KL.hg)[i])/2*KL.hi+KC(KL.dc)[i]*KL.di*.39):[1.29,1.16,1.56],AN=Math.min(IS_PC?2:4,R.capabilities.getMaxAnisotropy())   /* 軽量化：異方性フィルタ8→4(斜めの床のサンプリング負荷を半減。見た目の差はごく小さい) */;
 function bakeTex(x,w,h,k){const L=[0,1,2].map(i=>LU[i]*(1-k)+LS[i]*k),d=x.getImageData(0,0,w,h),a=d.data,tb=L.map(l=>{const t=new Uint8ClampedArray(256);for(let i=0;i<256;i++)t[i]=Math.round(255*Math.pow(Math.min(1,Math.pow(i/255,2.2)/l),1/2.2));return t});for(let i=0;i<a.length;i+=4){a[i]=tb[0][a[i]];a[i+1]=tb[1][a[i+1]];a[i+2]=tb[2][a[i+2]]}x.putImageData(d,0,0)}
 function cv(w,h,f,rx,ry,k){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f(x);if(k!=null)bakeTex(x,w,h,k);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=AN;if(rx)t.repeat.set(rx,ry);return t}
 const ln=(x,a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()};
@@ -7296,7 +7300,7 @@ const jz=$('#zl'),jb=$('#joy'),jt=jb.firstChild;let jp=null,jo={x:0,y:0};
 /* 浮動スティック：触った所に出現／指が外周を越えたら土台が指に追従／最大速度は小さい傾きで到達 */
 const jPos=()=>{jb.style.left=(jo.x-JR)+'px';jb.style.top=(jo.y-JR)+'px';jb.style.bottom='auto'};
 const jEnd=()=>{jp=null;jv={x:0,z:0};jb.classList.remove('on');jb.style.cssText='';jt.style.transform=''};
-jz.onpointerdown=e=>{if(jp!=null)return;e.preventDefault();jp=e.pointerId;try{jz.setPointerCapture(jp)}catch(_){}jo=gp(e);jPos();jb.classList.add('on');jt.style.transform='';jv={x:0,z:0}};
+jz.onpointerdown=e=>{if(e.pointerType==='mouse')return;if(jp!=null)return;e.preventDefault();jp=e.pointerId;try{jz.setPointerCapture(jp)}catch(_){}jo=gp(e);jPos();jb.classList.add('on');jt.style.transform='';jv={x:0,z:0}};
 jz.onpointermove=e=>{if(e.pointerId!=jp)return;const q=gp(e);let dx=q.x-jo.x,dy=q.y-jo.y,l=Math.hypot(dx,dy);
  if(l>JR){const k=(l-JR)/l;jo.x+=dx*k;jo.y+=dy*k;jPos();dx=q.x-jo.x;dy=q.y-jo.y;l=Math.hypot(dx,dy)}
  jt.style.transform=`translate(${dx}px,${dy}px)`;
@@ -7307,7 +7311,7 @@ jz.oncontextmenu=e=>e.preventDefault();
 const HOLD={on:0,t0:0};
 const cancelR=el=>Math.max(16,el.clientWidth*.2);   /* キャンセル範囲の半径(css px)。ボタンの大きさの20%（最低16）。広げたいなら .2 を大きく */
 function btn(el,sp){let id=null,o,on=0;
- el.onpointerdown=e=>{id=e.pointerId;el.setPointerCapture(id);o=gp(e);on=0;if(!sp&&state=='play'&&P0.alive&&P0.c.a.en){HOLD.on=1;HOLD.t0=performance.now()}};
+ el.onpointerdown=e=>{if(e.pointerType==='mouse')return;id=e.pointerId;el.setPointerCapture(id);o=gp(e);on=0;if(!sp&&state=='play'&&P0.alive&&P0.c.a.en){HOLD.on=1;HOLD.t0=performance.now()}};
  el.onpointermove=e=>{if(e.pointerId!=id)return;const q=gp(e),dx=q.x-o.x,dy=q.y-o.y,dd=Math.hypot(dx,dy);if(dd>16)on=1;
   /* エイム中に指を最初の位置(中心)付近まで戻したら＝キャンセル範囲：照準を消す（離しても撃たない） */
   if(on){if(dd<cancelR(el)){if(aim.sp===sp){aim.on=0;P0._spD=null}}else{aim.on=1;aim.sp=sp;aim.a=Math.atan2(dy,dx);aim.d=aimR(dd,el)}}};
@@ -7328,41 +7332,43 @@ function pcGround(){ /* マウス位置→地面(y=0)のワールド座標 */
  const v=new T.Vector3(PC.x/AW*2-1,-(PC.y/AH)*2+1,.5).unproject(cam),d=v.sub(cam.position);
  if(Math.abs(d.y)<1e-6)return null;const t=-cam.position.y/d.y;if(t<0)return null;
  return{x:cam.position.x+d.x*t,z:cam.position.z+d.z*t}}
-function pcAimUpd(){
- if(!PC.mouse||PC.touch||PC.btn||jp!=null||state!='play'||!P0||!P0.alive){if(PC.mouse&&!PC.touch&&state=='play')aim.on=0;return}
+function pcAimUpd(force){
+ if(!force&&(!PC.mouse||PC.touch||PC.btn||jp!=null||state!='play'||!P0||!P0.alive)){if(PC.mouse&&!PC.touch&&state=='play')aim.on=0;return}
+ if(state!='play'||!P0||!P0.alive)return
  const g=pcGround();if(!g)return;PC.gx=g.x;PC.gz=g.z;
  const dx=g.x-P0.x,dz=g.z-P0.z,D=Math.hypot(dx,dz),sp=PC.right?1:0,s=sp?P0.c.s:atkSpec(P0),rng=s.rng||8;
- aim.on=1;aim.sp=sp;if(D>.15)aim.a=Math.atan2(dz,dx);
+ aim.on=1;aim.sp=sp;if(D>.15)aim.a=Math.atan2(dz,dx);else if(!isFinite(aim.a))aim.a=P0.dir;
  /* 着弾距離→引き量0〜1（表示・発射の両方で同じ換算を使う） */
  aim.d=!sp&&s.xshot?Math.max(0,Math.min(1,(D-2.4)/Math.max(.1,rng-2.4)))
   :s.splitA?Math.max(0,Math.min(1,(D-s.smin)/Math.max(.1,(rng-s.fr)-s.smin)))
   :Math.max(0,Math.min(1,(D-1)/Math.max(1,rng-1)))}
 function pcFire(sp){
- if(state!='play'||!P0||!P0.alive)return;pcAimUpd();if(!aim.on){autoShot(P0,sp);return}
+ if(state!='play'||!P0||!P0.alive)return;PC.mouse=1;PC.touch=0;pcAimUpd(1);
+ if(!aim.on){aim.on=1;aim.sp=sp;if(!isFinite(aim.a))aim.a=P0.dir;if(!isFinite(aim.d))aim.d=1}
  const s=sp?P0.c.s:P0.c.a;
  atk(P0,aim.a,sp,s.xshot?chrAimD(s,aim.d):s.splitA?splitStableD(P0,aim.a,s,aim.d)
   :(s.lob||s.bin||s.tent||s.piper||s.grav||s.leap||s.bh||s.storm||s.scrappy||s.gigi||s.stake||s.fnx||s.portal||s.selfLaunch||s.cresSup||s.skSup)?lobD(s,aim.d):null)}
 function pcUpd(){ /* ループから毎フレーム: カメラ/自キャラが動いてもエイムがマウス位置に追従し、左押しっぱなしで連射する */
  if(!PC.mouse||PC.touch)return;pcAimUpd();
  if(PC.left&&state=='play'&&P0&&P0.alive&&!P0.c.a.en)pcFire(0)}
-const pcUiTarget=e=>e.target&&e.target.closest&&e.target.closest('#atk,#sup,#shc,button,input,select,textarea,#st,#mp,#dp,#pn');
+const pcUiTarget=e=>e.target&&e.target.closest&&e.target.closest('#shc,button,input,select,textarea,#st,#mp,#dp,#pn');
 addEventListener('mousemove',e=>{const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0});
 addEventListener('mousedown',e=>{
  if(e.pointerType&&e.pointerType!=='mouse')return;
  const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0;
  if(state!='play'||pcUiTarget(e))return;
  if(e.button===0){PC.left=1;PC.t0=performance.now();
-  if(P0&&P0.alive&&P0.c.a.en){HOLD.on=1;HOLD.t0=PC.t0}else pcFire(0)}
+  if(P0&&P0.alive&&P0.c.a.en){PC.mouse=1;PC.touch=0;pcAimUpd(1);HOLD.on=1;HOLD.t0=PC.t0}else pcFire(0)}
  else if(e.button===2){PC.right=1;pcAimUpd()}
  else if(e.button===1){e.preventDefault();if(P0&&P0.alive)autoShot(P0,0)}});
 addEventListener('mouseup',e=>{
  if(e.button===0){const was=PC.left;PC.left=0;
-  if(was&&HOLD.on){HOLD.on=0;if(performance.now()-PC.t0<260&&state=='play'&&P0&&P0.alive)autoShot(P0,0)}}
+  if(was&&HOLD.on){HOLD.on=0;if(performance.now()-PC.t0<260&&state=='play'&&P0&&P0.alive)pcFire(0)}}
  else if(e.button===2){const was=PC.right;PC.right=0;if(was&&state=='play')pcFire(1)}});
 addEventListener('contextmenu',e=>{if(state=='play')e.preventDefault()});
 addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'){PC.touch=1;PC.left=PC.right=0;if(HOLD.on)HOLD.on=0}
- if(e.target&&e.target.closest&&e.target.closest('#atk,#sup,#shc'))PC.btn=1});
+ if(e.target&&e.target.closest&&e.target.closest(e.pointerType==='mouse'?'#shc':'#atk,#sup,#shc'))PC.btn=1});
 addEventListener('pointerup',()=>{PC.btn=0});addEventListener('pointercancel',()=>{PC.btn=0;PC.left=PC.right=0});
 addEventListener('blur',()=>{PC.left=PC.right=0;HOLD.on=0;for(const k in kb)kb[k]=0});
 function pcEsc(){
@@ -7402,9 +7408,9 @@ function loop(n){
  /* ★追加：iPhone以外でも、重い時は自動で描画の細かさを下げ(AUQ)、軽ければ戻す。さらに影の更新を間引く(SHT) */
  if(state=='play'&&!GF.p){
   if(!IS_IOS){GOV.e+=(Math.min(raw,250)-GOV.e)*.06;const now=performance.now();
-   if(GOV.e>30){AUQ.up=0;AUQ.dn+=raw;if(AUQ.dn>900&&AUQ.i<AUQ.lv.length-1){AUQ.dn=0;AUQ.i++;AUQ.k=AUQ.lv[AUQ.i];if(now-AUQ.lu<20000)AUQ.blk=1;AUQ.ld=now;GOV.e=16;try{applyRes(true)}catch(e){}}}   /* 軽量化：約33fps未満が0.9秒続いたら1段階下げる(以前は26fps未満2.5秒で、重い状態が長く続いていた) */
+   if(GOV.e>(IS_PC?26:30)){AUQ.up=0;AUQ.dn+=raw;if(AUQ.dn>(IS_PC?450:900)&&AUQ.i<AUQ.lv.length-1){AUQ.dn=0;AUQ.i++;AUQ.k=AUQ.lv[AUQ.i];if(now-AUQ.lu<20000)AUQ.blk=1;AUQ.ld=now;GOV.e=16;try{applyRes(true)}catch(e){}}}   /* 軽量化：約33fps未満が0.9秒続いたら1段階下げる(以前は26fps未満2.5秒で、重い状態が長く続いていた) */
    else{AUQ.dn=0;if(AUQ.i>0&&!AUQ.blk&&GOV.e<19){AUQ.up+=raw;if(AUQ.up>12000){AUQ.up=0;AUQ.i--;AUQ.k=AUQ.lv[AUQ.i];AUQ.lu=now;GOV.e=16;try{applyRes(true)}catch(e){}}}else AUQ.up=0}}   /* 約52fps以上が12秒続いたら1段階戻す(戻した直後にまた重くなったら、以後は戻さない) */
-  SHT.on=SHT.on?(GOV.e>17.5?1:0):(GOV.e>19.5?1:0)}   /* 軽量化：約51fps未満で影を間引き開始、約57fps以上で元に戻す */
+  SHT.on=IS_PC?1:(SHT.on?(GOV.e>17.5?1:0):(GOV.e>19.5?1:0))}   /* 軽量化：PCは影を常時1フレームおき更新(影マップ描画が半分。キャラの影が1フレーム遅れるだけで見た目はほぼ同じ)。スマホは約51fps未満で間引き開始、約57fps以上で元に戻す */
  else{SHT.on=0;if(!IS_IOS)GOV.e=16}
  if(IS_IOS&&state=='play'&&!GF.p){   /* iPhone：重い状態(約18fps未満)が3秒続いたら、解像度を1段階ずつ自動で下げる(影・AAは作り直しが要るので触らない) */
   GOV.e+=(Math.min(raw,250)-GOV.e)*.06;if(GOV.e>55){GOV.t+=raw;if(GOV.t>3000){GOV.t=0;GOV.e=16;const r=GCFG.get('res');if(r>0){GCFG.set('res',r-1);try{applyRes()}catch(e){}}}}else GOV.t=0}

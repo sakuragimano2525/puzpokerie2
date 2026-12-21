@@ -689,7 +689,6 @@ html.du-mode .vn{font-size:3.1vmin}
 
 /* ===== PC対応（マウス＋キーボード。html.pc は script.js が pointer:fine+hover で付ける） =====
    スマホ表示は従来通り。PCではホバー反応・カーソル・一覧の列数・パネルの大きさをPC向けにする */
-html:not(.pc) .pchelp{display:none!important}
 html.pc button,html.pc .cd,html.pc .mc,html.pc .mrc,html.pc #hm{cursor:pointer}
 html.pc button:hover,html.pc .cd:hover,html.pc .mc:hover,html.pc .mrc:hover{filter:brightness(1.12)}
 html.pc #hud{cursor:crosshair}
