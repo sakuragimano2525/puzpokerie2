@@ -483,6 +483,8 @@ html.has-banner3 .mb.candy{background-image:url(banner3.png)}html.has-banner3 .m
 html.has-banner4 .mb.toy{background-image:url(banner4.png)}html.has-banner4 .mb.toy::after{content:none}   /* おもちゃテーマ：banner4.png(無ければ上のグラデーション) */
 .mb.xmas{background-image:linear-gradient(170deg,#2fb4f0,#3b4fd0 55%,#e0293a)}.mb.xmas::after{content:'🎄'}
 html.has-banner5 .mb.xmas{background-image:url(banner5.png)}html.has-banner5 .mb.xmas::after{content:none}   /* クリスマステーマ：banner5.png(無ければ上のグラデーション) */
+.mb.space{background-image:linear-gradient(170deg,#0b0a34,#2a1d78 55%,#8a3fb0)}.mb.space::after{content:'🌌'}
+html.has-banner6 .mb.space{background-image:url(banner6.png)}html.has-banner6 .mb.space::after{content:none}   /* 宇宙テーマ：banner6.png(無ければ上のグラデーション) */
 html.hs-mode #top>.s{display:none}
 html.hs-mode #top{justify-content:center}
 html.hs-mode #clock{position:relative;z-index:2;min-width:15vmin;padding:.7vmin 3.4vmin;border-radius:3vmin;background:#0009;color:#fff;font-size:5.4vmin;font-weight:800;text-align:center;line-height:1.2}
@@ -684,3 +686,41 @@ html.du-mode .vn{font-size:3.1vmin}
 .mrc.dc .mrn{color:#ffe98a}.mrc.dc.bot .mrn{color:#9eb0ff}
 .mrbar.sub{color:#fff;background:#1a8bf0;font-size:2.15vmin;white-space:nowrap}
 .mrc.dc.me .mrbar.sub{background:#1a8bf0}
+
+/* ===== PC対応（マウス＋キーボード。html.pc は script.js が pointer:fine+hover で付ける） =====
+   スマホ表示は従来通り。PCではホバー反応・カーソル・一覧の列数・パネルの大きさをPC向けにする */
+html:not(.pc) .pchelp{display:none!important}
+html.pc button,html.pc .cd,html.pc .mc,html.pc .mrc,html.pc #hm{cursor:pointer}
+html.pc button:hover,html.pc .cd:hover,html.pc .mc:hover,html.pc .mrc:hover{filter:brightness(1.12)}
+html.pc #hud{cursor:crosshair}
+html.pc #joy{opacity:.35}
+html.pc #atk{width:84px;height:84px;right:26px;bottom:26px}
+html.pc #sup{--sup-size:72px;right:122px;bottom:14px}
+html.pc #shc{right:206px!important;bottom:26px!important;width:56px!important;height:56px!important;line-height:50px!important;font-size:26px!important}
+@media (min-width:1100px){
+ html.pc #cg{grid-template-columns:repeat(5,minmax(0,1fr));padding:3vmin 6% 9vmin}
+ html.pc #stc{width:min(820px,94%)}
+ html.pc #mpc{width:min(92%,1100px)}
+ html.pc #dpw{width:min(86%,1100px)}
+}
+html.pc #cg,html.pc #msl,html.pc #dpc,html.pc #stc{scrollbar-width:thin;scrollbar-color:#7a8ac8 transparent}
+html.pc #cg::-webkit-scrollbar,html.pc #msl::-webkit-scrollbar,html.pc #dpc::-webkit-scrollbar{width:10px;height:10px;display:block}
+html.pc #cg::-webkit-scrollbar-thumb,html.pc #msl::-webkit-scrollbar-thumb,html.pc #dpc::-webkit-scrollbar-thumb{background:#7a8ac8;border-radius:5px}
+@media (min-width:1100px){
+ html.pc #stc{padding:20px 22px 18px;gap:10px}
+ html.pc #stt{font-size:26px}
+ html.pc #stl{gap:10px}
+ html.pc .str{padding:10px 14px;gap:6px 14px}
+ html.pc .str>b{flex:1 1 200px;font-size:20px}
+ html.pc .stg button{font-size:18px;min-width:78px;height:44px;padding:0 14px}
+ html.pc .str small{font-size:16px}
+ html.pc #stn{font-size:16px}
+ html.pc #stb button{font-size:19px;height:48px;min-width:140px;padding:0 18px}
+}
+@media (min-width:1100px){
+ html.pc .cd .cn{font-size:30px}
+ html.pc .cd .cn small{font-size:16px}
+ html.pc .cd .ch{font-size:26px}
+ html.pc .cd .sl{font-size:16px}
+ html.pc .cd .cp span{font-size:76px}
+}

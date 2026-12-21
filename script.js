@@ -4,15 +4,16 @@ const MAPS_=Array.isArray(window.MAPS)?window.MAPS:[],
 /* マップメーカーで削除した既存マップ(maps.js の MAPS_DELETED)は使わない */
 BASEMAPS=['gem','ko','hs'].filter(k=>!(window.MAPS_DELETED||[]).includes(k)),FIRSTMAP=BASEMAPS[0]||(MAPS_.find(m=>!m.builtin)||{}).id||'gem',
 MAPID=(()=>{try{const ok=q=>BASEMAPS.includes(q)||MAPS_.some(m=>m.id===q&&!m.builtin);const q=new URLSearchParams(location.search).get('map');if(ok(q)){if(!/[?&]bg=1/.test(location.search))localStorage.setItem('gemrush_map',q);return q}const s=localStorage.getItem('gemrush_map');return ok(s)?s:FIRSTMAP}catch(e){return FIRSTMAP}})(),CMAP=MAPS_.find(m=>m.id===MAPID&&!m.builtin),DU=(CMAP?CMAP.mode:MAPID)==='du',KO=(CMAP?CMAP.mode:MAPID)==='ko'||DU,HS=(CMAP?CMAP.mode:MAPID)==='hs',WO=(CMAP?CMAP.mode:MAPID)==='wo',HZ=(CMAP?CMAP.mode:MAPID)==='hz',SD=(CMAP?CMAP.mode:MAPID)==='sd',
-THM=(()=>{const t=CMAP&&CMAP.theme;return t==='cave'&&SD?'desert':t==='cave'||t==='desert'||t==='candy'||t==='toy'||t==='xmas'?t:(KO||SD||HZ?'desert':HS||WO?'candy':'cave')})(),THD=THM==='desert',THC=THM==='candy',THY=THM==='toy',THX=THM==='xmas',KV=THD||THC||THY||THX;
+THM=(()=>{const t=CMAP&&CMAP.theme;return t==='cave'&&SD?'desert':t==='cave'||t==='desert'||t==='candy'||t==='toy'||t==='xmas'||t==='space'?t:(KO||SD||HZ?'desert':HS||WO?'candy':'cave')})(),THD=THM==='desert',THC=THM==='candy',THY=THM==='toy',THX=THM==='xmas',THS=THM==='space',KV=THD||THC||THY||THX||THS;
 /* ★ルールと見た目は別々：DU=デュエル(1対1・3体を順番に出す。ラウンド制はノックアウトの仕組みを使うので KO も true になる) / KO=ノックアウトのルール / HS=強奪(ヘイスト)のルール / WO=殲滅のルール / HZ=ホットゾーンのルール(どれでもなければエメラルドハント)
-   THM=見た目のテーマ('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子 / 'toy'=おもちゃ / 'xmas'=クリスマス)。マップごとに maps.js の "theme" で決める(無ければモードのもとのテーマ)
+   THM=見た目のテーマ('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子 / 'toy'=おもちゃ / 'xmas'=クリスマス / 'space'=宇宙)。マップごとに maps.js の "theme" で決める(無ければモードのもとのテーマ)
    KV=本家風カメラ・照明・草(砂漠とお菓子のテーマで共通) */
+const IS_PC=!!(window.matchMedia&&matchMedia('(pointer:fine) and (hover:hover)').matches);if(IS_PC)document.documentElement.classList.add('pc');
 const T=THREE,W=SD&&CMAP.w>=30?Math.min(100,CMAP.w|0):21,H=CMAP?CMAP.rows.length:KO?35:33,$=s=>document.querySelector(s);
 /* マップメーカー(index.htm)で作ったマップの出撃位置。無い時は従来の固定位置 */
 /* ソロバトルロイヤル：出撃位置は spawn.pts (10か所)。足りない分は円周上に自動で置く */
 const SDSP=(()=>{if(!SD)return[];const s=CMAP&&CMAP.spawn,a=s&&Array.isArray(s.pts)?s.pts.filter(p=>Array.isArray(p)&&p.length>=2).map(p=>[+p[0],+p[1]]):[];const cx=W/2,cz=H/2,r=Math.min(W,H)*.36;for(let i=a.length;i<10;i++){const t=i/10*Math.PI*2;a.push([Math.floor(cx+Math.cos(t)*r)+.5,Math.floor(cz+Math.sin(t)*r)+.5])}return a})();
-const SPW=SD?{b:SDSP.slice(0,3),t:SDSP.slice(3,6)}:(()=>{const d=CMAP&&CMAP.spawn,df=THD?{b:H-1.5,t:1.5}:THC?{b:H-.75,t:.75}:THY||THX?{b:H-1.5,t:1.5}:{b:H-2.5,t:2.5},f=(a,z)=>{const p=(a&&a.length?a:[8.5,10.5,12.5].map(x=>[x,z])).slice(0,3);while(p.length<3)p.push(p[p.length-1]);return p};return{b:f(d&&d.blue,df.b),t:f(d&&d.red,df.t)}})();
+const SPW=SD?{b:SDSP.slice(0,3),t:SDSP.slice(3,6)}:(()=>{const d=CMAP&&CMAP.spawn,df=THD?{b:H-1.5,t:1.5}:THC?{b:H-.75,t:.75}:THY||THX||THS?{b:H-1.5,t:1.5}:{b:H-2.5,t:2.5},f=(a,z)=>{const p=(a&&a.length?a:[8.5,10.5,12.5].map(x=>[x,z])).slice(0,3);while(p.length<3)p.push(p[p.length-1]);return p};return{b:f(d&&d.blue,df.b),t:f(d&&d.red,df.t)}})();
 /* ---------- キャラ定義 ---------- */
 const CH=[
 {id:0,n:'エルゼ',role:'ブイブイ言わせてる',col:'#b46bff',ic:'🔮',hp:4900,sp:2.67,rl:1.5,ch:.012,sf:'elzeShot',ss:'elzeStar',su:'スーパースター',a:{n:5,spr:.35,d:340,rng:7.67,v:10.3},s:{n:9,spr:.45,jit:.03,d:360,v:22,rng:7.67,size:.26,star:1,kb:3.4,brk:.3,air:5.5},da:'近距離で5発の散弾を放つ',ds:'障害物も敵も吹き飛ばす高威力。攻撃に耐えた敵も押し戻してしまう。',ad:.4,sch:10},
@@ -506,14 +507,14 @@ const DIAG=(()=>{const L=[],always=/[?&]debug=1/.test(location.search);let el=nu
    last='frame='+PERF.f.toFixed(1)+'ms (step '+PERF.s.toFixed(1)+' / render '+PERF.r.toFixed(1)+') worst='+PERF.w.toFixed(0)+' spikes>50ms='+PERF.sp+' pr='+RES.p+(SHT.on?' shadow=half':'')+'\nmap='+MAPID+' draws='+i.render.calls+' tris='+i.render.triangles+' progs='+(i.programs?i.programs.length:'?')+' tex='+i.memory.textures+' geo='+i.memory.geometries+' glErr='+e+' skin='+SKINST.ok+'/'+SKINST.n+(SKINST.ng?' NG='+SKINST.ng:'')+' objs='+ch.length+'(visible '+vis+', instanced '+ins+', mesh '+msh+')';
    PERF.w=0;if(always)show()}catch(x){}}}})();
 const gs=new T.Scene(),ps=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.5,90),pc=new T.PerspectiveCamera(35,1,.1,50);
-gs.background=new T.Color(THC?0xf7a8cf:THD?0xe3986c:THY?0x2b72dc:THX?0xd5e3ff:0x1b1850);gs.fog=new T.Fog(THC?0xf7a8cf:THD?0xe3986c:THY?0x2b72dc:THX?0xd5e3ff:0x1b1850,KV?170:45,KV?340:95);ps.background=new T.Color(0x1d0f3a);VFX.init(gs,cam);
+gs.background=new T.Color(THC?0xf7a8cf:THD?0xe3986c:THY?0x2b72dc:THX?0xd5e3ff:THS?0x070a22:0x1b1850);gs.fog=new T.Fog(THC?0xf7a8cf:THD?0xe3986c:THY?0x2b72dc:THX?0xd5e3ff:THS?0x070a22:0x1b1850,KV?170:45,KV?340:95);ps.background=new T.Color(0x1d0f3a);VFX.init(gs,cam);
 /* ノックアウト用カメラ：本家のスクリーンショット(2340×1080)から逆算した値。
    画角19.15°の望遠・注視点までの距離42.7マス・見下ろし角53.5°。遠近感が弱く、1マス≒77px(縦1080px時)。
    zm=注視点が行ける端(マップ端から4.93マス内側)。これより奥へは動かず、自陣側の手前の地形(柵・崖)まで画面に入る */
 const KCAM={fov:19.15,pt:53.5*Math.PI/180,d:42.74,zm:4.93,mg:5.4,amin:1.7};
 var CD=1,JR=64,AW=800,AH=400;const gp=e=>innerHeight>innerWidth?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
 const rs=()=>{const p=innerHeight>innerWidth,w=p?innerHeight:innerWidth,h=p?innerWidth:innerHeight,a=$('#app');a.className=p?'rot':'';a.style.width=w+'px';a.style.height=h+'px';a.style.left=p?innerWidth+'px':'0';if(RZ.small)R.setSize(1,1,false);else R.setSize(w,h);AW=w;AH=h;JR=Math.round(Math.max(44,Math.min(60,Math.min(w,h)*.14)));document.documentElement.style.setProperty('--jr',JR+'px');cam.aspect=pc.aspect=w/h;CD=Math.min(1.7,Math.max(.85,2.4/(w/h)));if(KV){cam.fov=2*Math.atan(Math.tan(KCAM.fov*Math.PI/360)*Math.max(1,KCAM.amin/(w/h)))*180/Math.PI;cam.near=10;cam.far=170}cam.updateProjectionMatrix();pc.updateProjectionMatrix()};addEventListener('resize',rs);rs();
-function land(cb){if(window.top!==window){try{parent.postMessage({gf:'fs'},'*')}catch(e){}cb&&cb();return}const P=window,D=document;   /* iframe内なら外枠(parent)を全画面にする＝マップ切替で再読み込みしても全画面が続く */
+function land(cb){if(IS_PC){cb&&cb();return}if(window.top!==window){try{parent.postMessage({gf:'fs'},'*')}catch(e){}cb&&cb();return}const P=window,D=document;   /* iframe内なら外枠(parent)を全画面にする＝マップ切替で再読み込みしても全画面が続く */
  if(D.fullscreenElement||(land.n=(land.n||0)+1)>4){cb&&cb();return}const d=D.documentElement,L=()=>{try{P.screen.orientation.lock('landscape').catch(()=>{})}catch(e){}cb&&cb()};try{const p=d.requestFullscreen&&d.requestFullscreen();p?p.then(L,L):L()}catch(e){L()}}
 addEventListener('pointerup',()=>land());addEventListener('click',()=>land());
 const SP=new T.SphereGeometry(1,14,10),CY=new T.CylinderGeometry(1,1,1,14),BX=new T.BoxGeometry(1,1,1),CN=new T.ConeGeometry(1,1,14),TR=new T.TorusGeometry(1,.14,7,18);   /* 軽量化：共通部品の分割数を少し下げる(画面上はほぼ同じ丸さで三角形数が減る) */
@@ -527,6 +528,7 @@ const mat=(c,e,r)=>new T.MeshPhongMaterial({color:c,shininess:Math.pow(1-(r||.55
 function P(p,g,c,x,y,z,s,o){o=o||{};const m=new T.Mesh(g,mat(c,o.e,o.r));m.position.set(x,y,z);m.scale.set(...(s||[1,1,1]));if(o.r2)m.rotation.set(...o.r2);m.castShadow=true;m.userData.e=o.e||0;if(!o.no){const l=new T.Mesh(g,OL);l.scale.setScalar(1.08);m.add(l)}p.add(m);return m}
 /* 照明の色味はおもちゃテーマだけ強化版、それ以外は元の色味に戻す */
 const KL=THY?{a:0xf2f6ff,ai:1,hs:0xeef4ff,hg:0x8a9ad8,hi:.5,dc:0xffffff,di:1.15}
+ :THS?{a:0xdde3ff,ai:1,hs:0xd0d8ff,hg:0x6a5aa8,hi:.55,dc:0xe8ecff,di:1.1}   /* 宇宙：月あかりの青白い光 */
  :{a:0xfff4ea,ai:1,hs:0xfff6ee,hg:0xe2a878,hi:.5,dc:0xfff2e0,di:1.15},KC=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255];
 [[ps,.9],[gs,1.05]].forEach(([s,i])=>{if(KV&&s===gs){s.add(new T.AmbientLight(KL.a,KL.ai));s.add(new T.HemisphereLight(KL.hs,KL.hg,KL.hi))}else{s.add(new T.AmbientLight(0x9080d0,i));s.add(new T.HemisphereLight(0xb8a0ff,0x302040,.5))}});
 const dl=new T.DirectionalLight(KV?KL.dc:0xfff0e0,KV?KL.di:1.2);dl.castShadow=true;dl.shadow.mapSize.set(SHW?SHW.sm:1024,SHW?SHW.sm:1024);dl.shadow.bias=-.0004;Object.assign(dl.shadow.camera,KV?{left:-15,right:15,top:14,bottom:-14,near:1,far:60}:{left:-15,right:15,top:14,bottom:-14,near:1,far:60});   /* 軽量化：影カメラはプレイヤー追従なので画面範囲+余白で十分。範囲を絞ると影マップの無駄描画が減り、影も少し鮮明になる */gs.add(dl,dl.target);
@@ -630,13 +632,13 @@ const HZZ=(()=>{const o={zs:[],lab:new Map()},cs=[];o.at=(x,z)=>{for(const Z of 
   const cx=sx/cells.length,cz=sz/cells.length,rad=Math.max(2.5,Math.sqrt(cells.length/Math.PI));   /* ゾーンは「Zのマスと同じ広さの丸」(小さすぎる時は半径2.5マス) */
   let pk=cells.filter(q=>Math.hypot(q[0]+.5-cx,q[1]+.5-cz)<=rad-.7);if(!pk.length)pk=[cells.reduce((a,b)=>Math.hypot(a[0]+.5-cx,a[1]+.5-cz)<=Math.hypot(b[0]+.5-cx,b[1]+.5-cz)?a:b)];   /* pk=ボットがうろうろする場所(丸の中の床のマス) */
   o.zs.push({id,cells,cx,cz,r:rad,pk})}
- const BLK=ch=>'#RKCBWF~SLMPYXAEDNHcIGT'.includes(ch);   /* 通れないマス(ボットがうろうろする場所から外す) */
+ const BLK=ch=>'#RKCBWF~SLMPYXAEDNHcIGTOJQ'.includes(ch);   /* 通れないマス(ボットがうろうろする場所から外す) */
  for(const e of ez){const id=o.zs.length,cx=e.x,cz=e.z,rad=e.r,cells=[];
   for(let r=Math.max(0,Math.floor(cz-rad));r<=Math.min(H-1,Math.floor(cz+rad));r++)for(let c=Math.max(0,Math.floor(cx-rad));c<=Math.min(W-1,Math.floor(cx+rad));c++)if(Math.hypot(c+.5-cx,r+.5-cz)<=rad){cells.push([c,r]);o.lab.set(key(c,r),id)}
   let pk=cells.filter(q=>Math.hypot(q[0]+.5-cx,q[1]+.5-cz)<=rad-.7&&!BLK(g[q[1]][q[0]]));if(!pk.length)pk=cells.filter(q=>!BLK(g[q[1]][q[0]]));if(!pk.length)pk=[[Math.min(W-1,Math.max(0,Math.floor(cx))),Math.min(H-1,Math.max(0,Math.floor(cz)))]];
   o.zs.push({id,cells,cx,cz,r:rad,pk})}
  return o})();
-const tile=(x,z)=>x<0||z<0||x>=W||z>=H?'#':g[z][x],/* 当たり判定の文字検索は毎フレーム何万回も呼ばれるので、文字コードの表引きにして高速化(判定結果は同じ) */SOLIDT=((a,t=new Uint8Array(128))=>{for(let i=0;i<a.length;i++)t[a.charCodeAt(i)]=1;return t})('#RKCBWF~SLMPYXAEDNHcIGT'),BSOLT=((a,t=new Uint8Array(128))=>{for(let i=0;i<a.length;i++)t[a.charCodeAt(i)]=1;return t})('#RKCBWAEDNHLMYcIGT'),solid=(x,z)=>{const t=tile(Math.floor(x),Math.floor(z)),c=t?t.charCodeAt(0):128;return c<128?SOLIDT[c]===1:'#RKCBWF~SLMPYXAEDNHcIGT'.includes(t)},bsolid=(x,z)=>{const t=tile(Math.floor(x),Math.floor(z)),c=t?t.charCodeAt(0):128;return c<128?BSOLT[c]===1:'#RKCBWAEDNHLMYcIGT'.includes(t)},inBush=(x,z)=>tile(Math.floor(x),Math.floor(z))=='b',MX=10.5,MZ=H/2,rnd=Math.random;
+const tile=(x,z)=>x<0||z<0||x>=W||z>=H?'#':g[z][x],/* 当たり判定の文字検索は毎フレーム何万回も呼ばれるので、文字コードの表引きにして高速化(判定結果は同じ) */SOLIDT=((a,t=new Uint8Array(128))=>{for(let i=0;i<a.length;i++)t[a.charCodeAt(i)]=1;return t})('#RKCBWF~SLMPYXAEDNHcIGTOJQ'),BSOLT=((a,t=new Uint8Array(128))=>{for(let i=0;i<a.length;i++)t[a.charCodeAt(i)]=1;return t})('#RKCBWAEDNHLMYcIGTOJQ'),solid=(x,z)=>{const t=tile(Math.floor(x),Math.floor(z)),c=t?t.charCodeAt(0):128;return c<128?SOLIDT[c]===1:'#RKCBWF~SLMPYXAEDNHcIGTOJQ'.includes(t)},bsolid=(x,z)=>{const t=tile(Math.floor(x),Math.floor(z)),c=t?t.charCodeAt(0):128;return c<128?BSOLT[c]===1:'#RKCBWAEDNHLMYcIGTOJQ'.includes(t)},inBush=(x,z)=>tile(Math.floor(x),Math.floor(z))=='b',MX=10.5,MZ=H/2,rnd=Math.random;
 /* 強奪の金庫の位置：マップの S のマス(下半分=自分チーム / 上半分=相手チーム)。置いていなければ従来の位置(真ん中の列・奥から4.5マス)に自動で置く。同じ側に2つ以上あれば余りは消す */
 const HSP=(()=>{const p=[null,null];if(!HS)return p;for(let z=0;z<H;z++)for(let x=0;x<W;x++)if(g[z][x]==='S'){const t=z+.5>=H/2?0:1;if(p[t])g[z][x]='.';else p[t]={x:x+.5,z:z+.5}}
  if(!p[0]){p[0]={x:10.5,z:H-4.5};g[H-5][10]='S'}if(!p[1]){p[1]={x:10.5,z:4.5};g[4][10]='S'}return p})();
@@ -810,7 +812,7 @@ const BMAT=std({vertexColors:true,roughness:.95,side:2});
    葉は7頂点・5三角形の扁平な形(根元が細く中ほどが太く先がとがる)。束の広がりは±.14以内、倒れ込みもごく小さい */
 const BLK=KV?(()=>{const leaf=(w,h,yaw,lean,ox,oz)=>{const v=[-w*.5,0,0,w*.5,0,0,-w*.64,h*.4,0,w*.64,h*.4,0,-w*.46,h*.72,-h*.03,w*.46,h*.72,-h*.03,0,h,-h*.07],g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex([0,1,2,1,3,2,2,3,4,3,5,4,4,5,6]);g.computeVertexNormals();g.rotateX(lean);g.rotateY(yaw);g.translate(ox,0,oz);return g};
- return mgc(Array.from({length:12},()=>{const a=sr()*6.283,r=.03+sr()*.11;return leaf(.26+sr()*.1,.78+sr()*.26,(sr()-.5)*1.3,-.05+(sr()-.5)*.2,Math.cos(a)*r,Math.sin(a)*r*.8)}),THC?0xb8135a:THY?0x0e8a16:THX?0x86a6e6:0xf28a1a,THC?0xff5fa2:THY?0x52f03c:THX?0xf4f9ff:0xffd445,.75)})():null;
+ return mgc(Array.from({length:12},()=>{const a=sr()*6.283,r=.03+sr()*.11;return leaf(.26+sr()*.1,.78+sr()*.26,(sr()-.5)*1.3,-.05+(sr()-.5)*.2,Math.cos(a)*r,Math.sin(a)*r*.8)}),THC?0xb8135a:THY?0x0e8a16:THX?0x86a6e6:THS?0x3b30c0:0xf28a1a,THC?0xff5fa2:THY?0x52f03c:THX?0xf4f9ff:THS?0xa8fff0:0xffd445,.75)})():null;
 
 /* ===== 床 ===== */
 if(!KV){
@@ -837,10 +839,10 @@ const rockM=std({map:RT,vertexColors:true,roughness:.9}),crysM=()=>std({vertexCo
 regDM(RGA,rockM,IT.RA);regDM(RGB,rockM,IT.RB);
 regDM(CRG,std({map:CT,vertexColors:true,roughness:.75}),IT.C);regDM(CRG,std({map:XT,vertexColors:true,roughness:.7}),IT.X);
 regDM(CG,crysM(),IT.K);regDM(CG,crysM(),IT.PK,0,1);
-const aoM=t=>new T.MeshBasicMaterial({map:t,color:THC?dlin(0x5e1744):THD?dlin(0x6e2c1a):THY?dlin(0x14124a):THX?dlin(0x0e1642):0x0a0310,transparent:true,opacity:KV?.42:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const aoM=t=>new T.MeshBasicMaterial({map:t,color:THC?dlin(0x5e1744):THD?dlin(0x6e2c1a):THY?dlin(0x14124a):THX?dlin(0x0e1642):THS?dlin(0x06061e):0x0a0310,transparent:true,opacity:KV?.42:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 regDM(AQ,aoM(AOR),IT.AO,0,0);regDM(AQ,aoM(AOC),IT.AC,0,0);
 /* 草むら：床に濃い青緑の下地を敷き、葉の束を重ねる */
-BS=inst(AQ,new T.MeshBasicMaterial({map:AOT,color:dlin(THC?0xc4175f:THD?0xe5892a:THY?0x16901e:THX?0x9bb8f0:0x1f7f9a),transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),IT.BP,0,0);
+BS=inst(AQ,new T.MeshBasicMaterial({map:AOT,color:dlin(THC?0xc4175f:THD?0xe5892a:THY?0x16901e:THX?0x9bb8f0:THS?0x4a3cc8:0x1f7f9a),transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),IT.BP,0,0);
 bsKill=(tx,tz)=>{const i=BSI[tz*W+tx];if(i!=null){BS.setMatrixAt(i,ZMX);BS.instanceMatrix.needsUpdate=true}};
 IT.b.forEach(o=>bush.push({...o,f:0}));
 /* 軽量化：ブッシュは620個×60三角形と重いので、z方向の帯ごとに分けて画面外を描かない。
@@ -1672,6 +1674,236 @@ if(THX){
   const pt=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.17,transparent:true,opacity:.85,depthWrite:false,sizeAttenuation:true}));pt.frustumCulled=false;gs.add(pt);
   let ta=0;SNOWF=dt=>{ta+=dt;for(let i=0;i<N;i++){pos[i*3+1]-=sp[i]*dt;pos[i*3]+=Math.sin(ta*.7+i)*.3*dt;if(pos[i*3+1]<0){pos[i*3+1]=16;pos[i*3]=X0+sr()*(X1-X0);pos[i*3+2]=Z0+sr()*(Z1-Z0)}}geo.attributes.position.needsUpdate=true}});
  {const s0=stageFx;stageFx=dt=>{s0(dt);try{if(WARP.vis)WARP.vis(dt);if(SNOWF)SNOWF(dt)}catch(e){}}}
+}
+
+/* ===== 宇宙テーマ：夜空にういた、しずかで神秘的な星の舞台 =====
+   SFではなく「ロマンチックな夜空」。メカや金属は使わず、星雲・星座・月の石・星のかけら・輪っかのある惑星・オーロラ・流れ星で飾る。
+   床=星雲と星座がうつる夜空のような床
+   壁(通れない・弾も止める)：O=ムーンストーン(月の岩) = 壁を壊せる攻撃で壊れる / J=スターストーン(光る星の水晶) = 壁を壊せる攻撃で壊れる / Q=ミニ惑星(輪っかのある惑星の像) = 絶対に壊れない
+   ブッシュ(b)は壁ではない(上の共通処理で配置済み・星明かりの草・隠れられる・壊せる・燃える)
+   まわり(枠外)=星屑がただよう虚空・大きな輪っか付きの惑星と三日月・オーロラ・うかぶ小さな島・ときどき流れ星・足もとにはつららのような水晶の岩 */
+if(THS){
+ const PI=Math.PI,TAU=PI*2;
+ /* ★どこか1つの飾りで例外が出ても、他の部分とゲームは止めない(画面にエラーは出さない) */
+ const tr=f=>{try{f()}catch(e){try{console.warn('宇宙テーマ:',e)}catch(_){}}};
+ const hcc=(h,k)=>new T.Color(...dcol(h,k==null?.35:k)),hsm=(h,k,r,o)=>std(Object.assign({color:hcc(h,k),roughness:r==null?.6:r},o||{}));
+ const fmod=(a,b)=>((a%b)+b)%b,RR=(a,b)=>a+(b-a)*sr(),pick=a=>a[Math.floor(sr()*a.length)];
+ const grp=(x,y,z,s,ry,a,b)=>{const gr=new T.Group();gr.position.set(x,y,z);if(s)gr.scale.setScalar(s);if(ry)gr.rotation.y=ry;gs.add(gr);cullReg(gr,z-(a==null?4:a),z+(b==null?4:b));return gr};
+ const mesh=(geo,mt,gr,x,y,z,sx,sy,sz)=>{const m=new T.Mesh(geo,mt);m.position.set(x||0,y||0,z||0);if(sx!=null)m.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);gr.add(m);return m};
+ const TM={t:0},ANI=[];   /* TM.t=経過時間 / ANI=毎フレーム動かす物(星のまたたき・うかぶ島・流れ星など) */
+
+ /* ---------- 飾りを「頂点色つきの1つのジオメトリ」にまとめる道具(描画の回数を減らす)。色は「ライティング後にその色に見える反射率」に直して入れる ---------- */
+ const _m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_s=new T.Vector3(),_n=new T.Matrix3();
+ const Coll=()=>({p:[],n:[],c:[],z0:1e9,z1:-1e9});
+ /* hex=色(null ならジオメトリが持っている頂点色をそのまま使う) / o={s:大きさ(数 or [x,y,z]),rx,ry,rz,k:光の係数,basic:光らせる(ライトの影響を受けない色)} */
+ const cadd=(C,geo,hex,x,y,z,o)=>{o=o||{};
+  const sc=o.s==null?[1,1,1]:Array.isArray(o.s)?o.s:[o.s,o.s,o.s];
+  _e.set(o.rx||0,o.ry||0,o.rz||0,'YXZ');_q.setFromEuler(_e);_v.set(x,y,z);_s.set(sc[0],sc[1],sc[2]);_m.compose(_v,_q,_s);_n.getNormalMatrix(_m);
+  const g2=geo.index?geo.toNonIndexed():geo,pa=g2.attributes.position,na=g2.attributes.normal,ca=hex==null?g2.attributes.color:null;
+  const col=hex==null?null:o.basic?(()=>{const c=dlin(hex);return[c.r,c.g,c.b]})():dcol(hex,o.k==null?.4:o.k);
+  for(let i=0;i<pa.count;i++){
+   _v.fromBufferAttribute(pa,i).applyMatrix4(_m);C.p.push(_v.x,_v.y,_v.z);if(_v.z<C.z0)C.z0=_v.z;if(_v.z>C.z1)C.z1=_v.z;
+   _v.fromBufferAttribute(na,i).applyMatrix3(_n).normalize();C.n.push(_v.x,_v.y,_v.z);
+   if(ca)C.c.push(ca.getX(i),ca.getY(i),ca.getZ(i));else C.c.push(col[0],col[1],col[2])}};
+ const cgeo=C=>{const g2=new T.BufferGeometry();g2.setAttribute('position',new T.Float32BufferAttribute(C.p,3));g2.setAttribute('normal',new T.Float32BufferAttribute(C.n,3));g2.setAttribute('color',new T.Float32BufferAttribute(C.c,3));return g2};
+ /* z方向の帯(7マスごと)に分けてまとめる：画面に入っている帯だけ描かれる */
+ const Bands=()=>{const M=new Map();return{
+  add(geo,hex,x,y,z,o){const k=Math.floor(z/7);let C=M.get(k);if(!C){C=Coll();M.set(k,C)}cadd(C,geo,hex,x,y,z,o)},
+  flush(mt){M.forEach(C=>{if(!C.p.length)return;const m=new T.Mesh(cgeo(C),mt);m.castShadow=false;m.receiveShadow=false;gs.add(m);cullReg(m,C.z0-2,C.z1+2)})}}};
+ const SCN=Bands(),GLW=Bands(),HALO=[];   /* SCN=ふつうの飾り / GLW=光る飾り / HALO=ぼんやり光の輪を付ける場所 [x,y,z,色,大きさ] */
+ const BX=new T.BoxGeometry(1,1,1),CYL=(a,b,h,n)=>new T.CylinderGeometry(a,b,h,n||12),CON=(r,h,n)=>new T.ConeGeometry(r,h,n||14),SPH=(r,n)=>new T.SphereGeometry(r,n||10,Math.ceil((n||10)*.7)),OCT=r=>new T.OctahedronGeometry(r);
+ /* 色の足し算(反射率の線形補間) */
+ const mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+
+ /* ---------- 光のテクスチャ(ライトの影響を受けない・白で描いて色はあとから付ける) ---------- */
+ const GLOW=cv(128,128,x=>{const q=x.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.22,'rgba(255,255,255,.55)');q.addColorStop(.55,'rgba(255,255,255,.14)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,128,128)});
+ const DOT=cv(64,64,x=>{const q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.3,'rgba(255,255,255,.85)');q.addColorStop(.7,'rgba(255,255,255,.12)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,64,64)});
+ const GLINT=cv(128,128,x=>{const q=x.createRadialGradient(64,64,0,64,64,26);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,128,128);
+  x.globalCompositeOperation='lighter';const h=x.createLinearGradient(0,0,128,0);h.addColorStop(0,'rgba(255,255,255,0)');h.addColorStop(.5,'rgba(255,255,255,.95)');h.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=h;x.fillRect(0,62.5,128,3);
+  const v=x.createLinearGradient(0,0,0,128);v.addColorStop(0,'rgba(255,255,255,0)');v.addColorStop(.5,'rgba(255,255,255,.95)');v.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=v;x.fillRect(62.5,0,3,128)});   /* 4方向にのびるキラリ */
+ const spr=(tex,x,y,z,sx,sy,o)=>{o=o||{};const m=new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,fog:false,opacity:o.a==null?1:o.a,blending:o.add?T.AdditiveBlending:T.NormalBlending,color:o.c==null?0xffffff:o.c,rotation:o.rot||0});
+  const s=new T.Sprite(m);s.position.set(x,y,z);s.scale.set(sx,sy==null?sx:sy,1);gs.add(s);return s};
+
+ /* ---------- 床：夜空をうつした床(星雲のにじみ・ちいさな星・きらめく星・星座の線)。8.9×8.9マスでくり返す ---------- */
+ tr(()=>{const S=512,NP=[[110,70,230],[40,160,220],[210,80,170],[60,80,210],[130,100,255],[34,190,180]],NB=[],ST=[],CS=[];
+  for(let i=0;i<9;i++)NB.push({x:sr()*S,y:sr()*S,r:90+sr()*140,c:NP[i%NP.length],a:.13+sr()*.1});
+  for(let i=0;i<150;i++)ST.push({x:sr()*S,y:sr()*S,r:.5+sr()*1.1,a:.35+sr()*.55,c:sr()<.18?'#ffe9b8':sr()<.35?'#bfe8ff':'#ffffff'});
+  for(let i=0;i<8;i++)ST.push({x:sr()*S,y:sr()*S,r:1.5+sr()*1.1,a:.95,c:'#ffffff',big:1});
+  for(let k=0;k<3;k++){let x=sr()*S,y=sr()*S;const pts=[[x,y]];for(let j=0;j<4;j++){x+=(sr()-.25)*70;y+=(sr()-.5)*60;pts.push([x,y])}CS.push(pts)}
+  const FT=cv(S,S,x=>{const g0=x.createLinearGradient(0,0,S,S);g0.addColorStop(0,'#10123e');g0.addColorStop(.5,'#171452');g0.addColorStop(1,'#201658');x.fillStyle=g0;x.fillRect(0,0,S,S);
+   wrap(S,(a,b)=>{x.save();x.translate(a,b);
+    x.globalCompositeOperation='lighter';
+    for(const n of NB){const q=x.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r),c=n.c;q.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},1)`);q.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);x.globalAlpha=n.a;x.fillStyle=q;x.fillRect(n.x-n.r,n.y-n.r,n.r*2,n.r*2)}
+    x.globalCompositeOperation='source-over';
+    x.lineWidth=1;x.strokeStyle='rgba(190,210,255,.28)';for(const pts of CS){x.globalAlpha=1;x.beginPath();pts.forEach((q,i)=>x[i?'lineTo':'moveTo'](q[0],q[1]));x.stroke();x.fillStyle='rgba(235,242,255,.9)';for(const q of pts){x.beginPath();x.arc(q[0],q[1],2.2,0,TAU);x.fill()}}
+    for(const s of ST){x.globalAlpha=s.a;x.fillStyle=s.c;x.beginPath();x.arc(s.x,s.y,s.r,0,TAU);x.fill();
+     if(s.big){x.globalAlpha=.55;x.strokeStyle=s.c;x.lineWidth=1;x.beginPath();x.moveTo(s.x-6,s.y);x.lineTo(s.x+6,s.y);x.moveTo(s.x,s.y-6);x.lineTo(s.x,s.y+6);x.stroke()}}
+    x.restore()})},W/8.9,H/8.9,0);
+  const pl=new T.Mesh(new T.PlaneGeometry(W+.1,H+.1),std({map:FT,roughness:.4,specular:0x6a74ff}));pl.rotation.x=-PI/2;pl.position.set(W/2,0,H/2);pl.receiveShadow=true;gs.add(pl)});
+
+ /* ---------- 出撃位置：やわらかく光る輪(自陣=青 / 敵陣=ピンク) ---------- */
+ tr(()=>{(SD?[]:[[SPW.b,0x7fb4ff,0x0a1a5a],[SPW.t,0xff8ad8,0x4a0f4a]]).forEach(([pp,c,d])=>pp.forEach(([x,z])=>{const m=new T.Mesh(new T.CircleGeometry(.8,32),new T.MeshBasicMaterial({color:dlin(d),transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-PI/2;m.position.set(x,.03,z);gs.add(m);const r=new T.Mesh(new T.RingGeometry(.66,.84,40),new T.MeshBasicMaterial({color:dlin(c),transparent:true,opacity:.95,depthWrite:false}));r.rotation.x=-PI/2;r.position.set(x,.035,z);gs.add(r)}))});
+
+ /* ---------- 壁の形：ムーンストーン(O) / スターストーン(J) / ミニ惑星(Q) ----------
+    壊れるもの(O・J)は、崩れる演出のために「ジオメトリの中心が原点・置く高さ y=.5前後」にしてある(足もとの y<.05 だと影の扱いになる) */
+ const hh=(x,y,z)=>Math.sin(x*7.3+1.1)*Math.sin(y*6.1+.4)*Math.sin(z*7.7+2.3);   /* 同じ場所には同じ値を返す、なめらかなゆらぎ */
+ const moonG=(()=>{const C=Coll(),cr=[[.35,.3,.35],[-.4,.1,.3],[.05,.46,-.1],[.3,-.2,-.4]].map(c=>{const l=Math.hypot(c[0],c[1],c[2]);return c.map(v=>v/l*.5)});
+  const lo=dcol(0x7f83b8,.4),hi=dcol(0xdadcf8,.4);
+  const mkRock=(r,seed,sq)=>{let ge=new T.IcosahedronGeometry(r,2);ge=ge.index?ge.toNonIndexed():ge;const pa=ge.attributes.position,col=new Float32Array(pa.count*3);
+   for(let i=0;i<pa.count;i++){let x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);const l=Math.hypot(x,y,z),nx=x/l,ny=y/l,nz=z/l;let d=.045*hh(nx+seed,ny,nz),sh=0;
+    for(const c of cr){const cd=Math.hypot(nx*.5-c[0],ny*.5-c[1],nz*.5-c[2]);if(cd<.19){const k=1-cd/.19;d-=.06*k*k*(3-2*k);sh=Math.max(sh,k*k)}}   /* クレーター */
+    const rr=r+d*(r/.5);pa.setXYZ(i,nx*rr,ny*rr*sq,nz*rr);
+    const t=Math.max(0,Math.min(1,.55+ny*.35+hh(nx*2,ny*2,nz*2+seed)*.25-sh*.55)),c=mixc(lo,hi,t);col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2]}
+   ge.setAttribute('color',new T.BufferAttribute(col,3));ge.computeVertexNormals();return ge};
+  cadd(C,mkRock(.5,0,.84),null,0,0,0);cadd(C,mkRock(.16,3,.9),null,.3,-.36,.3);cadd(C,mkRock(.11,5,.9),null,-.32,-.4,.3);   /* 大きな月の岩と、まわりの小石 */
+  return cgeo(C)})();
+ const moonMat=std({vertexColors:true,roughness:.8,specular:0x333355});
+ const starG=(()=>{const C=Coll(),B=-.5;   /* 星のかけら：光る水晶が束になって生えている。足もとの暗い石の台つき */
+  cadd(C,CYL(.46,.5,.12,8),0x2c2a66,0,B+.06,0);
+  const spec=[[0,0,1.28,.0,.0,0x8fdcff,0xeaf8ff],[.2,.12,.84,.2,-.3,0xb79cff,0xf2e8ff],[-.22,.1,.72,-.25,.25,0xffa6e8,0xffe6f8],[.02,-.26,.6,.1,.45,0x9ff2e6,0xe6fff9],[-.12,.28,.52,-.3,-.35,0xcfc2ff,0xffffff]];
+  const crys=(c1,c2,h)=>{const K=Coll(),bh=h*.66,th=h*.34;cadd(K,CYL(.12,.15,bh,6),c1,0,bh/2,0);cadd(K,CON(.12,th,6),c2,0,bh+th/2,0);return cgeo(K)};   /* 1本の水晶(下から上へ) */
+  for(const[x,z,h,tx,tz,c1,c2]of spec)cadd(C,crys(c1,c2,h),null,x,B+.1,z,{rx:tx,rz:tz});   /* ふもとを軸にして傾ける */
+  return cgeo(C)})();
+ const starMat=new T.MeshPhongMaterial({vertexColors:true,emissive:0x2a3a9a,shininess:80,specular:0xffffff});
+ const planetG=(()=>{const C=Coll(),B=-.5;   /* ミニ惑星：石の台の上にうかぶ、輪っかのある小さな惑星。しま模様は頂点の色で描く */
+  cadd(C,CYL(.34,.42,.22,12),0x2d2a66,0,B+.11,0);cadd(C,CYL(.37,.37,.04,16),0xe7c46a,0,B+.24,0);
+  const a=dcol(0xd7b4ff,.4),b=dcol(0xffc8dc,.4),c=dcol(0x8a6ad8,.4);let sg=new T.SphereGeometry(.31,20,14);sg=sg.index?sg.toNonIndexed():sg;const pa=sg.attributes.position,col=new Float32Array(pa.count*3);
+  for(let i=0;i<pa.count;i++){const y=pa.getY(i)/.31,t=.5+.5*Math.sin(y*7+.6),cc=y>.55?c:mixc(a,b,t);col[i*3]=cc[0];col[i*3+1]=cc[1];col[i*3+2]=cc[2]}
+  sg.setAttribute('color',new T.BufferAttribute(col,3));cadd(C,sg,null,0,B+.66,0);
+  cadd(C,new T.TorusGeometry(.47,.028,6,36),0xf2d78a,0,B+.66,0,{rx:PI/2+.38,rz:.28});cadd(C,new T.TorusGeometry(.53,.018,6,36),0xffc2ee,0,B+.66,0,{rx:PI/2+.38,rz:.28});
+  return cgeo(C)})();
+ const planetMat=new T.MeshPhongMaterial({vertexColors:true,emissive:0x221a50,shininess:50,specular:0x888899});
+ const aoMat=new T.MeshBasicMaterial({map:AOR,color:dlin(0x06061e),transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+
+ /* ---------- 壁：O と J は壁を壊せる攻撃で壊れる(regDM で登録・TC にも入れてある)。Q(ミニ惑星)だけは絶対に壊れない(登録しない・TC にも入れない) ---------- */
+ tr(()=>{
+  const Ls={O:[],J:[],Q:[]},ao=[],aoQ=[],glow=[];
+  for(let z=0;z<H;z++)for(let x=0;x<W;x++){const t=g[z][x];if(Ls[t]){Ls[t].push({x:x+.5,z:z+.5,tx:x,tz:z});(t==='Q'?aoQ:ao).push({x:x+.5,y:.014,z:z+.6,s:[1.7,1,1.75],r:0,tx:x,tz:z});if(t==='J')glow.push([x+.5,.75,z+.5,x,z])}}
+  if(ao.length)regDM(AQ,aoMat,ao,0,0);   /* 壊せるマスの足もとの影は壁といっしょに消える */
+  if(aoQ.length)inst(AQ,aoMat,aoQ,0,0);
+  if(Ls.O.length)regDM(moonG,moonMat,Ls.O.map(o=>({x:o.x,y:.44,z:o.z,s:[1,1,1],r:fmod(o.tx*53+o.tz*31,628)/100,tx:o.tx,tz:o.tz})));
+  if(Ls.J.length)regDM(starG,starMat,Ls.J.map(o=>({x:o.x,y:.5,z:o.z,s:[1,1,1],r:fmod(o.tx*41+o.tz*17,628)/100,tx:o.tx,tz:o.tz})));
+  if(Ls.Q.length)inst(planetG,planetMat,Ls.Q.map(o=>({x:o.x,y:.5,z:o.z,s:[1,1,1],r:fmod(o.tx*29+o.tz*47,628)/100,tx:o.tx,tz:o.tz})));
+  /* スターストーンのまわりのぼんやりした光(1つの Points にまとめて、ゆっくり脈うつ) */
+  if(glow.length){const pos=new Float32Array(glow.length*3);glow.forEach((p,i)=>{pos[i*3]=p[0];pos[i*3+1]=p[1];pos[i*3+2]=p[2]});
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
+   const mt=new T.PointsMaterial({color:0x8fb8ff,size:3.4,map:GLOW,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true,fog:false}),pt=new T.Points(geo,mt);pt.frustumCulled=false;gs.add(pt);
+   const alive=glow.map(()=>true);
+   ANI.push(()=>{mt.opacity=.42+.14*Math.sin(TM.t*1.7);let ch=0;glow.forEach((p,i)=>{if(alive[i]&&g[p[4]][p[3]]!=='J'){alive[i]=false;pos[i*3+1]=-99;ch=1}});if(ch)geo.attributes.position.needsUpdate=true})}});   /* 壊れたスターストーンの光は消す */
+
+ /* ---------- アリーナの縁：夜の岩の台座(横から見ると地層とひかる水晶の筋)＋ふちの光る線＋星あかり ---------- */
+ tr(()=>{
+  const strata=cv(256,256,x=>{x.fillStyle='#1c1b52';x.fillRect(0,0,256,256);
+   for(let i=0;i<16;i++){const y=sr()*256,h=6+sr()*26;x.fillStyle=`rgba(${Math.floor(40+sr()*40)},${Math.floor(36+sr()*30)},${Math.floor(110+sr()*70)},${.18+sr()*.2})`;x.fillRect(0,y,256,h)}
+   x.lineCap='round';x.lineJoin='round';
+   for(let k=0;k<6;k++){let px=sr()*256,py=-4;x.beginPath();x.moveTo(px,py);while(py<260){py+=14+sr()*18;px+=(sr()-.5)*26;x.lineTo(px,py)}
+    x.shadowColor='rgba(140,190,255,.8)';x.shadowBlur=5;x.strokeStyle='rgba(150,190,255,.32)';x.lineWidth=1.2;x.stroke();x.shadowBlur=0}},1,1,1);
+  const sideM=rep=>{const t=strata.clone();t.needsUpdate=true;t.repeat.set(rep,1);return std({map:t,roughness:.9})},topM=hsm(0x2a2a70,.35,.7);
+  const curb=(w,d,x,z,rep)=>{const s=sideM(rep);mesh(new T.BoxGeometry(w,3.4,d),[s,s,topM,topM,s,s],gs,x,-1.3,z)};   /* 面の順番=+x,-x,上,下,+z,-z */
+  curb(1.4,H+2.8,-.7,H/2,(H+2.8)/4);curb(1.4,H+2.8,W+.7,H/2,(H+2.8)/4);curb(W,1.4,W/2,-.7,W/4);curb(W,1.4,W/2,H+.7,W/4);
+  /* ふちの光る線 */
+  for(const[x,z,w,d]of[[-.1,H/2,.1,H+2.8],[W+.1,H/2,.1,H+2.8],[W/2,-.1,W,.1],[W/2,H+.1,W,.1],[-1.32,H/2,.07,H+2.8],[W+1.32,H/2,.07,H+2.8],[W/2,-1.32,W+2.8,.07],[W/2,H+1.32,W+2.8,.07]])GLW.add(BX,0xb8c8ff,x,.42,z,{s:[w,.05,d],basic:1});
+  /* 星あかり：ふちに沿って、小さな星の形の灯りを2.1マスごとに */
+  const SL=[0xffe9a8,0xbfe8ff,0xffc2ee];let ci=0;
+  const lamp=(x,z)=>{const c=SL[ci++%3];GLW.add(OCT(.14),c,x,.58,z,{basic:1,s:[1,1.4,1]});HALO.push([x,.6,z,c,1])};
+  for(let x=.8;x<W;x+=2.1){lamp(x,-.7);lamp(x,H+.7)}for(let z=.8;z<H;z+=2.1){lamp(-.7,z);lamp(W+.7,z)}
+  /* 四隅の細い水晶の塔と、てっぺんの光の玉 */
+  for(const[cx,cz]of[[-.7,-.7],[W+.7,-.7],[-.7,H+.7],[W+.7,H+.7]]){SCN.add(CON(.34,2.4,7),0x2c2a78,cx,.4+1.2,cz);SCN.add(CON(.26,1.3,7),0x4a42a8,cx,.4+.65,cz,{s:[1.5,.5,1.5]});
+   GLW.add(SPH(.26,10),0xe8ecff,cx,2.95,cz,{basic:1});HALO.push([cx,2.95,cz,0xc8d4ff,2.6])}
+  /* 台座の下にぶらさがる、つららのような岩と水晶のさきっぽ */
+  const RK=[0x23205e,0x2a2670,0x1c1a4e],TP=[0x9fe8ff,0xd2bcff,0xffc2ee];
+  const stal=(x,z)=>{const h=RR(1.6,4.4),r=RR(.34,.72),c=pick(RK);SCN.add(CON(1,1,7),c,x,-3.0-h/2,z,{rx:PI,s:[r,h,r]});const tc=pick(TP);GLW.add(OCT(.13),tc,x,-3.0-h-.04,z,{basic:1,s:[.8,1.7,.8]});HALO.push([x,-3.0-h,z,tc,1.2])};
+  for(let x=-1.2;x<W+1.4;x+=1.7){stal(x,H+.55+(sr()-.5)*.6);stal(x,-.55+(sr()-.5)*.6)}for(let z=0;z<H;z+=1.7){stal(-.65+(sr()-.5)*.5,z);stal(W+.65+(sr()-.5)*.5,z)}});
+
+ /* ---------- 虚空(枠外の背景)：下に広がる星雲の夜空＋やわらかな雲の層(視差で奥行きが出る) ---------- */
+ tr(()=>{const NC=[[107,63,216],[42,165,217],[212,79,176],[58,71,200],[138,92,255],[39,201,184]];
+  const NEB=cv(1024,1024,x=>{const g0=x.createLinearGradient(0,0,0,1024);g0.addColorStop(0,'#05061c');g0.addColorStop(.5,'#0b0a30');g0.addColorStop(1,'#120b38');x.fillStyle=g0;x.fillRect(0,0,1024,1024);
+   x.globalCompositeOperation='lighter';
+   for(let i=0;i<30;i++){const px=sr()*1024,py=sr()*1024,r=120+sr()*220,c=NC[i%NC.length],q=x.createRadialGradient(px,py,0,px,py,r);q.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},1)`);q.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);x.globalAlpha=.1+sr()*.11;x.fillStyle=q;x.fillRect(px-r,py-r,r*2,r*2)}
+   x.save();x.translate(512,512);x.rotate(-.5);   /* 天の川：斜めに流れる細かい光の帯 */
+   for(let i=0;i<2200;i++){const u=(sr()+sr()+sr()-1.5)*620,v=(sr()+sr()-1)*95;x.globalAlpha=sr()*.4;x.fillStyle=sr()<.3?'#ffd9f0':sr()<.6?'#cfe4ff':'#ffffff';const s=1+sr()*2;x.fillRect(u,v,s,s)}
+   const mw=x.createLinearGradient(0,-140,0,140);mw.addColorStop(0,'rgba(180,160,255,0)');mw.addColorStop(.5,'rgba(190,170,255,.16)');mw.addColorStop(1,'rgba(180,160,255,0)');x.globalAlpha=1;x.fillStyle=mw;x.fillRect(-760,-140,1520,280);x.restore();
+   x.globalCompositeOperation='source-over';x.globalAlpha=.2;x.fillStyle='#04051a';x.save();x.translate(512,512);x.rotate(-.5);for(let i=0;i<8;i++){x.beginPath();x.ellipse((sr()-.5)*900,(sr()-.5)*50,60+sr()*120,10+sr()*16,0,0,TAU);x.fill()}x.restore()});   /* 暗い星間の筋 */
+  const far=new T.Mesh(new T.PlaneGeometry(W+170,H+180),new T.MeshBasicMaterial({map:NEB,fog:false}));far.rotation.x=-PI/2;far.position.set(W/2,-9,H/2);gs.add(far);
+  const CL=cv(512,512,x=>{x.globalCompositeOperation='lighter';for(let i=0;i<16;i++){const px=sr()*512,py=sr()*512,r=70+sr()*110,c=NC[i%NC.length],q=x.createRadialGradient(px,py,0,px,py,r);q.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},1)`);q.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);x.globalAlpha=.1+sr()*.1;x.fillStyle=q;x.fillRect(px-r,py-r,r*2,r*2)}});
+  const mid=new T.Mesh(new T.PlaneGeometry(W+110,H+120),new T.MeshBasicMaterial({map:CL,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending,fog:false}));mid.rotation.x=-PI/2;mid.position.set(W/2,-4.5,H/2);gs.add(mid)});
+
+ /* ---------- 星屑：下の虚空に3つの大きさの星(それぞれ別のタイミングでまたたく)・きらめく大きな星・ぼんやりした光の玉・舞い上がる星のちり ---------- */
+ tr(()=>{
+  const SC=[0xffffff,0xffffff,0xbfe4ff,0xffe9b8,0xffc9f0,0xcfc2ff];
+  const layer=(N,size,tex,opa,y0,y1,ph,speed)=>{const pos=new Float32Array(N*3),col=new Float32Array(N*3);
+   for(let i=0;i<N;i++){pos[i*3]=RR(-38,W+38);pos[i*3+1]=RR(y0,y1);pos[i*3+2]=RR(-36,H+36);const c=dlin(SC[i%SC.length]);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b}
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(col,3));
+   const mt=new T.PointsMaterial({size,map:tex,vertexColors:true,transparent:true,opacity:opa,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true,fog:false}),pt=new T.Points(geo,mt);pt.frustumCulled=false;gs.add(pt);
+   ANI.push(()=>{mt.opacity=opa*(.72+.28*Math.sin(TM.t*speed+ph))});return{pos,geo}};
+  layer(900,.18,DOT,.95,-8.6,-.4,0,1.1);layer(380,.3,DOT,.9,-8.6,-.4,2.1,.8);layer(110,.58,GLINT,.85,-8.6,-.4,4.2,1.5);
+  layer(26,2.6,GLOW,.2,-6,3,1,.5);   /* ぼんやり光る玉(ボケ) */
+  /* 舞い上がる星のちり：アリーナの上をゆっくりのぼる */
+  {const N=70,pos=new Float32Array(N*3),sp=new Float32Array(N),X0=-3,X1=W+3,Z0=-3,Z1=H+3;
+   for(let i=0;i<N;i++){pos[i*3]=RR(X0,X1);pos[i*3+1]=RR(.3,6);pos[i*3+2]=RR(Z0,Z1);sp[i]=RR(.12,.4)}
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
+   const mt=new T.PointsMaterial({color:0xcfe0ff,size:.16,map:DOT,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true,fog:false}),pt=new T.Points(geo,mt);pt.frustumCulled=false;gs.add(pt);
+   ANI.push(dt=>{for(let i=0;i<N;i++){pos[i*3+1]+=sp[i]*dt;pos[i*3]+=Math.sin(TM.t*.5+i)*.12*dt;if(pos[i*3+1]>6.5){pos[i*3+1]=.3;pos[i*3]=RR(X0,X1);pos[i*3+2]=RR(Z0,Z1)}}geo.attributes.position.needsUpdate=true})}});
+
+ /* ---------- 大きな天体：輪っかのある惑星・三日月・青い小さな惑星(スプライト＝いつもこちらを向く絵。すべて夜空に浮かぶ) ---------- */
+ tr(()=>{
+  const ringedTex=cv(512,512,x=>{const cx=256,cy=256,r=118,ring=front=>{x.save();x.translate(cx,cy);x.rotate(-.38);x.scale(1,.27);
+    for(const[a,b,c]of[[1.5,1.62,'rgba(255,224,170,.9)'],[1.67,1.9,'rgba(255,190,224,.7)'],[1.95,2.06,'rgba(200,182,255,.6)']]){x.beginPath();x.arc(0,0,b*r,front?0:PI,front?PI:TAU,false);x.arc(0,0,a*r,front?PI:TAU,front?0:PI,true);x.closePath();x.fillStyle=c;x.fill()}x.restore()};
+   let q=x.createRadialGradient(cx,cy,r*.7,cx,cy,r*2.15);q.addColorStop(0,'rgba(190,150,255,.4)');q.addColorStop(1,'rgba(190,150,255,0)');x.fillStyle=q;x.fillRect(0,0,512,512);
+   ring(false);
+   x.save();x.beginPath();x.arc(cx,cy,r,0,TAU);x.clip();
+   q=x.createRadialGradient(cx-42,cy-48,8,cx,cy,r*1.05);q.addColorStop(0,'#f6e2ff');q.addColorStop(.45,'#bf92f2');q.addColorStop(1,'#5a3aa8');x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);
+   for(let i=0;i<9;i++){const y=cy-r+i*(r*2/9);x.fillStyle=i%2?'rgba(255,205,225,.2)':'rgba(120,80,210,.18)';x.beginPath();x.moveTo(cx-r,y);for(let u=-r;u<=r;u+=12)x.lineTo(cx+u,y+Math.sin(u*.045+i)*4);x.lineTo(cx+r,y+r/4.5);x.lineTo(cx-r,y+r/4.5);x.closePath();x.fill()}
+   q=x.createRadialGradient(cx+72,cy+64,30,cx+72,cy+64,r*1.5);q.addColorStop(0,'rgba(8,4,40,.82)');q.addColorStop(1,'rgba(8,4,40,0)');x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);x.restore();
+   x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=2;x.beginPath();x.arc(cx,cy,r-1,PI*1.05,PI*1.65);x.stroke();
+   ring(true)});
+  const moonTex=cv(512,512,x=>{let q=x.createRadialGradient(236,262,40,236,262,250);q.addColorStop(0,'rgba(255,240,200,.42)');q.addColorStop(.5,'rgba(255,230,190,.12)');q.addColorStop(1,'rgba(255,230,190,0)');x.fillStyle=q;x.fillRect(0,0,512,512);
+   const c2=document.createElement('canvas');c2.width=c2.height=512;const y=c2.getContext('2d');   /* 三日月：まるい月から、ずらした円をくりぬく */
+   q=y.createLinearGradient(130,130,380,380);q.addColorStop(0,'#fffbe8');q.addColorStop(1,'#ffe3b0');y.fillStyle=q;y.beginPath();y.arc(256,256,132,0,TAU);y.fill();
+   y.globalCompositeOperation='destination-out';y.beginPath();y.arc(256+58,256-20,118,0,TAU);y.fill();
+   x.drawImage(c2,0,0)});
+  const blueTex=cv(256,256,x=>{const cx=128,cy=128,r=58;let q=x.createRadialGradient(cx,cy,r*.8,cx,cy,r*2.1);q.addColorStop(0,'rgba(120,200,255,.42)');q.addColorStop(1,'rgba(120,200,255,0)');x.fillStyle=q;x.fillRect(0,0,256,256);
+   x.save();x.beginPath();x.arc(cx,cy,r,0,TAU);x.clip();q=x.createRadialGradient(cx-20,cy-22,4,cx,cy,r*1.05);q.addColorStop(0,'#d8f6ff');q.addColorStop(.5,'#5fb8f0');q.addColorStop(1,'#25388f');x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);
+   x.strokeStyle='rgba(255,255,255,.28)';x.lineWidth=3;for(let i=0;i<4;i++){x.beginPath();x.moveTo(cx-r,cy-30+i*20);x.bezierCurveTo(cx-20,cy-44+i*20,cx+20,cy-16+i*20,cx+r,cy-32+i*20);x.stroke()}
+   q=x.createRadialGradient(cx+34,cy+30,14,cx+34,cy+30,r*1.5);q.addColorStop(0,'rgba(4,6,40,.8)');q.addColorStop(1,'rgba(4,6,40,0)');x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);x.restore()});
+  const pl=spr(ringedTex,-8.6,-3.4,H*.34,19.5,19.5);const mo=spr(moonTex,W+9,-2.4,H*.6,15,15);const bl=spr(blueTex,W+4.2,-6.6,H*.12,7.5,7.5);
+  ANI.push(()=>{pl.material.rotation=.06*Math.sin(TM.t*.12);mo.material.opacity=.92+.08*Math.sin(TM.t*.5)});
+  /* 星雲のかすみ：虚空にただよう大きなやわらかい光(カメラは真上近くから見下ろすので、見えるのは左右と北のがわ) */
+  [[-12,-5,H*.74,0xd44fb0,26,.2],[W+13,-6,H*.3,0x2aa5d9,28,.2],[W*.5,-7,-9,0x6b3fd8,34,.2],[-7,-6,H*.08,0x8a5cff,22,.18],[W+8,-5,H*.9,0xff9ad8,22,.15],[-9,-6,H*.5,0x27c9b8,24,.14]].forEach(([x,y,z,c,s,a])=>spr(GLOW,x,y,z,s,s,{c,a,add:1}));
+  /* オーロラ：左右と北のはしに、ゆれる緑〜青〜むらさきの光のカーテン */
+  const AUR=cv(512,160,x=>{x.globalCompositeOperation='lighter';
+   for(let i=0;i<46;i++){const px=i*512/46+sr()*8,top=22+Math.sin(i*.35)*14+sr()*8,h=70+sr()*70,q=x.createLinearGradient(0,top,0,top+h),t=i/46;
+    const c=t<.33?[90,255,190]:t<.66?[90,200,255]:[190,140,255];q.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},0)`);q.addColorStop(.25,`rgba(${c[0]},${c[1]},${c[2]},.55)`);q.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);x.fillStyle=q;x.fillRect(px,top,512/46+1.5,h)}});
+  const au=spr(AUR,-9.5,-1.4,H*.8,18,9,{a:.5,add:1,rot:.12}),au2=spr(AUR,W+9.5,-1.4,H*.28,18,9,{a:.5,add:1,rot:-.12}),au3=spr(AUR,W/2,-3.5,-5.5,32,7.5,{a:.34,add:1});
+  ANI.push(()=>{au.material.opacity=.45+.15*Math.sin(TM.t*.4);au2.material.opacity=.45+.15*Math.sin(TM.t*.33+1);au3.material.opacity=.3+.1*Math.sin(TM.t*.27+2)});
+  /* 流れ星：ときどき、すっと流れる */
+  const STK=cv(256,24,x=>{const q=x.createLinearGradient(0,0,256,0);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(.8,'rgba(210,225,255,.7)');q.addColorStop(1,'rgba(255,255,255,1)');x.fillStyle=q;x.beginPath();x.moveTo(0,12);x.lineTo(240,7);x.lineTo(256,12);x.lineTo(240,17);x.closePath();x.fill();
+   const h=x.createRadialGradient(244,12,0,244,12,12);h.addColorStop(0,'rgba(255,255,255,1)');h.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=h;x.fillRect(220,0,36,24)});
+  const SS=[0,1,2].map(i=>({s:spr(STK,0,0,0,5,.5,{a:0,add:1}),t:-1-i*2.2,L:1,vx:0,vz:0,x:0,y:0,z:0,on:false}));
+  ANI.push(dt=>{for(const o of SS){o.t+=dt;
+   if(!o.on){if(o.t<0){o.s.material.opacity=0;continue}
+    o.on=true;o.t=0;o.L=RR(.8,1.3);o.x=RR(-6,W+6);o.z=RR(-4,H+4);o.y=RR(-1,2);const a=RR(-.3,.5),sp=RR(13,18);o.vx=-Math.cos(a)*sp;o.vz=Math.sin(a)*sp;o.s.material.rotation=Math.atan2(-o.vz*.8,o.vx)}   /* 左下へ向かって流れる */
+   if(o.t>o.L){o.on=false;o.t=-RR(2.5,6);o.s.material.opacity=0;continue}
+   const k=o.t/o.L;o.s.position.set(o.x+o.vx*o.t,o.y,o.z+o.vz*o.t);o.s.material.opacity=Math.sin(k*PI)*.95}})});
+
+ /* ---------- うかぶ小さな島：ゆっくり上下しながら、てっぺんに光る水晶が生えている ---------- */
+ tr(()=>{
+  const rg=new T.IcosahedronGeometry(1,1),pa=rg.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i),l=Math.hypot(x,y,z),d=1+.22*hh(x/l,y/l,z/l);pa.setXYZ(i,x*d,y*d,z*d)}rg.computeVertexNormals();
+  const rockM=std({color:hcc(0x302c78,.35),roughness:.9,flatShading:true}),cr=OCT(1);
+  const cmat=[0x9fe8ff,0xd2bcff,0xffc2ee].map(c=>new T.MeshBasicMaterial({color:dlin(c)}));
+  const islet=(x,y,z,s,ph)=>{const g1=grp(x,y,z,s,sr()*TAU,6,6);mesh(rg,rockM,g1,0,0,0,1.25,.62,1.1);
+   for(let k=0;k<3;k++){const a=k*2.1+sr(),rr=RR(.1,.5),h=RR(.5,.95),c=mesh(cr,cmat[k%3],g1,Math.cos(a)*rr,.4+h*.5,Math.sin(a)*rr,.14,h*.55,.14);c.rotation.z=(sr()-.5)*.5;c.rotation.x=(sr()-.5)*.5}
+   const h=new T.Sprite(new T.SpriteMaterial({map:GLOW,color:0xa8b8ff,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,fog:false}));h.position.set(0,.9,0);h.scale.set(3.2,3.2,1);g1.add(h);
+   ANI.push(dt=>{g1.position.y=y+Math.sin(TM.t*.6+ph)*.24;g1.rotation.y+=dt*.07})};
+  [[-4.6,-1.2,H*.12,.9],[-6.5,-.4,H*.55,1.3],[-5.2,-2,H*.86,.8],[-10,-2.4,H*.2,1.1],[W+5,-1.4,H*.22,1.1],[W+6.4,-.6,H*.46,.8],[W+5.4,-1.8,H*.8,1.2],[W+10,-2.2,H*.62,.9],[W*.72,-1.6,-4.4,1.1],[W*.25,-2,-5.2,.8]].forEach(([x,y,z,s],i)=>islet(x,y,z,s,i*1.3))});
+
+ /* ---------- まとめて出す ---------- */
+ tr(()=>{SCN.flush(std({vertexColors:true,roughness:.8}));GLW.flush(new T.MeshBasicMaterial({vertexColors:true}));
+  if(HALO.length){const pos=new Float32Array(HALO.length*3),col=new Float32Array(HALO.length*3);HALO.forEach((p,i)=>{pos[i*3]=p[0];pos[i*3+1]=p[1];pos[i*3+2]=p[2];const c=dlin(p[3]);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b});
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(col,3));
+   const mt=new T.PointsMaterial({size:2.6,map:GLOW,vertexColors:true,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true,fog:false}),pt=new T.Points(geo,mt);pt.frustumCulled=false;gs.add(pt);
+   ANI.push(()=>{mt.opacity=.42+.12*Math.sin(TM.t*1.3)})}});
+ {const s0=stageFx;stageFx=dt=>{s0(dt);TM.t+=dt;for(const f of ANI){try{f(dt)}catch(e){}}}}
 }
 
 /* ---------- 中央の鉱山(ジェムの湧く所)は、エメラルドハントのルールの時だけ見せる(テーマには関係しない) ---------- */
@@ -2644,11 +2876,12 @@ function mv(u,dx,dz){if(u.rem&&!u.dash)return;if(u.phaseT>0){u.x=Math.max(.6,Mat
 /* ---------- 壁の破壊（外周の#は壊れない） ---------- */
 const TC={R:0xcdbff3,C:0xf4a533,K:0xe650e0,B:0x9a5a2a,W:THC?0xffa730:0xe0764f,L:0x2f8cff,M:0xff8fb3,Y:0xe0123a,c:0x3fae5f,
  ...(THY?{A:0xff6fae,E:0x4cd0ff,D:0x2f86e0,N:0xd9264f,H:0xe88bb4}:{}),   /* おもちゃ：ブロック・サイコロ・ポーン・ナイト */
- ...(THX?{I:0x9fe4ff,G:0xe0213f}:{}),   /* クリスマス：アイスブロック・プレゼント。T(Xブロック)は絶対に壊れないので、ここには入れない */
- b:THX?0xeaf3ff:THY?0x3ccf5a:THC?0xe0407a:THD?0x9bbf4a:0x2fd6b0}   /* ブッシュ(全テーマ共通で壊せる) */   /* 壊せるマスの破片の色。L/M/Y(お菓子)と c(サボテン)も壁判定で、壊れたら通れる */,ZMX=new T.Matrix4().makeScale(0,0,0),dO=new T.Object3D();
+ ...(THX?{I:0x9fe4ff,G:0xe0213f}:{}),
+ ...(THS?{O:0xcfd2f5,J:0x9fe8ff}:{}),   /* 宇宙：ムーンストーン・スターストーン。Q(ミニ惑星)は絶対に壊れないので、ここには入れない */   /* クリスマス：アイスブロック・プレゼント。T(Xブロック)は絶対に壊れないので、ここには入れない */
+ b:THS?0xb8fff0:THX?0xeaf3ff:THY?0x3ccf5a:THC?0xe0407a:THD?0x9bbf4a:0x2fd6b0}   /* ブッシュ(全テーマ共通で壊せる) */   /* 壊せるマスの破片の色。L/M/Y(お菓子)と c(サボテン)も壁判定で、壊れたら通れる */,ZMX=new T.Matrix4().makeScale(0,0,0),dO=new T.Object3D();
 /* 壊れるマスの素材(崩壊演出と音の種類)。テーマで同じ文字でも素材が違う(W=砂漠の岩/お菓子のクッキー) */
-const WBST=t=>t=='R'?'rock':t=='C'||t=='B'?'crate':t=='K'?'crystal':t=='W'?(THC?'cookie':'desert'):t=='L'?'candy':t=='M'?'mallow':t=='Y'?'cherry':t=='c'?'cactus':t=='I'?'ice':t=='G'?'gift':t=='b'?'leaf':'plastic';
-const WBSND={rock:'crack',desert:'crack',crate:'brkWood',crystal:'brkCrystal',cookie:'brkCookie',candy:'brkCandy',mallow:'brkSoft',cherry:'brkSoft',cactus:'brkSoft',plastic:'brkPlastic',ice:'brkIce',gift:'brkGift',leaf:'brkLeaf'};
+const WBST=t=>t=='R'?'rock':t=='C'||t=='B'?'crate':t=='K'?'crystal':t=='W'?(THC?'cookie':'desert'):t=='L'?'candy':t=='M'?'mallow':t=='Y'?'cherry':t=='c'?'cactus':t=='I'?'ice':t=='G'?'gift':t=='O'?'moon':t=='J'?'starstone':t=='b'?'leaf':'plastic';
+const WBSND={rock:'crack',desert:'crack',crate:'brkWood',crystal:'brkCrystal',cookie:'brkCookie',candy:'brkCandy',mallow:'brkSoft',cherry:'brkSoft',cactus:'brkSoft',plastic:'brkPlastic',ice:'brkIce',gift:'brkGift',leaf:'brkLeaf',moon:'crack',starstone:'brkCrystal'};
 /* 素材別の崩壊音。brkT/bushT の中で鳴らすので、自分の攻撃でも他の端末からの知らせ(brkT経由)でも同じ音が1回だけ鳴る。
    まとめて壊れた時は短時間に重ねない(同じ素材110ms・違う素材55msまで間引く) */
 let wbSndT=0,wbSndN='';function wbSnd(st,x,z){const n=WBSND[st]||'crack',now=performance.now();if(now-wbSndT<(n===wbSndN?110:55))return;wbSndT=now;wbSndN=n;try{snd(n,x,z,.95)}catch(e){}}
@@ -4346,7 +4579,7 @@ let AC,NB;
 function mkAC(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){}}
 function au(){mkAC();if(AC&&AC.state=='suspended'){const p=AC.resume();p&&p.catch&&p.catch(()=>{})}}
 /* ---------- mp3 再生 (index.html と同じフォルダに置く) ---------- */
-const mpN=['dashs','swords','menu','ma','intro','go','death','ame','panic','heal','emes','ur','cli','clib','baio','win','make','sweets','killm','killt','royal','mahi1','mahi2','shiri1','shiri2','shiri3','tara1','tara2','tara3','gi1','gi2','gi3','ju1','ju2','zel1','zel2','sy1','sy2','Xmas'],mpBuf={},mpEl={};let bgmN=null,bgmV=1,bgmH=null,bgmOf=null;
+const mpN=['dashs','swords','menu','ma','intro','go','death','ame','panic','heal','emes','ur','cli','clib','baio','win','make','sweets','killm','killt','royal','mahi1','mahi2','shiri1','shiri2','shiri3','tara1','tara2','tara3','gi1','gi2','gi3','ju1','ju2','zel1','zel2','sy1','sy2','Xmas','space'],mpBuf={},mpEl={};let bgmN=null,bgmV=1,bgmH=null,bgmOf=null;
 function mpLoad(){mkAC();mpN.forEach(n=>{
  const fb=()=>{const a=new Audio(n+'.mp3');a.preload='auto';a.onerror=()=>{a.bad=1};mpEl[n]=a;bgmTry()};
  if(!AC||!window.fetch){fb();return}
@@ -4359,7 +4592,7 @@ function sfx(n,v,loop,off){v=v==null?1:v;if(v<=.02)return null;
  const a=mpEl[n];if(a&&!a.bad){const c=loop?a:a.cloneNode();c.loop=!!loop;c.volume=Math.min(1,v);if(loop)try{c.currentTime=off>0&&c.duration?off%c.duration:0}catch(e){}const p=c.play();p&&p.catch&&p.catch(()=>{});return{stop(){c.pause()}}}
  return null}
 /* バトル中のBGM：クリスマステーマのマップ=Xmas.mp3(無ければ ame.mp3) / お菓子テーマのマップ=sweets.mp3(無ければ ame.mp3) / それ以外=ame.mp3。エメラルドハントのカウントダウン中(panic)は、テーマに関係なくそのまま */
-const btlBgm=()=>THX&&mpHas('Xmas')?'Xmas':THC&&mpHas('sweets')?'sweets':'ame';
+const btlBgm=()=>THS&&mpHas('space')?'space':THX&&mpHas('Xmas')?'Xmas':THC&&mpHas('sweets')?'sweets':'ame';
 function bgm(n,v,off){if(n==bgmN&&bgmH)return;if(bgmH){bgmH.stop(.15);bgmH=null}bgmN=n;bgmV=v==null?1:v;bgmOf=off>0?{o:off,t:performance.now()}:null;bgmTry();
  try{if(window.top!==window)parent.postMessage({gf:'bgm',n:n},'*')}catch(e){}}   /* いま何のBGMかを外枠に知らせる(マップ切替で曲を頭から鳴らし直さないため) */
 function bgmTry(){if(bgmN&&!bgmH){const o=bgmOf?bgmOf.o+(performance.now()-bgmOf.t)/1000:0;bgmH=sfx(bgmN,bgmV,1,o);if(bgmH)bgmOf=null}}
@@ -4820,7 +5053,7 @@ const wxSpd=u=>{if(!WX.on||!u.c||u.c.id!==43)return 1;const a=u.c.a;
  return WX.cur==='sunny'?1+(a.wsp||.12):WX.cur==='clear'?1+(a.wcp||.2):WX.cur==='rain'?1+(a.wrp==null?-.06:a.wrp):1};
 
 const SPK=1.15,   /* 移動速度：キャラの sp は「マス/秒」(キャラ詳細・バランスツールと同じ数字)。ゲーム内の速さにするときだけ SPK 倍する */
- spd=u=>(u.rye?.55:1)*(u.stg>=1&&u.c.stg?u.c.stg.sp:u.c.sp)*SPK*(u.tf?u.c.tf.spd:1)*(u.sl>0?.55:1)*(u.spn>0&&u.c.a.sb?1+u.c.a.sb:1)*(u.bf&&u.bf.k=='blaze'?1.55:1)*(u.c.id===10&&ZN.some(q=>q.k=='ants'&&q.o.team===u.team&&Math.hypot(q.x-u.x,q.z-u.z)<q.r)?1.25:1)*(u.c.bs&&inBush(u.x,u.z)?u.c.bs:1)*(u.windT>0?1+(u.windS||.3):1)*wxSpd(u)*(u.c.a.skv||1);   /* 村野さやか: 滑走の最高速度は少し速い */   /* ツムジの風 / ハレ女は天気で速度が変わる */
+ spd=u=>(u.rye?.55:1)*(u.stg>=1&&u.c.stg?u.c.stg.sp:u.c.sp)*SPK*(u.tf?u.c.tf.spd:1)*(u.sl>0?.55:1)*(u.spn>0&&u.c.a.sb?1+u.c.a.sb:1)*(u.bf&&u.bf.k=='blaze'?1.55:1)*(u.c.id===10&&ZN.some(q=>q.k=='ants'&&q.o.team===u.team&&Math.hypot(q.x-u.x,q.z-u.z)<q.r)?1.25:1)*(u.c.bs&&inBush(u.x,u.z)?u.c.bs:1)*(u.windT>0?1+(u.windS||.3):1)*(u.phaseT>0?1.3:1)*wxSpd(u)*(u.c.a.skv||1);   /* 村野さやか: 滑走の最高速度は少し速い */   /* ツムジの風 / ハレ女は天気で速度が変わる */
 const useSup=(u,d)=>{const s=u.c.s;if(s.tf&&u.tf)return 0;if(s.rev)return U.some(a=>a.team==u.team&&a!=u&&(a.alive?a.hp<a.mx*.45&&Math.hypot(a.x-u.x,a.z-u.z)<s.r:1));return d<(s.air||s.rng)};
 function burn(e,o){if(e.isBox||e.rem||e.rsh>0)return;e.bn=2;e.bo=o}
 function fpt(x,z,a,d){let px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;for(let i=0;i<80&&d>0&&(hit(px,pz,.4)||px<.45||pz<.45||px>W-.45||pz>H-.45);i++){d=Math.max(0,d-.2);px=x+Math.cos(a)*d;pz=z+Math.sin(a)*d}return{x:Math.max(.45,Math.min(W-.45,px)),z:Math.max(.45,Math.min(H-.45,pz))}}   /* 壁の中・場外には置けない(端から最大射程を狙っても戻し切る。エイム表示も同じ fpt なので表示と一致) */
@@ -5185,7 +5418,7 @@ function meleeGo(u,ang,s){
   const dx=e.x-u.x,dz=e.z-u.z,d=Math.hypot(dx,dz),hr=e.c.hr!=null?e.c.hr:.4;
   if(d>s.rng+hr)continue;
   if(d>.5&&angDiff(Math.atan2(dz,dx),ang)>s.spr/2+.12)continue;
-  if(!e.isBox&&!losClear(u.x,u.z,e.x,e.z))continue;
+  if(!e.isBox&&!(u.phaseT>0&&hit(u.x,u.z,.34))&&!losClear(u.x,u.z,e.x,e.z))continue;   /* ミリオーネ：ウルトで壁の中にいる間は、壁の向こうの敵にも爪が当たる */
   dmg(e,s.d,u,0,1,u);snd('ghHit',e.x,e.z,.9)}
  u.rc=.15;return 1}
 /* ---- ドドン ---- */
@@ -7082,7 +7315,79 @@ function btn(el,sp){let id=null,o,on=0;
   if(on)atk(P0,dd>3?Math.atan2(dy,dx):aim.a,sp,s.xshot?chrAimD(s,aimR(dd,el)):s.splitA?splitStableD(P0,dd>3?Math.atan2(dy,dx):aim.a,s,aimR(dd,el)):(s.lob||s.bin||s.tent||s.piper||s.grav||s.leap||s.bh||s.storm||s.scrappy||s.gigi||s.stake||s.fnx||s.portal||s.selfLaunch||s.cresSup||s.skSup)?lobD(s,aimR(dd,el)):null);else autoShot(P0,sp)};
  el.onpointercancel=()=>{id=null;aim.on=0;HOLD.on=0}}
 btn($('#atk'),0);btn($('#sup'),1);shUiInit();
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();kb[k]=1;if(state=='play'&&P0.alive){if(k=='j'||k==' ')autoShot(P0,0);if(k=='k')autoShot(P0,1)}});addEventListener('keyup',e=>kb[e.key.toLowerCase()]=0);
+/* ---------- PC操作（キーボード＋マウス） ----------
+   移動 WASD/矢印（従来通り）／マウスでエイム（着弾距離もマウス位置で調整）
+   左クリック=通常攻撃（押しっぱなしで連射、長押し系は押している間発射）
+   右クリック（離して発射）/Space/Shift=必殺技（マウス方向）
+   J/マウス中ボタン=通常攻撃オートエイム、K=必殺技オートエイム
+   E=影をマウス地点へ、Q=影を呼び戻す（影が出ているキャラのみ）
+   Esc=戻る/閉じる、Enter=ホームでプレイ、F=全画面切替
+   攻撃は従来の atk() を通るので、マルチの同期（発射位置・方向・着弾距離）もそのまま効く */
+const PC={x:0,y:0,mouse:0,left:0,right:0,btn:0,touch:0,t0:0,gx:0,gz:0};
+function pcGround(){ /* マウス位置→地面(y=0)のワールド座標 */
+ const v=new T.Vector3(PC.x/AW*2-1,-(PC.y/AH)*2+1,.5).unproject(cam),d=v.sub(cam.position);
+ if(Math.abs(d.y)<1e-6)return null;const t=-cam.position.y/d.y;if(t<0)return null;
+ return{x:cam.position.x+d.x*t,z:cam.position.z+d.z*t}}
+function pcAimUpd(){
+ if(!PC.mouse||PC.touch||PC.btn||jp!=null||state!='play'||!P0||!P0.alive){if(PC.mouse&&!PC.touch&&state=='play')aim.on=0;return}
+ const g=pcGround();if(!g)return;PC.gx=g.x;PC.gz=g.z;
+ const dx=g.x-P0.x,dz=g.z-P0.z,D=Math.hypot(dx,dz),sp=PC.right?1:0,s=sp?P0.c.s:atkSpec(P0),rng=s.rng||8;
+ aim.on=1;aim.sp=sp;if(D>.15)aim.a=Math.atan2(dz,dx);
+ /* 着弾距離→引き量0〜1（表示・発射の両方で同じ換算を使う） */
+ aim.d=!sp&&s.xshot?Math.max(0,Math.min(1,(D-2.4)/Math.max(.1,rng-2.4)))
+  :s.splitA?Math.max(0,Math.min(1,(D-s.smin)/Math.max(.1,(rng-s.fr)-s.smin)))
+  :Math.max(0,Math.min(1,(D-1)/Math.max(1,rng-1)))}
+function pcFire(sp){
+ if(state!='play'||!P0||!P0.alive)return;pcAimUpd();if(!aim.on){autoShot(P0,sp);return}
+ const s=sp?P0.c.s:P0.c.a;
+ atk(P0,aim.a,sp,s.xshot?chrAimD(s,aim.d):s.splitA?splitStableD(P0,aim.a,s,aim.d)
+  :(s.lob||s.bin||s.tent||s.piper||s.grav||s.leap||s.bh||s.storm||s.scrappy||s.gigi||s.stake||s.fnx||s.portal||s.selfLaunch||s.cresSup||s.skSup)?lobD(s,aim.d):null)}
+function pcUpd(){ /* ループから毎フレーム: カメラ/自キャラが動いてもエイムがマウス位置に追従し、左押しっぱなしで連射する */
+ if(!PC.mouse||PC.touch)return;pcAimUpd();
+ if(PC.left&&state=='play'&&P0&&P0.alive&&!P0.c.a.en)pcFire(0)}
+const pcUiTarget=e=>e.target&&e.target.closest&&e.target.closest('#atk,#sup,#shc,button,input,select,textarea,#st,#mp,#dp,#pn');
+addEventListener('mousemove',e=>{const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0});
+addEventListener('mousedown',e=>{
+ if(e.pointerType&&e.pointerType!=='mouse')return;
+ const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0;
+ if(state!='play'||pcUiTarget(e))return;
+ if(e.button===0){PC.left=1;PC.t0=performance.now();
+  if(P0&&P0.alive&&P0.c.a.en){HOLD.on=1;HOLD.t0=PC.t0}else pcFire(0)}
+ else if(e.button===2){PC.right=1;pcAimUpd()}
+ else if(e.button===1){e.preventDefault();if(P0&&P0.alive)autoShot(P0,0)}});
+addEventListener('mouseup',e=>{
+ if(e.button===0){const was=PC.left;PC.left=0;
+  if(was&&HOLD.on){HOLD.on=0;if(performance.now()-PC.t0<260&&state=='play'&&P0&&P0.alive)autoShot(P0,0)}}
+ else if(e.button===2){const was=PC.right;PC.right=0;if(was&&state=='play')pcFire(1)}});
+addEventListener('contextmenu',e=>{if(state=='play')e.preventDefault()});
+addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'){PC.touch=1;PC.left=PC.right=0;if(HOLD.on)HOLD.on=0}
+ if(e.target&&e.target.closest&&e.target.closest('#atk,#sup,#shc'))PC.btn=1});
+addEventListener('pointerup',()=>{PC.btn=0});addEventListener('pointercancel',()=>{PC.btn=0;PC.left=PC.right=0});
+addEventListener('blur',()=>{PC.left=PC.right=0;HOLD.on=0;for(const k in kb)kb[k]=0});
+function pcEsc(){
+ const vis=id=>{const el=$(id);return el&&!el.hidden};
+ if(vis('#st')){$('#stx').click();return}
+ if(vis('#mp')){$('#mp').hidden=true;return}
+ if(vis('#dp')){$('#dx').click();return}
+ if(vis('#pn')){$('#pnx').click();return}
+ for(const id of['#clb','#dtb','#msb','#pfb','#mrb']){const el=$(id);if(el&&el.offsetParent!==null){el.click();return}}}
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();kb[k]=1;
+ const typing=e.target&&(e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA');
+ if(typing)return;
+ if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+ if(e.repeat)return;
+ if(k=='escape'){pcEsc();return}
+ if(k=='f'&&IS_PC){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(x){}return}
+ if(k=='enter'&&state=='home'&&$('#st').hidden){const hp=$('#hp');if(hp)hp.click();return}
+ if(state!='play'||!P0||!P0.alive)return;
+ if(k=='j')autoShot(P0,0);
+ else if(k=='k')autoShot(P0,1);
+ else if(k==' '||k=='shift'){if(PC.mouse&&!PC.touch)pcFire(1);else autoShot(P0,1)}
+ else if((k=='e'||k=='q')&&P0.c.s.shsum&&shList(P0).length){
+  if(k=='q')shGo(P0,null);else{pcAimUpd();const t=leapEnd(P0,aim.a,Math.max(1,Math.min(12,Math.hypot(PC.gx-P0.x,PC.gz-P0.z))));shGo(P0,t.x,t.z)}}});
+addEventListener('keyup',e=>kb[e.key.toLowerCase()]=0);
 
 /* ---------- ループ ---------- */
 let last=performance.now(),loopT=0;const cameraTarget=new T.Vector3();
@@ -7107,7 +7412,7 @@ function loop(n){
  if(state=='list'||state=='room'||state=='maps'||state=='profile')return;
  if(state=='select'||state=='home'){hT+=dt*.8;pv.rotation.y=Math.sin(hT)*.4;if(pv.rig)GO.tick(pv.rig,null,dt);FXR(ps,pc);DIAG.frame(ps);return}
  if(state=='end'){RS.t+=dt;if(RS.ph==0&&RS.t>=1)resShow();if(RS.ph==1){resStep(dt);return}}
- if(state=='intro')introStep(dt);if(state=='play'){const _t=performance.now();step(dt);bushUpd(dt);if(WARP.on)try{WARP.upd(dt)}catch(e){console.error(e)}PERF.s+=(performance.now()-_t-PERF.s)*.08}if(MPG.on){try{MPG.tick(dt)}catch(e){console.error(e)}}stageFx(dt);
+ if(state=='intro')introStep(dt);if(state=='play'){pcUpd();const _t=performance.now();step(dt);bushUpd(dt);if(WARP.on)try{WARP.upd(dt)}catch(e){console.error(e)}PERF.s+=(performance.now()-_t-PERF.s)*.08}if(MPG.on){try{MPG.tick(dt)}catch(e){console.error(e)}}stageFx(dt);
  const p=P0,sp=SD?SDM.spec():null,cp=sp||(KO&&!p.alive?(U.find(u=>u.team==p.team&&u.alive)||p):p);shake=Math.max(0,shake-dt);
  /* ノックアウト：注視点(cx,cz)は自キャラに追従するが、マップ端で止まる(本家と同じ)。横幅が足りる画面ではx固定 */
  const it=state=='intro',kh=KCAM.d*Math.sin(KCAM.pt),kz=KCAM.d*Math.cos(KCAM.pt),

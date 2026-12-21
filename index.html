@@ -138,7 +138,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
 
  /* ===== ゲームモード（旧 game.html） ===== */
  if(!GF.wrap){
-  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','duel','hot1','hot2','banner','banner2','banner3','banner4','banner5'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
+  (function(){var h=document.documentElement;['ui1','ui2','ui3','ui4','ui5','ui6','setting','nocki','gouda','sen','solo','duel','hot1','hot2','banner','banner2','banner3','banner4','banner5','banner6'].forEach(function(k){var i=new Image();i.onload=function(){h.classList.add('has-'+k)};i.src=k+'.png'})})();
   var tpl=document.getElementById('game-markup'),html=tpl.textContent;tpl.parentNode.removeChild(tpl);
   /* 裏で先読みされるフレーム(bg=1)は動画を自動再生・事前読み込みしない(複数マップ分の動画デコードで重くなるのを防ぐ)。手前に出た時に script.js が再生する */
   if(/[?&]bg=1/.test(Q))html=html.replace(' autoplay','').replace('preload="auto"','preload="none"');
@@ -250,6 +250,7 @@ html.wrap #cv{position:fixed;inset:0;z-index:5;display:none;align-items:center;j
   try{localStorage.setItem('gemrush_map',m)}catch(e){}}
  function lock(){try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}}
  function fs(){
+  if(window.matchMedia&&matchMedia('(pointer:fine) and (hover:hover)').matches)return; /* PCではクリックで勝手に全画面にしない(Fキーで切替) */
   if(document.fullscreenElement||++fn>4)return;
   try{var p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
    if(p&&p.then)p.then(lock,lock);else lock()}catch(e){}}

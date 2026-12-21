@@ -46,6 +46,16 @@
       list.appendChild(row);
       ref[r.k] = { btns, hint };
     });
+    // PC操作の説明（PC表示の時だけCSSで表示。スマホでは出ない）
+    const help = document.createElement('div');
+    help.className = 'str pchelp';
+    help.innerHTML = '<b class="tx">PC操作</b><small class="tx">'
+      + '移動：WASD／矢印キー　エイム：マウス（着弾距離もマウス位置で調整）<br>'
+      + '通常攻撃：左クリック（押しっぱなしで連射）　必殺技：右クリック（離して発射）／Space／Shift<br>'
+      + 'オートエイム：J（通常）／K（必殺）／マウス中ボタン（通常）<br>'
+      + '影の操作：E＝マウス地点へ　Q＝呼び戻す　その他：Esc＝戻る　Enter＝プレイ　F＝全画面切替'
+      + '</small>';
+    list.appendChild(help);
     tap($('#stx'), () => { sfx('cli', .9); close(); });
     tap($('#sto'), () => { sfx('cli', .9); reload(); });
   }

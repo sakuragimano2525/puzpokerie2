@@ -356,7 +356,7 @@ function shootAt(u,S,T){
  if(a.en){if(u.ammo<.15)return}else if(u.ammo<1)return;
  const d=hyp(e.x-u.x,e.z-u.z);
  if(d>R*.97||!vis(e,u))return;                               /* 射程外／ブッシュに入られた */
- if(L.los&&!(a.lob||a.tent)&&!los(u.x,u.z,e.x,e.z))return;             /* 壁に遮られている */
+ if(L.los&&!(a.lob||a.tent)&&!(u.phaseT>0&&hit(u.x,u.z,.34))&&!los(u.x,u.z,e.x,e.z))return;             /* 壁に遮られている */
  if(L.cover&&!a.en&&u.ammo*3/(a.am||3)<2&&d>R*.8&&!T.empty&&e.hp>killDmg(u))return;   /* 弾を節約 */
  if(rnd()<L.hesitate){S.fc=.1+rnd()*.25;return}
  const p=aimPoint(u,S,T,d),ang=atan2(p.z-u.z,p.x-u.x)+gauss()*L.aimSd*(.7+d/15);

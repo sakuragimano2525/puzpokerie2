@@ -375,7 +375,9 @@ function wallBreak(x,z,style,col){
    plastic:{sh:[col||0xff6fae,0xffffff,shd(col||0xff6fae,.5)],du:0xd8d4f0,gr:14,sz:.95,gloss:1},
    ice:{sh:[0x9fe4ff,0xffffff,0x1f7ab8],du:0xeaf6ff,gr:13,sz:.95,add:1,snow:1},
    gift:{sh:[0xe0213f,0xf6c63a,0x8a1026],du:0xffe8ee,gr:13,sz:.9,confetti:1},
-   leaf:{sh:[col||0x3ccf5a,0xd8ffd8,shd(col||0x3ccf5a,.5)],du:shd(col||0x3ccf5a,.75),gr:6.5,sz:1,leaf:1}
+   leaf:{sh:[col||0x3ccf5a,0xd8ffd8,shd(col||0x3ccf5a,.5)],du:shd(col||0x3ccf5a,.75),gr:6.5,sz:1,leaf:1},
+   moon:{sh:[0xb9bce6,0xf3f4ff,0x6a6fa0],du:0xdfe3ff,gr:14,sz:1},   /* 宇宙：ムーンストーン(月の岩) */
+   starstone:{sh:[0x7fd9ff,0xffffff,0x6a4ad8],du:0xc8d8ff,gr:12,sz:.95,add:1}   /* 宇宙：スターストーン(光る星の水晶) */
   }[style]||{sh:[col||0xcccccc,0xffffff,0x666666],du:0xcccccc,gr:14,sz:1};
   /* 破片: マスの体積の中から四方へ飛んで、回転しながら落ちる */
   for(let i=0,n=N(P.soft?7:16);i<n;i++){const a=rnd()*TAU,s=R(.8,3.4),c=P.sh[i%3];

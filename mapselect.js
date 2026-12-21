@@ -40,8 +40,8 @@
       maps: [] }   /* デュエルのマップは maps.js の mode:"du" のマップが自動で並ぶ */
   ];
   /* マップメーカーで作った maps.js のマップを、モードごとのカード一覧に足す */
-  /* マップのテーマ(見た目)：maps.js の "theme"('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子 / 'toy'=おもちゃ / 'xmas'=クリスマス)。無ければモードのもとのテーマ。ルール(mode)とは別々に選べる */
-  const themeOf = m => (m.theme === 'cave' && m.mode === 'sd') ? 'desert' : (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy' || m.theme === 'toy' || m.theme === 'xmas') ? m.theme : (m.mode === 'ko' || m.mode === 'sd' || m.mode === 'du') ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
+  /* マップのテーマ(見た目)：maps.js の "theme"('cave'=洞窟 / 'desert'=砂漠 / 'candy'=お菓子 / 'toy'=おもちゃ / 'xmas'=クリスマス / 'space'=宇宙)。無ければモードのもとのテーマ。ルール(mode)とは別々に選べる */
+  const themeOf = m => (m.theme === 'cave' && m.mode === 'sd') ? 'desert' : (m.theme === 'cave' || m.theme === 'desert' || m.theme === 'candy' || m.theme === 'toy' || m.theme === 'xmas' || m.theme === 'space') ? m.theme : (m.mode === 'ko' || m.mode === 'sd' || m.mode === 'du') ? 'desert' : m.mode === 'hs' ? 'candy' : 'cave';
   /* バナーはモードではなく「マップのテーマ」で決める(洞窟=banner.png / 荒野=banner2.png / お菓子=banner3.png / おもちゃ=banner4.png)。
      最初から入っているマップも、maps.js の theme に合わせて変わる(例：エメラルドハントでもテーマがお菓子なら banner3.png) */
   MODES.forEach(md => md.maps.forEach(mp => { const m = (window.MAPS || []).find(x => x.id === mp.id); if (m) mp.bg = themeOf(m); }));
@@ -182,15 +182,18 @@
     ko: { bg: '#f4a775', F: '#c98a4b', W: '#d0613f', '~': '#2fa3f0', b: '#f1a31a', C: '#e0963a', B: '#8f5a2c', c: '#3fa860', S: '#4f86d8', X: '#ff8a1c', Z: '#ffd23f' },
     hs: { bg: '#3f8791', W: '#f7a31f', S: '#4f86d8', b: '#e0307f', L: '#2f8cff', M: '#ff9fc8', P: '#e0307f', Y: '#e0123a', X: '#ff8a1c', Z: '#ffd23f' },
     toy: { bg: '#4a4c9f', A: '#d4147a', E: '#1a95e0', D: '#2f86e0', N: '#d9264f', H: '#e88bb4', b: '#1fbf2a', X: '#ff8a1c', Z: '#ffd23f' },
-    xmas: { bg: '#3b4685', I: '#2fb4f0', G: '#e0293a', T: '#d9d0fa', b: '#a9c4f2', A: '#ff4a5a', B: '#3a8cff', C: '#3ddc6a', D: '#ffd23f', E: '#b36bff', X: '#ff8a1c', Z: '#ffd23f' }
+    xmas: { bg: '#3b4685', I: '#2fb4f0', G: '#e0293a', T: '#d9d0fa', b: '#a9c4f2', A: '#ff4a5a', B: '#3a8cff', C: '#3ddc6a', D: '#ffd23f', E: '#b36bff', X: '#ff8a1c', Z: '#ffd23f' },
+    space: { bg: '#1d1a62', O: '#c9ccf0', J: '#7fd9ff', Q: '#d7b4ff', b: '#5a48d0', X: '#ff8a1c', Z: '#ffd23f' }
   };
   const NAMES = { '#': 'がけ', R: '岩', K: 'クリスタル', C: '木箱', B: 'たる', W: '壁', F: '柵', '~': '水', b: 'ブッシュ', c: 'サボテン', S: '金庫', L: 'ロリポップ', M: 'マシュマロ', P: 'ロープ', Y: 'さくらんぼ', X: 'パワーボックス', Z: 'ゾーン',
     A: 'ピンクのブロック', E: '水色のブロック', D: 'サイコロ', N: 'ポーン', H: 'ナイト',
-    I: 'アイスブロック', G: 'プレゼント', T: 'Xブロック' };
+    I: 'アイスブロック', G: 'プレゼント', T: 'Xブロック',
+    O: 'ムーンストーン', J: 'スターストーン', Q: 'ミニ惑星' };
+  const NAMES_SP = { b: 'ブッシュ(星の草)' };   /* 宇宙 */
   const NAMES_XM = { A: 'ワープ装置(赤)', B: 'ワープ装置(青)', C: 'ワープ装置(緑)', D: 'ワープ装置(黄)', E: 'ワープ装置(紫)', b: 'ブッシュ(雪)' };   /* クリスマス：A〜Eはワープ装置 */
   const NAMES_HS = { W: 'クッキーの壁', L: 'ロリポップ', M: 'マシュマロ', P: 'キャンディロープ', Y: 'さくらんぼ', S: '金庫', b: 'ブッシュ' };
-  const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 }, toy: { b: 31.5, t: 1.5 }, xmas: { b: 31.5, t: 1.5 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
-  const PK = { cave: 'gem', desert: 'ko', candy: 'hs', toy: 'toy', xmas: 'xmas' };   /* テーマ → パレット・出撃位置のキー */
+  const SPAWN = { gem: { b: 30.5, t: 2.5 }, ko: { b: 33.5, t: 1.5 }, hs: { b: 32.25, t: 0.75 }, toy: { b: 31.5, t: 1.5 }, xmas: { b: 31.5, t: 1.5 }, space: { b: 31.5, t: 1.5 } };   /* キー: gem=洞窟 / ko=砂漠 / hs=お菓子 のテーマ */
+  const PK = { cave: 'gem', desert: 'ko', candy: 'hs', toy: 'toy', xmas: 'xmas', space: 'space' };   /* テーマ → パレット・出撃位置のキー */
   const SPX = [8.5, 10.5, 12.5];
   const SPP = {};
   Object.keys(SPAWN).forEach(k => { SPP[k] = { b: SPX.map(x => [x, SPAWN[k].b]), t: SPX.map(x => [x, SPAWN[k].t]) }; });
@@ -222,6 +225,12 @@
         if (t === 'G') { rr(px + 1, py + 1, T - 2, T - 2, 2); x.fill(); x.fillStyle = '#f6c63a'; x.fillRect(px + T * .42, py + 1, T * .16, T - 2); x.fillRect(px + 1, py + T * .42, T - 2, T * .16); continue; }
         if (t === 'T') { rr(px + .5, py + .5, T - 1, T - 1, 3); x.fill(); x.strokeStyle = '#8f80d6'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px + T * .28, py + T * .28); x.lineTo(px + T * .72, py + T * .72); x.moveTo(px + T * .72, py + T * .28); x.lineTo(px + T * .28, py + T * .72); x.stroke(); continue; }
       }
+      /* 宇宙：Oはムーンストーン(月の岩)、Jはスターストーン(水晶)、Qはミニ惑星(輪っか付き) */
+      if (pal === PAL.space) {
+        if (t === 'O') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .44, 0, 7); x.fill(); x.fillStyle = 'rgba(90,94,150,.55)'; [[.36, .38, .12], [.64, .6, .09]].forEach(([a, b, r]) => { x.beginPath(); x.arc(px + T * a, py + T * b, T * r, 0, 7); x.fill(); }); continue; }
+        if (t === 'J') { x.beginPath(); x.moveTo(px + T / 2, py + 1); x.lineTo(px + T - 2, py + T * .5); x.lineTo(px + T / 2, py + T - 1); x.lineTo(px + 2, py + T * .5); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(px + T / 2, py + 2); x.lineTo(px + T * .62, py + T * .5); x.lineTo(px + T / 2, py + T * .5); x.closePath(); x.fill(); continue; }
+        if (t === 'Q') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .3, 0, 7); x.fill(); x.strokeStyle = '#f2d78a'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(px + T / 2, py + T / 2, T * .47, T * .15, -.4, 0, 7); x.stroke(); continue; }
+      }
       if (t === 'X') { rr(px, py, T, T, 2); x.fill(); x.strokeStyle = '#6a2a08'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(px + T * .58, py + T * .14); x.lineTo(px + T * .3, py + T * .56); x.lineTo(px + T * .5, py + T * .56); x.lineTo(px + T * .42, py + T * .88); x.lineTo(px + T * .72, py + T * .44); x.lineTo(px + T * .52, py + T * .44); x.closePath(); x.fill(); continue; }
       if (t === 'S') { rr(px - 2, py - 2, T + 4, T + 4, 4); x.fill(); x.strokeStyle = '#1b2a5a'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .24, 0, 7); x.fill(); continue; }
       if (t === 'L' || t === 'M' || t === 'Y') { x.beginPath(); x.arc(px + T / 2, py + T / 2, T * .38, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.arc(px + T * .38, py + T * .36, T * .1, 0, 7); x.fill(); continue; }
@@ -230,7 +239,7 @@
       if (t === '~') { rr(px + 1, py + 1, T - 2, T - 2, 4); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(px + 4, py + 5, T * .45, 2); continue; }
       if (t === 'b') {
         rr(px + 1, py + 1, T - 2, T - 2, 5); x.fill();
-        x.fillStyle = pal === PAL.hs ? '#ff9ec7' : pal === PAL.ko ? '#ffd445' : pal === PAL.toy ? '#b6ff9a' : pal === PAL.xmas ? '#ffffff' : '#7cf0d0';
+        x.fillStyle = pal === PAL.hs ? '#ff9ec7' : pal === PAL.ko ? '#ffd445' : pal === PAL.toy ? '#b6ff9a' : pal === PAL.xmas ? '#ffffff' : pal === PAL.space ? '#a8fff0' : '#7cf0d0';
         [[.3, .35], [.68, .4], [.48, .7]].forEach(([a, b]) => { x.beginPath(); x.arc(px + T * a, py + T * b, T * .16, 0, 7); x.fill(); });
         continue;
       }
@@ -280,7 +289,7 @@
     rows.forEach(r => { for (const t of r) seen[t] = 1; });
     const L = $('#mpl'); L.innerHTML = '';
     const add = (c, n) => { const s = document.createElement('span'); s.innerHTML = `<i style="background:${c}"></i>${n}`; L.appendChild(s); };
-    Object.keys(NAMES).forEach(t => { if (seen[t] && PAL[key][t]) add(PAL[key][t], (e.map.bg === 'candy' && NAMES_HS[t]) || (e.map.bg === 'xmas' && NAMES_XM[t]) || NAMES[t]); });
+    Object.keys(NAMES).forEach(t => { if (seen[t] && PAL[key][t]) add(PAL[key][t], (e.map.bg === 'candy' && NAMES_HS[t]) || (e.map.bg === 'xmas' && NAMES_XM[t]) || (e.map.bg === 'space' && NAMES_SP[t]) || NAMES[t]); });
     if (e.mode.id === 'gem') add('#ff5ce6', 'ジェムが出る場所');
     if (e.mode.id === 'sd') add('#37e05a', '出撃位置');
     else { add('#37a3ff', '自分のチームの出撃位置'); add('#ff4a4a', '相手の出撃位置'); }
