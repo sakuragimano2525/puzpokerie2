@@ -7380,7 +7380,8 @@ function resStep(dt){
 /* ---------- 「終了」→ ホーム（ページを再読み込みせずに世界を元に戻す） ---------- */
 let W0=null;
 function snapWorld(){   /* 最初のバトル開始前に、壊れる壁・ブッシュの初期状態を保存 */
- W0={g:g.map(r=>r.slice()),dm:Object.assign({},DM),ms:[],bm:BM.snap(),bs:BS.instanceMatrix.array.slice()};
+ W0={g:g.map(r=>r.slice()),dm:Object.assign({},DM),ms:[],bm:BM.snap(),bs:BS.instanceMatrix.array.slice(),tr:[]};
+  for(const k in DM){const o=DM[k].obj;if(o)W0.tr.push({o,p:o.position.clone(),r:o.rotation.clone(),s:o.scale.clone()})}
  for(const k in DM)(DM[k].ins||[]).forEach(([m])=>{if(!W0.ms.some(e=>e.m===m))W0.ms.push({m,a:m.instanceMatrix.array.slice()})})}
 function clearField(){
  B.forEach(b=>{gs.remove(b.m);if(b.mk)gs.remove(b.mk)});B=[];
@@ -7395,7 +7396,7 @@ function clearField(){
   W0.g.forEach((r,i)=>{g[i]=r.slice()});
   for(const k in DM)delete DM[k];Object.assign(DM,W0.dm);
   W0.ms.forEach(e=>{e.m.instanceMatrix.array.set(e.a);e.m.instanceMatrix.needsUpdate=true});
-  for(const k in DM){const o=DM[k].obj;if(o){o.scale.setScalar(1);if(!o.parent)gs.add(o)}}
+  W0.tr.forEach(({o,p,r,s})=>{o.position.copy(p);o.rotation.copy(r);o.scale.copy(s);if(!o.parent)gs.add(o)});   /* 壊れる演出の傾き・沈み込みも元に戻す */
   BM.restore(W0.bm);BS.instanceMatrix.array.set(W0.bs);BS.instanceMatrix.needsUpdate=true;bush.forEach(b=>{b.f=0;b.dead=0})}
  bp.material.opacity=0;bp.visible=false;}
 function resetWorld(){
@@ -7475,9 +7476,12 @@ function pcUpd(){ /* ループから毎フレーム: カメラ/自キャラが�
  if(!PC.mouse||PC.touch)return;pcAimUpd();
  if(PC.left&&state=='play'&&P0&&P0.alive&&!P0.c.a.en)pcFire(0)}
 const pcUiTarget=e=>e.target&&e.target.closest&&e.target.closest('#shc,button,input,select,textarea,#st,#mp,#dp,#pn');
-addEventListener('mousemove',e=>{const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0});
+/* タップ直後にブラウザが出す疑似マウスイベントを無視(開始時に右下へエイムが出るバグの対策) */
+let lastTouch=-1e9;['pointerdown','pointerup','pointercancel'].forEach(t=>addEventListener(t,e=>{if(e.pointerType!=='mouse'){lastTouch=performance.now();PC.touch=1}},true));
+const emuMouse=()=>performance.now()-lastTouch<1000;
+addEventListener('mousemove',e=>{if(emuMouse())return;const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0});
 addEventListener('mousedown',e=>{
- if(e.pointerType&&e.pointerType!=='mouse')return;
+ if(emuMouse())return;
  const q=gp(e);PC.x=q.x;PC.y=q.y;PC.mouse=1;PC.touch=0;
  if(state!='play'||pcUiTarget(e))return;
  if(e.button===0){PC.left=1;PC.t0=performance.now();
