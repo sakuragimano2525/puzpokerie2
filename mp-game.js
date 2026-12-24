@@ -170,7 +170,7 @@
       (u.magT > 0 ? Math.min(1023, Math.round(u.magD || 0)) : 0) | (slotOf(u.magT > 0 ? u.magO : null) << 10),   // マグナ：ぶつかった時のダメージ・磁石の持ち主（弾の再生を取りこぼした端末でも起爆/衝突がそろう）
       Math.min(63, Math.round(Math.max(0, u.windT > 0 ? (u.windS || 0) : 0) * 100)) | (Math.min(15, Math.round(Math.max(0, u.orbWide || 0) * 10)) << 6) | (Math.min(127, Math.round(Math.max(0, u.tf ? u.tf.t : 0) * 10)) << 10),   // ツムジ：風の速さ倍率／エルカストル：刃が広がっている残り／セイリュウ：変身の残り
       Math.round(Math.max(0, Math.min(100, u.sup || 0))),   // 必殺技ゲージ（分身の2段階必殺技・表示が持ち主とそろうように）
-      (u.c && u.c.id === 43 && typeof WX !== 'undefined' && WX.on) ? (wxCode() | (Math.min(255, Math.round(WX.t * 10)) << 2)) : -1,   // ハレ女：戦場の天気コード+残り時間(全端末で天気をそろえる)
+      (u.c && (u.c.id === 43 || u.c.id === 47) && typeof WX !== 'undefined' && WX.on) ? (wxCode() | (Math.min(255, Math.round(WX.t * 10)) << 2)) : -1,   // ハレ女：戦場の天気コード+残り時間(全端末で天気をそろえる)
       ...(() => { const q = (u.c && u.c.id === 45 && typeof NOTER !== 'undefined') ? NOTER.find(q => q.o === u) : null;
         return q ? [Math.round(Math.max(0, q.t) * 10), Math.round(cX(q.x) * 100), Math.round(cZ(q.z) * 100), Math.round(cA(q.a || 0) * 100)] : [-1, 0, 0, 0]; })()];   // シオンレムゥ：音符リングの残り時間と位置と向き(縦リングの向きをそろえる)
     for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;     // NaN/undefined が混ざると送信が例外で止まり「切断」扱いになるので0へ直す

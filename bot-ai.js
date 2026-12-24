@@ -426,6 +426,8 @@ function tryHeal(u,S){
 
 /* ---------- ウルト ---------- */
 function ultKind(s){
+ if(s.fogSup)return'lob';
+ if(s.rainSup)return'lob';   /* シグレ: 敵の位置に雨雲を呼ぶ */
  if(s.det)return'det';
  if(s.rew)return'rewind';   /* クロノア：巻き戻し */
  if(s.hook&&s.slam)return'pull';
@@ -458,6 +460,7 @@ function cast(u,S,T,k){
  if(k==='sksup'&&D!=null)D=min(u.c.s.rng,D+1.4);   /* さやか: 敵の少し先に着地して巻き込みながら連れていく */
  if(k==='split'&&D!=null)D=max(u.c.s.smin,min(u.c.s.rng-u.c.s.fr,D-1.3));   /* フラクタ：敵の少し手前で分裂させて扇を当てる */
  if(k==='phase'||k==='wind'||k==='quake'||k==='mag')D=null;   /* セレーネ：敵の少し先までダッシュして刃の輪に捉える */
+ if(u.c.s.fogSup)D=1.5;   /* マイカグモリ: 自分が隠れる位置に雲を出す */
  atk(u,ang,1,D);S.upT=null;S.fc=.3;return true}
 function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);

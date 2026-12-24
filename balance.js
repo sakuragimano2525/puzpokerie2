@@ -21,7 +21,7 @@ window.BALANCE={
  /* サイクス */ 26:{hp:3900,rl:1.6,s:{tentAct:1,d:1000,cmb:500,cmw:1,cmx:2,ar:2.6,gap:0.3,wd:0.15,sw:0.42,ht:0.5,rt:0.25,cd:0,rng:8,na:1}},
  /* プラゴルーグ */ 27:{hp:3960,rl:1.6,a:{frog:1,lob:1,am:2,d:400,td:800,te:1500,v:11.67,rng:8,aoe:0.9,fr:1.3,tw:0.5,tw0:0.25,hold:4,rt:0.4,size:0.3},s:{stake:1,n:5,d:1300,xd:1800,rng:9,zv:15,er:2.2,bw:0.6,lim:9,air:9,zr:1}},
  /* カザリリュウ */ 28:{rl:1.6,ad:0.35,a:{ray:1,d:900,d1:1000,dm:2300,mt:2.2,w0:0.5,w1:1.8,v:13.33,rng:10,size:0.22,mk:0.9},s:{endg:1,na:1,d:900,d1:1000,dm:2000,rng:10,air:10,at:3,shd:0.3,mk:0.8,mt:3,sht:5}},
- /* リアミソラ */ 29:{sp:2.5,rl:1.6,sch:10,ad:0.4,a:{fnxA:1,na:1,n:3,spr:0.15,d:800,d2:350,v:15,rng:8,size:0.24,size2:0.15}},
+ /* リアミソラ */ 29:{hp:4200,sp:2.5,rl:1.6,sch:10,ad:0.4,a:{fnxA:1,na:1,n:3,spr:0.15,d:800,d2:350,v:15,rng:8,size:0.24,size2:0.15}},
  /* ラミゼル */ 30:{a:{xshot:1,n:2,d:560,v:16,rng:9,size:0.18},s:{rew:1,na:1,d:0,rng:9,air:9,t:9}},
  /* ガスルベルド */ 31:{sch:13,a:{sh:3,gap:0.12,d:360,v:14,rng:8.5,size:0.18,psn:1},s:{det:1,na:1,d:300,rng:12,air:9}},
  /* エクリア */ 32:{sch:6,ad:0.3,su:"ホーリーチェーン",a:{hook:1,d:960,v:15,rng:9,size:0.2,pierce:1},s:{hook:1,fan:1,one:1,d:400,v:14,rng:10,size:0.4,air:8,slam:500,pull:10,spr:1,front:2,n:10}},
@@ -37,5 +37,7 @@ window.BALANCE={
  /* エルドメキア */ 42:{n:"エルドメキア",role:"『全属性』",su:"はじけるせんこう",an:"エヴォルヴショット",a:{splitA:1,d:180,n:5,spr:0.95,v:14,rng:9,size:0.2,fr:3.4,fv:6,smin:2},s:{splitSup:1,splitA:1,d:200,spr:1.25,v:16,rng:11,size:0.3,fr:4,smin:1,air:9.5,n:9,fv:32}},
  /* マイカハレ */ 43:{n:"マイカハレ",role:"サンテラス",ad:0.45,su:"フルブルームバースト",a:{wx:1,d:760,v:16,rng:8.5,size:0.24,hr:0.34,wsd:900,wrd:1400,wcd:1000,wsp:0.1,wcp:0.2,wrp:-0.1,wsrng:9.5,wcrng:10.5,wsrl:1.25,wwt:11,wrrl:2,wct:7,wrrng:3,wcrl:1},s:{wxSup:1,d:2000,rng:12,size:0.8,hr:0.7,pierce:1,v:20,air:11.5},ds:"大きな日差しの光線を撃ち、天気を快晴に変える。"},
  /* アイシリア */ 44:{n:"アイシリア",role:"氷がね、こおりゃうまい！",hp:5000,sch:6,an:"アイスター",a:{saya:1,skate:1,d:700,v:15,rng:8,size:0.25,hr:0.32,skv:1.4,ska:2.2,skd:1.15,skb:0.5},s:{skSup:1,rng:8,spinD:130,d:560,kb:1.6,ah:2.3,spins:7,r:3,cr:3},da:"氷の上を滑るように移動して氷の星を撃つ。"},
- /* シオンレムゥ */ 45:{a:{ntA:1,d:680,v:15,rng:9,size:0.24,hr:0.34,ntD:0.5,ntS:0.2,ntB:5,ntR:6}}
+ /* シオンレムゥ */ 45:{a:{ntA:1,d:680,v:15,rng:9,size:0.24,hr:0.34,ntD:0.5,ntS:0.2,ntB:5,ntR:6}},
+ /* フリーナ */ 46:{n:"フリーナ",role:"フリーナに手をふりーな！",hp:4000,su:"ロストアンブレラ",an:"霣とばし",s:{rainSup:1,lob:1,aoe:2.2,d:420,heal:250,rng:7.5,r:2.5,t:6,air:7},ds:"敵を追いかける雨雲を呼ぶ。中の敵にダメージと足止め。ずぶ濡れの敵を優先して追う。"},
+ /* メルメテノ */ 47:{n:"メルメテノ",role:"雲がくるもん！",su:"もくもくたき",an:"もくもくもくすけええ",a:{km:1,d:920,v:9,rng:7.5,size:0.5,hr:0.55,pierce:1},s:{fogSup:1,lob:1,d:0,rng:8,aoe:3.5,r:3.5,t:8,air:8},da:"ゆっくり進んで敵を貫通する大きな雲を撃つ。曇りの時は強く、晴れの時は弱い。",ds:"大きな雲を広げる。中の味方は姿が隠れる。天気は曇りになる。"}
 };
