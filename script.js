@@ -2704,28 +2704,29 @@ const GO=(function makeGO(T,GOD,tmat,OL){
  return{build,tick}})(T,GOD,tmat,OL);/*GO-END*/
 
 /* テクスチャ(や色)そのものを銀色に変換する。明暗の幅を引き伸ばすので、顔や目などの模様が残る。色の付いた部分は少し濃くする */
-const SVT=new WeakMap(),svV=(r,g,b)=>.3*r+.59*g+.11*b-.25*(Math.max(r,g,b)-Math.min(r,g,b)),
- svCol=(n,j)=>[42,49,70][j]+([194,202,220][j]-[42,49,70][j])*n;
-function svTex(o){let t=SVT.get(o);if(t)return t;
- const cv=document.createElement('canvas');t=new T.CanvasTexture(cv);for(const k of['magFilter','minFilter','encoding','flipY','wrapS','wrapT','generateMipmaps'])t[k]=o[k];SVT.set(o,t);
+const TONE={sv:{c:new WeakMap(),g:[[42,49,70],[194,202,220]]},gd:{c:new WeakMap(),g:[[92,48,4],[222,158,20],[255,236,140]]}},
+ svV=(r,g,b)=>.3*r+.59*g+.11*b-.25*(Math.max(r,g,b)-Math.min(r,g,b)),
+ svCol=(k,n,j)=>{const g=TONE[k].g,x=n*(g.length-1),i=Math.min(g.length-2,x|0);return g[i][j]+(g[i+1][j]-g[i][j])*(x-i)};
+function svTex(o,k){const C=TONE[k].c;let t=C.get(o);if(t)return t;
+ const cv=document.createElement('canvas');t=new T.CanvasTexture(cv);for(const key of['magFilter','minFilter','encoding','flipY','wrapS','wrapT','generateMipmaps'])t[key]=o[key];C.set(o,t);
  const run=()=>{const im=o.image;if(!im||!im.width){setTimeout(run,100);return}
   cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
   try{const d=x.getImageData(0,0,cv.width,cv.height),p=d.data,v=[];
    for(let i=0;i<p.length;i+=4)if(p[i+3]>127)v.push(svV(p[i],p[i+1],p[i+2]));
    v.sort((a,b)=>a-b);const lo=v[v.length*.02|0]||0,hi=v[v.length*.98|0]||255,span=Math.max(hi-lo,60);
-   for(let i=0;i<p.length;i+=4){const n=Math.max(0,Math.min(1,(svV(p[i],p[i+1],p[i+2])-hi+span)/span));for(let j=0;j<3;j++)p[i+j]=svCol(n,j)}
+   for(let i=0;i<p.length;i+=4){const n=Math.max(0,Math.min(1,(svV(p[i],p[i+1],p[i+2])-hi+span)/span));for(let j=0;j<3;j++)p[i+j]=svCol(k,n,j)}
    x.putImageData(d,0,0)}catch(e){console.error(e)}
   t.needsUpdate=true};
  run();return t}
-function svMat(o){const m=o.clone();m.onBeforeCompile=o.onBeforeCompile;m.customProgramCacheKey=o.customProgramCacheKey;m.skinning=o.skinning;
- if(o.map){m.map=svTex(o.map);if(o.emissiveMap===o.map)m.emissiveMap=m.map}
- else if(o.color){const n=Math.max(0,Math.min(1,svV(o.color.r,o.color.g,o.color.b)));m.color.setRGB(svCol(n,0)/255,svCol(n,1)/255,svCol(n,2)/255);if(o.emissive&&o.emissive.getHex())m.emissive.copy(m.color)}
+function svMat(o,k){const m=o.clone();m.onBeforeCompile=o.onBeforeCompile;m.customProgramCacheKey=o.customProgramCacheKey;m.skinning=o.skinning;
+ if(o.map){m.map=svTex(o.map,k);if(o.emissiveMap===o.map)m.emissiveMap=m.map}
+ else if(o.color){const n=Math.max(0,Math.min(1,svV(o.color.r,o.color.g,o.color.b)));m.color.setRGB(svCol(k,n,0)/255,svCol(k,n,1)/255,svCol(k,n,2)/255);if(o.emissive&&o.emissive.getHex())m.emissive.copy(m.color)}
  return m}
-function svApply(root){const map=new Map(),one=m=>{if(!m||m===OL||m.userData.ol||m.blending===T.AdditiveBlending||!m.depthWrite)return m;if(!map.has(m))map.set(m,svMat(m));return map.get(m)};
+function svApply(root,k){const map=new Map(),one=m=>{if(!m||m===OL||m.userData.ol||m.blending===T.AdditiveBlending||!m.depthWrite)return m;if(!map.has(m))map.set(m,svMat(m,k));return map.get(m)};
  root.traverse(o=>{if(o.material)o.material=Array.isArray(o.material)?o.material.map(one):one(o.material)});
  if(root.rig)for(const k in root.rig)if(map.has(root.rig[k]))root.rig[k]=map.get(root.rig[k]);return root}
 function mk(id,team){
-  const sb=svBase(id);if(sb!=null)return svApply(mk(sb,team));
+  const sb=svBase(id);if(sb!=null)return svApply(mk(sb,team),id.slice(0,2));
  const root=new T.Group(),mdl=new T.Group(),body=new T.Group();mdl.add(body);root.add(mdl);root.mdl=mdl;root.body=body;
  const A=(gm,c,x,y,z,s,o)=>P(body,gm,c,x,y,z,s,o),L=(c,w)=>{A(CY,c,-.15*(w||1),.2,0,[.12*(w||1),.4,.12*(w||1)]);A(CY,c,.15*(w||1),.2,0,[.12*(w||1),.4,.12*(w||1)])};
  const old=!HQ[id];if(GOD[id]){try{root.rig=GO.build(body,id)}catch(e){console.error(e)}}if(!old&&!root.rig){const g=new T.Group();g.scale.setScalar(HK[id]||1);body.add(g);HQ[id]((...a)=>Q(g,...a),g)}
@@ -2804,11 +2805,11 @@ const BB=new T.MeshBasicMaterial({color:0x7ad8ff}),BR=new T.MeshBasicMaterial({c
    モデル(GOD[m])が未登録のスキンは通常モデルのまま表示する。一覧アイコンは ch{モデルID}.png があればそれ、無ければ3Dから自動生成 */
 const SKN=(()=>{try{return typeof GSK=='object'&&GSK?GSK:{}}catch(e){return{}}})(),SKKEY='gemrush_skin_v1';
 /* ===== ランク15報酬：トゥルーシルバー(全キャラ自動生成)。モデルID 'sv'+キャラ番号 ===== */
-const SVKEY='gemrush_silver_v1';let SV={};
-function svLoad(){try{SV=JSON.parse(localStorage.getItem(SVKEY))||{}}catch(e){}}
+const SVKEY='gemrush_silver_v1',TGKEY='gemrush_gold_v1';let SV={},TGOLD={};   /* ランク20報酬：トゥルーゴールド。モデルID 'gd'+キャラ番号 */
+function svLoad(){try{SV=JSON.parse(localStorage.getItem(SVKEY))||{}}catch(e){}try{TGOLD=JSON.parse(localStorage.getItem(TGKEY))||{}}catch(e){}}
 svLoad();
-const svSave=()=>{try{localStorage.setItem(SVKEY,JSON.stringify(SV))}catch(e){}},svBase=m=>typeof m=='string'&&/^sv\d+$/.test(m)?+m.slice(2):null;
-const skinList=ci=>{const a=SKN[ci],r=Array.isArray(a)?a.filter(s=>s&&s.m!=null&&s.m!==''):[];if(ci in SV)r.push({m:'sv'+ci,n:'トゥルーシルバー'});return r},skinPages=ci=>1+skinList(ci).length;
+const svSave=()=>{try{localStorage.setItem(SVKEY,JSON.stringify(SV));localStorage.setItem(TGKEY,JSON.stringify(TGOLD))}catch(e){}},svBase=m=>typeof m=='string'&&/^(sv|gd)\d+$/.test(m)?+m.slice(2):null;
+const skinList=ci=>{const a=SKN[ci],r=Array.isArray(a)?a.filter(s=>s&&s.m!=null&&s.m!==''):[];if(ci in SV)r.push({m:'sv'+ci,n:'トゥルーシルバー'});if(ci in TGOLD)r.push({m:'gd'+ci,n:'トゥルーゴールド'});return r},skinPages=ci=>1+skinList(ci).length;
 let SKSEL={};const skinPrune=o=>{const r={};if(o&&typeof o=='object')for(const k in o)if(+k>=0&&+k<CH.length&&skinPages(+k)>1)r[k]=o[k];return r};try{SKSEL=skinPrune(JSON.parse(localStorage.getItem(SKKEY)))}catch(e){}   /* 削除済みキャラ(旧44花帆/45/46)のスキン選択を残さない */
 const skinPg=ci=>{const n=skinPages(ci),p=SKSEL[ci]|0;return p>0&&p<n?p:0},saveSK=()=>{try{localStorage.setItem(SKKEY,JSON.stringify(SKSEL))}catch(e){}};
 const skinModel=(ci,pg)=>{if(!pg)return ci;const s=skinList(ci)[pg-1];return s&&(GOD[s.m]||svBase(s.m)!=null)?s.m:ci};
@@ -2819,7 +2820,7 @@ const botSkinMid=ci=>{const a=skinList(ci).filter(x=>GOD[x.m]);return a.length&&
    skinMid(ci,sm)＝届いた sm を確かめて、使うモデルIDを返す。「そのキャラのスキン一覧(GSK)にあり、モデル(GOD)がある」時だけ採用、それ以外は通常モデル(ci)
    skinCardDiff(ci,mid)＝キャラ一覧のカード(＝自分のスキン選択の絵)と違うモデルなら、そのモデルID。VSカットイン・ルームの顔絵を専用に撮る必要があるか */
 const mySkinSm=ci=>{const m=skinModel(ci,skinPg(ci));return m===ci?'':String(m)};
-const skinMid=(ci,sm)=>{if(sm==null||sm==='')return ci;if(sm==='sv'+ci)return sm;const s=skinList(ci).find(x=>String(x.m)===String(sm));return s&&Object.prototype.hasOwnProperty.call(GOD,s.m)&&GOD[s.m]?s.m:ci};
+const skinMid=(ci,sm)=>{if(sm==null||sm==='')return ci;if(sm==='sv'+ci||sm==='gd'+ci)return sm;const s=skinList(ci).find(x=>String(x.m)===String(sm));return s&&Object.prototype.hasOwnProperty.call(GOD,s.m)&&GOD[s.m]?s.m:ci};
 const skinCardDiff=(ci,mid)=>mid!==skinModel(ci,skinPg(ci))?mid:null;
 let pvId=-1,pvSk=0,vw=0,vwSk=0;
 function setPv(i,pg){if(pg==null)pg=skinPg(i);pvId=i;pvSk=pg;if(pv){ps.remove(pv);disposeCharacterRoot(pv)}pv=mk(skinModel(i,pg),null);pv.scale.setScalar(state=='home'?1.8:2.1);pv.position.x=0;ps.add(pv)}
@@ -2889,18 +2890,18 @@ const rkInfo=t=>{const r=rkOf(t),a=rkTh(r),b=r>=35?null:rkTh(r+1);return{r,max:b
 function trophyResult(w){const id=(DU&&DUS.u[0][0]?DUS.u[0][0]:P0).c.id,o=TRO[id],d=w==0?8:w==1?-3:0,n=Math.max(0,o+d);TRO[id]=n;saveTR();svSync();return{o,n,d:n-o,r0:rkOf(o),r1:rkOf(n)}}   /* 勝ち+8 / 負け-3 / 引き分け0 */
 
 /* ランク15に届いたキャラを解放(一度解放したら下がっても残る) */
-function svSync(){let ch=0;TRO.forEach((t,i)=>{if(CH[i]&&rkOf(t)>=15&&!(i in SV)){SV[i]=0;ch=1}});if(ch)svSave()}
+function svSync(){let ch=0;TRO.forEach((t,i)=>{if(!CH[i])return;const r=rkOf(t);if(r>=15&&!(i in SV)){SV[i]=0;ch=1}if(r>=20&&!(i in TGOLD)){TGOLD[i]=0;ch=1}});if(ch)svSave()}
 let svOpen=false;
-function svPop(){if(svOpen||GF.p||state!='home')return;const k=Object.keys(SV).find(i=>!SV[i]&&CH[i]);if(k==null)return;const ci=+k;svOpen=true;
- const d=document.createElement('div');d.style.cssText='position:absolute;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 3px 0 #000;background:radial-gradient(circle at 28% 50%,#6fe0ff,transparent 45%),repeating-conic-gradient(from 0deg at 28% 50%,#1668e8 0 6deg,#1c7cf5 6deg 12deg)';
- d.innerHTML='<canvas style="width:45%;height:85%"></canvas><div style="width:48%;text-align:center;font-size:min(5vw,34px)"><div style="color:#fff3a0">新スキン！</div><div style="background:#2196f3;transform:skewY(-4deg);box-shadow:0 6px 0 #000;padding:6px">トゥルーシルバー<br><span></span></div><div style="font-size:.55em;margin-top:18px">🥈 トゥルーシルバースキン</div><div style="font-size:.45em;margin-top:14px">タップでとじる</div></div>';
+function svPop(){if(svOpen||GF.p||state!='home')return;let st=SV,k=Object.keys(SV).find(i=>!SV[i]&&CH[i]);if(k==null){st=TGOLD;k=Object.keys(TGOLD).find(i=>!TGOLD[i]&&CH[i])}if(k==null)return;const ci=+k,g=st===TGOLD,nm=g?'トゥルーゴールド':'トゥルーシルバー';svOpen=true;
+ const d=document.createElement('div');d.style.cssText='position:absolute;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 3px 0 #000;background:radial-gradient(circle at 28% 50%,'+(g?'#fff6b0':'#6fe0ff')+',transparent 45%),repeating-conic-gradient(from 0deg at 28% 50%,'+(g?'#a86800 0 6deg,#c98a00':'#1668e8 0 6deg,#1c7cf5')+' 6deg 12deg)';
+ d.innerHTML='<canvas style="width:45%;height:85%"></canvas><div style="width:48%;text-align:center;font-size:min(5vw,34px)"><div style="color:#fff3a0">新スキン！</div><div style="background:'+(g?'#e6a400':'#2196f3')+';transform:skewY(-4deg);box-shadow:0 6px 0 #000;padding:6px">'+nm+'<br><span></span></div><div style="font-size:.55em;margin-top:18px">'+(g?'🥇 ':'🥈 ')+nm+'スキン</div><div style="font-size:.45em;margin-top:14px">タップでとじる</div></div>';
  d.querySelector('span').textContent=CH[ci].n;document.querySelector('#cl').parentNode.append(d);
  let rn=null,raf=0;try{const cv=d.querySelector('canvas'),w=cv.clientWidth,h=cv.clientHeight;rn=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});rn.setPixelRatio(Math.min(2,devicePixelRatio));rn.setSize(w,h,false);
-  const sc=new T.Scene(),l=new T.DirectionalLight(0xffffff,.8),root=mk('sv'+ci,null),cam=new T.PerspectiveCamera(30,w/h,.1,60);l.position.set(-2,4,3);sc.add(l,new T.HemisphereLight(0xffffff,0x445577,.8),root);
+  const sc=new T.Scene(),l=new T.DirectionalLight(0xffffff,.8),root=mk((g?'gd':'sv')+ci,null),cam=new T.PerspectiveCamera(30,w/h,.1,60);l.position.set(-2,4,3);sc.add(l,new T.HemisphereLight(0xffffff,0x445577,.8),root);
   let last=performance.now(),fit=0;const loop=t=>{raf=requestAnimationFrame(loop);if(root.rig){if(!root.rig.m.tex.image)return;GO.tick(root.rig,null,Math.min(.05,Math.max(0,(t-last)/1000)))}last=t;
    if(!fit){const b=new T.Box3().setFromObject(root),sz=b.getSize(new T.Vector3()),cy=(b.min.y+b.max.y)/2,dist=Math.max(sz.y,sz.x*h/w)*2.3;cam.position.set(0,cy+dist*.1,dist);cam.lookAt(0,cy,0);fit=1}
    root.rotation.y=Math.sin(t/900)*.45;rn.render(sc,cam)};raf=requestAnimationFrame(loop)}catch(e){console.error(e)}
- const born=performance.now();d.onclick=()=>{if(performance.now()-born<600)return;cancelAnimationFrame(raf);if(rn){rn.dispose();rn.forceContextLoss()}d.remove();SV[ci]=1;svSave();refreshCards();svOpen=false;setTimeout(svPop,200)}}
+ const born=performance.now();d.onclick=()=>{if(performance.now()-born<600)return;cancelAnimationFrame(raf);if(rn){rn.dispose();rn.forceContextLoss()}d.remove();st[ci]=1;svSave();refreshCards();svOpen=false;setTimeout(svPop,200)}}
 setTimeout(()=>{svSync();svPop()},2500);
 
 /* ---------- タップ（pointerupで即反応。直後のclickは重複しないよう無視） ---------- */
