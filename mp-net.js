@@ -182,8 +182,11 @@
           const res = await lr.transaction(cur => {
             if (!cur || cur.state !== 'lobby' || !cur.players || (cur.mode || 'team') !== (profile.mode || 'team')) return;
             const ps = cur.players;
-            if (keys(ps).length >= MAXP) return;
-            const slot = pickSlot(ps);
+            /* 切断扱い(lost)のカードが残っていると定員・枠を塞ぎ、戻ってきた人が入れず別部屋になる。
+               ロビーへの入室時にlostカードを掃除する(本人がまだつながっていれば、向こうの再接続で元の場所へ戻る) */
+            for (const k of keys(ps)) if (k !== pid && ps[k].lost) delete ps[k];
+            if (!ps[pid] && live(ps).length >= MAXP) return;
+            const slot = ps[pid] ? ps[pid].slot : pickSlot(ps);
             if (slot < 0) return;
             cur.jo = (cur.jo || 0) + 1;
             ps[pid] = { slot, jo: cur.jo, name: profile.name, nc: profile.nc | 0, ch: profile.ch, sm: profile.sm || '', lu: profile.lu || '', lm: profile.lm || '', rk: Math.max(0, Math.min(3, profile.rk | 0)), lr: profile.lr || '', ready: false };
@@ -194,7 +197,7 @@
           if (!now || !now.players || !keys(now.players).length) return 'dead';     // 誰もいない＝本当に死んだルーム
           if (now.state !== 'lobby') return 'started';
           if ((now.mode || 'team') !== (profile.mode || 'team')) return 'full';                              // 試合中（消してはいけない）
-          if (keys(now.players).length >= MAXP) return 'full';
+          if (live(now.players).length >= MAXP) return 'full';
           // それ以外（取り合いに負けた等）は少し待ってもう一度
           await new Promise(r => setTimeout(r, 60 + Math.random() * 120));
         }
@@ -325,7 +328,7 @@
         const r = await tryJoin(target, { name: myRec.name, nc: myRec.nc, ch: myRec.ch, sm: myRec.sm || '', lu: myRec.lu || '', lm: myRec.lm || '', rk: myRec.rk | 0, lr: myRec.lr || '', mode });
         if (r !== 'ok') {
           dbg('[MP] 合流できず: ' + r + ' (' + target + ')');
-          if (r === 'dead' || r === 'started') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
+          if (r === 'dead' || r === 'started' || r === 'full') await ref(path).transaction(c => (c && c.room === target) ? { room: oldRid, ts: N.now() } : c, undefined, false);
           return;
         }
         if (leaving || N.rid !== oldRid) {                       // 合流している間に自分から抜けた → 合流先に自分を残さない
@@ -382,7 +385,8 @@
           if (si < 0) return;                                  // この試合の参加者ではない
           rec.slot = si;
         } else {
-          if (keys(cur.players).length >= MAXP) return;
+          for (const k of keys(cur.players)) if (k !== pid && cur.players[k].lost) delete cur.players[k];
+          if (live(cur.players).length >= MAXP) return;
           const used = new Set(keys(cur.players).map(k => cur.players[k].slot));
           if (used.has(rec.slot)) { rec.slot = pickSlot(cur.players); if (rec.slot < 0) return; }
         }
@@ -442,6 +446,7 @@
       const res = await lobbyTx(cur => {
         if (cur.state !== 'lobby' || leaderOf(cur.players) !== pid) return;
         if (cur.map === id && (cur.mode || 'team') === nextMode) { reason = 'same'; return; }
+        for (const k of keys(cur.players)) if (k !== pid && cur.players[k].lost) delete cur.players[k];
         const ids = keys(cur.players).filter(k => !cur.players[k].lost).sort((a, b) => (cur.players[a].jo || 0) - (cur.players[b].jo || 0));
         if (ids.length > nextMax) { reason = 'too_many'; return; }
         cur.mode = nextMode;
@@ -639,7 +644,7 @@
         ref(base + '/wl').remove().catch(() => {});
         // 試合中は外してあった「入れるルーム」の目印を戻す(空きがあれば、また誰かが入ってこられる)
         const after = res.snapshot ? res.snapshot.val() : null;
-        if (after && after.players && keys(after.players).length < MAXP) {
+        if (after && after.players && live(after.players).length < MAXP) {
           ref(openPath).transaction(c => (c && c.room) ? undefined : { room: N.rid, ts: N.now() }, undefined, false).catch(() => {});
         }
       }

@@ -40,6 +40,8 @@ html{--sup-alpha:1;--atk-alpha:.6}
 #sup::after{content:'';position:absolute;inset:13.5%;border-radius:50%;pointer-events:none;
  background:radial-gradient(#4a86c8,#1f4c8c);transition:inset .12s}
 #sup>b{position:relative;z-index:2}
+#sup>.pstk{position:absolute;z-index:3;left:0;right:0;bottom:-4px;text-align:center;font:900 26px/1 sans-serif;color:#fff;text-shadow:0 0 4px #000,2px 2px 0 #000,-2px 2px 0 #000,2px -2px 0 #000,-2px -2px 0 #000;pointer-events:none}
+#sup>.pstk[hidden]{display:none}
 #sup.rdy{background:none;box-shadow:0 0 18px 6px #ffd23f;animation:p .6s infinite alternate}
 #sup.rdy::before{display:none}
 #sup.rdy::after{inset:0;background:radial-gradient(#ffd23f,#f0a000)}

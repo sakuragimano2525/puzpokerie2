@@ -426,6 +426,12 @@
       const p = chrFree(u.x + Math.cos(ang) * D, u.z + Math.sin(ang) * D);
       ev.gx = Math.round(cX(p.x) * 100); ev.gz = Math.round(cZ(p.z) * 100);
     }
+    if (sp && u.c.s && u.c.s.post && typeof postPlan === 'function') {
+      /* ポリトロンZ：突進で通る柱の位置(または柱を投げる先)を持ち主が決めて送る */
+      const pl = postPlan(u, u.c.s, ang, d);
+      if (pl.route) ev.pr = pl.route.reduce((o, p) => { o.push(Math.round(cX(p.x) * 100), Math.round(cZ(p.z) * 100)); return o; }, []);
+      else { ev.gx = Math.round(cX(pl.tgt.x) * 100); ev.gz = Math.round(cZ(pl.tgt.z) * 100); }
+    }
     net.sendEvent(ev);
   };
   /* ジゴネビュラ：影の呼び戻し(x=null)/移動の指示を全員へ知らせる(座標は「Aチーム基準」に直して送る) */
@@ -585,7 +591,12 @@
         t.swpO = u; t.swpT = Math.max(t.swpT || 0, 1);
       }
     }
+    if (ev.p && u.c.s && u.c.s.post) {
+      if (ev.pr) { const route = []; for (let i = 0; i + 1 < ev.pr.length; i += 2) route.push({ x: cX(ev.pr[i] / 100), z: cZ(ev.pr[i + 1] / 100) }); u.pnet = { route }; }
+      else u.pnet = ev.gx != null ? { tgt: { x: cX(ev.gx / 100), z: cZ(ev.gz / 100) } } : null;
+    }
     try { atk(u, cA(ev.a), !!ev.p, ev.d < 0 ? null : ev.d); } catch (e) { console.error(e); }
+    u.pnet = null;
     if (ev.p && ev.gx != null && u.c.s && u.c.s.ntSup && typeof NOTER !== 'undefined') {
       for (const q of NOTER) if (q.o === u) { q.x = cX(ev.gx / 100); q.z = cZ(ev.gz / 100); q.a = cA(ev.a); }
     }
@@ -620,7 +631,9 @@
     }
     for (let i = q0; i < u.q.length; i++) u.q[i].t -= lag;
     /* ダッシュ/跳躍も遅れ分だけ進めておく（でないと分身だけ遅れて着地し、終わった瞬間に跳ね戻る） */
-    if (u.dash && u.dash !== dash0) {
+    if (u.dash && u.dash !== dash0 && u.dash.pd) {   // ポリトロンZの柱渡りは専用の進め方
+      try { postTick(u, u.dash, Math.min(lag, Math.max(0, u.dash.t - .02))); } catch (e) { console.error(e); }
+    } else if (u.dash && u.dash !== dash0) {
       const d = u.dash, adv = Math.min(lag, Math.max(0, d.t - .02));
       if (adv > 0 && typeof mv === 'function') { try { mv(u, Math.cos(d.a) * d.v * adv, Math.sin(d.a) * d.v * adv); } catch (_) {} d.t -= adv; }
     }

@@ -426,6 +426,7 @@ function tryHeal(u,S){
 
 /* ---------- ウルト ---------- */
 function ultKind(s){
+ if(s.post)return'post';
  if(s.fogSup)return'lob';
  if(s.rainSup)return'lob';   /* シグレ: 敵の位置に雨雲を呼ぶ */
  if(s.det)return'det';
@@ -462,6 +463,18 @@ function cast(u,S,T,k){
  if(k==='phase'||k==='wind'||k==='quake'||k==='mag')D=null;   /* セレーネ：敵の少し先までダッシュして刃の輪に捉える */
  if(u.c.s.fogSup)D=1.5;   /* マイカグモリ: 自分が隠れる位置に雲を出す */
  atk(u,ang,1,D);S.upT=null;S.fc=.3;return true}
+/* ポリトロンZ：柱への道に敵がいれば突進。いなければ敵の少し奥へ柱を投げて、次の突進で通り抜けられる形にする */
+function postBot(u,S,T){
+ if(S.t<(S.postT||0)||u.dash)return false;
+ const s=u.c.s,e=T&&T.e,R=postRoute(u,s),done=w=>{S.postT=S.t+w+rnd()*.5;S.upT=null;S.fc=.3;return true};
+ if(R){let n=0;for(const q of U){if(q.team===u.team||!q.alive||q.isBox||!vis(q,u))continue;let x=u.x,z=u.z;
+    for(const p of R){const dx=p.x-x,dz=p.z-z,k=clamp(((q.x-x)*dx+(q.z-z)*dz)/(dx*dx+dz*dz||1),0,1);if(hyp(q.x-x-dx*k,q.z-z-dz*k)<s.w/2+.3){n++;break}x=p.x;z=p.z}}
+  const end=R[R.length-1],flee=u.hp<u.mx*.4&&e&&hyp(end.x-e.x,end.z-e.z)>hyp(u.x-e.x,u.z-e.z)+2;
+  if(flee||(n&&(u.hp>u.mx*.35||n>1))){atk(u,u.dir,1);return done(.8)}}
+ if(!e)return false;
+ const d=hyp(e.x-u.x,e.z-u.z);if(d>s.rng||B.some(b=>b.post&&b.o===u))return false;
+ const p=aimPoint(u,S,T,d),a=atan2(p.z-u.z,p.x-u.x)+gauss()*S.L.aimSd*.5;
+ atk(u,a,1,d<s.near-.6?min(s.near-.4,d+1.5):d);return done(.9)}
 function tryUlt(u,S,T){
  const L=S.L,s=u.c.s,k=ultKind(s),now=S.t,wait=now-(S.upT==null?now:S.upT);
  /* ジジ：出現した後(戻れる3秒間)。待ち時間なしで、敵に当たる/ピンチ/時間切れ間際なら戻る */
@@ -475,6 +488,7 @@ function tryUlt(u,S,T){
  if(k==='tent'){if(!tentReady(u))return false;let n=0;
   for(const t of TNT){if(t.o!==u||(t.st!=='idle'&&t.st!=='grow'))continue;for(const e of U){if(e.team===u.team||!e.alive||e.isBox||e.lp||!vis(e,u))continue;if(hyp(e.x-t.x,e.z-t.z)<s.ar-.2)n++}}
   return n>0?cast(u,S,null,k):false}
+ if(k==='post')return postBot(u,S,T);
  if(wait<S.upDelay)return false;
  /* ジジ：1回目。少し離れた敵のところへ出現する */
  if(k==='gigi'){if(!T)return false;const e0=T.e,d0=hyp(e0.x-u.x,e0.z-u.z);return(d0>2&&d0<=s.rng+.5&&u.hp>u.mx*.45&&(d0>5||wait>2||e0.hp<=s.d))?cast(u,S,T,k):false}

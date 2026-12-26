@@ -342,7 +342,7 @@ const PL=[{c:0xb46bff,h:0xf2dcff},{c:0x3aa6ff,h:0xdaf1ff},{c:0xff8a2b,h:0xffe2b0
 const foeU=u=>!!(u&&(typeof P0!=='undefined'&&P0?u.team!==P0.team:u.team));   /* 敵判定は自分のチーム基準(SDマルチはteam=座席番号なので真偽で見ない) */
 const pal=id=>(id===46?{c:0x1e8cff,h:0xc4ecff}:id===47?{c:0xb4bed2,h:0xf4f6fc}:id===45?{c:0xd8a820,h:0xffe9a8}:id===44?{c:0x4a9ae8,h:0xd8f0ff}:id===43?{c:0xffb02e,h:0xffe9a8}:id===42?{c:0xf0c83a,h:0xfff6d8}:id===41?{c:0x2ec86a,h:0xc8f8d8}:id===40?{c:0x3a5ae8,h:0xd8e4ff}:id===39?{c:0x7a5ae8,h:0xd8ccff}:id===38?{c:0x8a5a30,h:0xe8d0a8}:id===37?{c:0xd8a03a,h:0xffe8c0}:id===36?{c:0x0fb5a8,h:0xd8f4f0}:id===35?{c:0xff5a9e,h:0xffd0e4}:id===34?{c:0x18b8ff,h:0xa8ecff}:id===33?{c:0xa64dff,h:0xd9b8ff}:id===32?{c:0xffc84a,h:0xfff3c8}:id===31?{c:0x52e65a,h:0xd8ffd0}:id===30?{c:0x4ad8ff,h:0xfff3c8}:id===29?{c:0x4ad8ff,h:0xe8fbff}:id===28?{c:0x4ab8ff,h:0xe8fbff}:id===27?{c:0x58dcff,h:0xe8fbff}:id===26?{c:0x45e8d8,h:0xe0fff8}:id===23?{c:0x7ab4ff,h:0xe8f4ff}:id===25?{c:0x6fc8ff,h:0xeaffff}:id===24?{c:0x2f8cff,h:0xc4ecff}:id===22?{c:0x55d0ff,h:0xf0fdff}:id===21?{c:0x9a86ff,h:0xf0e8ff}:id===20?{c:0x4ad8ff,h:0xffc8f0}:id===19?{c:0x3a9cff,h:0xdff4ff}:PL[id])||{c:0xffffff,h:0xffffff},tcol=u=>foeU(u)?0xff6a5a:0x6ac8ff;
 /* マヒルの通常攻撃(分裂弾も)だけ氷のような水色。必殺技は元の色のまま */
-const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===16&&foeU(u)?RED:((id===20||id===21||id===22||id===23||id===24||id===25||id===26||id===27)&&foeU(u))?RED:id===25&&ult?{c:0xffd23f,h:0xfff6c8}:id===24&&ult?{c:0xb05cff,h:0xdfffe8}:id===20&&ult?{c:0xb060ff,h:0xf0d8ff}:id===17&&!ult?ICE:((id===13||id===14||id===19||id===30||id===31||id===32||id===33||id===34||id===35||id===36||id===37||id===38||id===39||id===40||id===41||id===42||id===43||id===44||id===45||id===46||id===47||(id===18&&!ult))&&foeU(u))?RED:pal(id);   /* 新キャラ3体も敵は赤 */   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
+const ICE={c:0x8fe4ff,h:0xeaffff},RED={c:0xff4636,h:0xffe2d6},pal2=(id,ult,u)=>id===16&&foeU(u)?RED:((id===20||id===21||id===22||id===23||id===24||id===25||id===26||id===27)&&foeU(u))?RED:id===25&&ult?{c:0xffd23f,h:0xfff6c8}:id===24&&ult?{c:0xb05cff,h:0xdfffe8}:id===20&&ult?{c:0xb060ff,h:0xf0d8ff}:id===17&&!ult?ICE:((id===13||id===14||id===19||id===30||id===31||id===32||id===33||id===34||id===35||id===36||id===37||id===38||id===39||id===40||id===41||id===42||id===43||id===44||id===45||id===46||id===47||id===48||(id===18&&!ult))&&foeU(u))?RED:pal(id);   /* 新キャラ3体も敵は赤 */   /* 敵(team≠0)のコスモ・ラ・ゼロは赤 */
 const cs=()=>cam?cam.quaternion:null;
 
 /* ---------- 基本パーツ ---------- */
@@ -540,7 +540,7 @@ function muzzle(u,a,s){if(!u||u._mf===fr)return;u._mf=fr;const id=u.c.id,ult=isU
  if(id==4||id==2||id==9)return;flash(x,z,p.c,ult?1.4:.7)}
 const WDM={};
 function bInit(b,u,s,a){const id=u.c.id;b.vid=id;b.isS=isU(u,s)&&!s.tb;const p=(id===22&&s.tb)?TURP:pal2(id,b.isS,u);b.vc=p;b.ta=0;b.tc=tcol(u);
- const m=b.m;b.vk=s.bats?'bats':s.orb?'orbit':s.grav?'grav':s.lob?(s.can||s.melt?'can':s.gm?'die':'lob'):s.cone?'cone':s.cloud?'cloud':s.blade?'blade':s.star?'star':s.fl?'flame':(id==2||id==9)?'punch':'orb';
+ const m=b.m;b.vk=s.bats?'bats':s.orb?'orbit':s.grav?'grav':s.lob?(s.can||s.melt?'can':s.gm?'die':'lob'):s.cone?'cone':s.cloud?(id===48?'storm':'cloud'):s.blade?'blade':s.star?'star':s.fl?'flame':(id==2||id==9)?'punch':'orb';
  if(id===18)b.vk=s.lob?'shiriB':'shiriS';
  if(id===20)b.vk=s.bh?'taraC':'tarot';
  if(id===24)b.vk=b.isS?'mSup':'mCan';if(id===25)b.vk=b.isS?'gWave':'gSnow';if(id===25&&!b.isS&&s.wall&&s.n>1)b.gsp=s.w/(s.n-1);   /* ゲイル通常攻撃：となりの雪玉との間隔(雪玉の大きさをこれに合わせて、くっつかないようにする) */   /* マンディ：通常=水色の玉+彗星の尾 / 必殺=緑の頭+銀河の尾 */
@@ -719,6 +719,11 @@ function bTick(b,dt){tick3(b,dt);if(b.vk=='flame'&&rnd()<dt*16)fire(b.x,b.m.posi
     if(rnd()<.55)spk(x+R(-.3,.3),y+R(-.25,.35),z+R(-.3,.3),R(.2,.36),(b.o&&b.o.team)?0xffd0c0:(rnd()<.4?0xff9ad8:0xffe9b8),R(.35,.6),-b.vx*.05,R(.1,.6),-b.vz*.05)}}}
  else if(vk=='cone'){E(0,TILE.glow,x,y,z,0,0,0,L,1.4,1.4,0xaaf0ff,0x6ad0ff,.4,0,0,0,0,0,0,0);
   if(b.ta>.03){b.ta=0;E(0,TILE.snow,x,y,z,R(-.6,.6),R(-.2,.6),R(-.6,.6),.55,.28,.1,0xffffff,0x9be8ff,.9,0,0,1.5,rnd()*TAU,R(-4,4),0,0);E(1,TILE.smoke,x,y,z,R(-.3,.3),R(.1,.4),R(-.3,.3),.6,.35,.9,0xd8f6ff,0x9ad8ff,.28,0,0,1.5,rnd()*TAU,1,0,0)}}
+ else if(vk=='storm'){const pv=CURH;CURH=0;const Y=stormC(b.o),now=performance.now(),puff=(px,py,pz,vx,vy,vz,life,s1)=>E(1,TILE.smoke,px,py,pz,vx,vy,vz,life,.45,s1,0x17151f,0x050408,.82,0,0,2,rnd()*TAU,R(-1.5,1.5),0,0);
+  if(!b.pzs){b.pzs=1;for(let i=0;i<8;i++)puff(x,y,z,dx*R(1,4)+R(-1.5,1.5),R(.2,1.2),dz*R(1,4)+R(-1.5,1.5),R(.35,.65),1.3)}
+  if(b.ta>.025){b.ta=0;puff(x-dx*R(.4,1)+R(-.25,.25),y+R(-.15,.25),z-dz*R(.4,1)+R(-.25,.25),R(-.5,.5),R(.2,.8),R(-.5,.5),R(.6,.95),R(1.2,1.7));
+   if(rnd()<.35)E(0,TILE.star,x+R(-.5,.5),y+R(-.2,.4),z+R(-.5,.5),R(-2,2),R(0,2),R(-2,2),.22,.26,.03,0xffffff,Y,1,0,4,1,rnd()*TAU,R(-6,6),0,0)}
+  if(!(b.pzt>now)){b.pzt=now+110;const g=rnd()*TAU,r=R(.7,1.05);zap({x,y,z},{x:x+Math.cos(g)*r,y:Math.max(.08,y+R(-.8,.4)),z:z+Math.sin(g)*r},{w:.7,c:Y,life:.09})}CURH=pv}
  else if(vk=='cloud'){const EN=!!(b.o&&b.o.team),G1=EN?0xffd0b8:0xfff2d0,G2=EN?0xff4a30:0xffd23f,ac=Math.min(1,sp/26);   /* ac=加速の度合い。速いほど排気が長く太い */
   E(0,TILE.glow,x,y,z,0,0,0,L,1.5,1.5,G1,G2,.38,0,0,0,0,0,0,0);
   E(0,TILE.flame,x-dx*(.3+ac*.35),y,z-dz*(.3+ac*.35),-dx*(1.5+ac*3),R(.2,.7),-dz*(1.5+ac*3),.3,.5+ac*.35,1+ac*.7,0xffffff,G2,.85,0,-.5,2.2,0,0,0,0);   /* ロケットの排気の炎 */
@@ -885,6 +890,9 @@ function bEnd(b,kind){hit3(b,b.x,b.z);{const i=b.o&&b.o.c&&b.o.c.id;if(i==7||i==
 if(b.vk=='mSup'){mPop(b.x,b.z,kind==1?1.2:.9,!!(b.o&&b.o.team));return}if(b.vid<=9)g1End(b,kind);
  {const EN=!!(b.o&&b.o.team),x=b.x,z=b.z,k=kind==1?1:.65;
   if(b.vk=='bats'){for(let i=0,n=N(7);i<n;i++){const a=rnd()*TAU,s=R(1.5,4.5)*k;E(0,TILE.cres,x,.95,z,Math.cos(a)*s,R(.8,3),Math.sin(a)*s,R(.4,.65),.44*k,.08,0xffffff,EN?0xff6a4a:(i%2?0x9a6cff:0x3a9cff),.95,0,4,1.2,rnd()*TAU,R(-7,7),0,0)}ring(x,z,.15,1.5*k,.32,EN?0xff6a4a:0x9a6cff,.8);return}
+  if(b.vk=='storm'){const pv=CURH;CURH=0;const Y=stormC(b.o);E(0,TILE.flare,x,1,z,0,0,0,.18,1.8,.5,0xffffff,Y,1,0,0,0,rnd()*TAU,0,0,0);
+   for(let i=0;i<3;i++){const a=rnd()*TAU,r=R(.7,1.2);zap({x,y:1,z},{x:x+Math.cos(a)*r,y:R(.1,1.3),z:z+Math.sin(a)*r},{w:.6,c:Y,life:.16})}
+   smoke(x,.7,z,0x17151f,14,1.6,1,2.6,.85);ring(x,z,.2,1.6,.3,Y,.9);sparks(x,1,z,Y,16,8,5,.07);CURH=pv;return}
   if(b.vk=='cloud'){for(let i=0,n=N(8);i<n;i++){const a=rnd()*TAU,s=R(1.5,5)*k;E(0,i%2?TILE.star:TILE.snow,x,.95,z,Math.cos(a)*s,R(1,3.5),Math.sin(a)*s,R(.45,.75),.32*k,.05,0xffffff,EN?0xff7a4a:(i%2?0xffd23f:0xffffff),.95,0,6,1,rnd()*TAU,R(-6,6),0,0)}smoke(x,.6,z,0xffffff,4,1.1,.9,2,.32);return}
   if(b.vk=='silk'){ring(x,z,.15,1.4*k,.32,EN?0xff6a4a:0xffd23f,.85);for(let i=0,n=N(8);i<n;i++){const a=rnd()*TAU,s=R(1.5,4.5)*k;E(0,TILE.dot,x,.95,z,Math.cos(a)*s,R(.8,3.2),Math.sin(a)*s,R(.4,.65),.12,.02,0xffffff,EN?0xff8a6a:(i%2?0xb8a4ee:0xf6f0e2),.95,0,6,1.2,0,0,0,0)}return}
   if(b.vk=='die'){for(let i=0,n=N(8);i<n;i++){const a=rnd()*TAU,s=R(1.8,5)*k;E(0,TILE.hex,x,.95,z,Math.cos(a)*s,R(1,3.6),Math.sin(a)*s,R(.45,.7),.36*k,.06,0xffffff,EN?0xff7a5a:0xa87bff,.95,0,6,1,rnd()*TAU,R(-6,6),0,0)}ring(x,z,.15,1.6*k,.35,EN?0xff6a4a:0x6ab4ff,.85);return}}
@@ -2360,6 +2368,13 @@ const hueOf=c=>{const r=(c>>16&255)/255,g=(c>>8&255)/255,b=(c&255)/255,mx=Math.m
    角度は1/128周きざみ(script.js 側の色・絵のキャッシュが無限に増えないように)。1周＝RB_PERIOD 秒 */
 const RB_PERIOD=6,rbCode=u=>{if(typeof P0!=='undefined'&&P0&&u.team!==P0.team)return 0;   /* 敵は赤のまま(マルチで敵チームが0でも虹をかけない) */
  const ph=((lt/RB_PERIOD)%1+1)%1;return 10000+Math.floor(ph*128)/128*TAU};
+/* ポリトロンZの雷の色＝スキンの色指定(GSK の fx)。指定なしは黄色、敵はオレンジ */
+function stormC(u){const D=0xffdc14;if(!u||!u.c)return D;if(u.team&&!u.isP)return 0xff7a10;
+  const L=typeof GSK=='object'&&GSK?GSK[u.c.id]:null,e=Array.isArray(L)?L.find(k=>k&&String(k.m)===String(u.mid)):null,fx=e?e.fx:null,s=typeof fx=='string'?fx.trim():'';
+  if(/^#?[0-9a-f]{6}$/i.test(s))return parseInt(s.replace('#',''),16);
+  if(/^(rainbow|虹)$/i.test(s))return new T.Color().setHSL(Math.floor(performance.now()/250)%12/12,1,.55).getHex();
+  if(typeof fx=='number'&&isFinite(fx))return new T.Color(D).offsetHSL(fx/360,0,0).getHex();
+  return D}
 function skinHue(u){
  if(!u||!u.c||(u.team&&!u.isP))return 0;   /* 敵は変えない。自分(isP)は、ソロのマルチ(チーム番号が0でない)でも変える */
  const mid=u.mid;if(u._fxk===mid&&u._fxg===u.c.id)return u._fxr?rbCode(u):u._fxh;
@@ -2872,4 +2887,4 @@ function ultFx(u){if(!g1Seen(u))return;const i=u.c.id,x=u.x,z=u.z;
  if(i===6)gas(x,.8,z,1.9,1.8,0xf4f4f4,0x4a505c,.92);
  if(i===41){swirl(x,1.4,z,2,2.8,1.1,wc(u));swirl(x,1,z,1.2,2,.9,0xffffff)}
  if(LT.includes(i))for(const e of i===8&&typeof U!=='undefined'?U.filter(e=>e.alive&&!e.isBox&&e.team===u.team&&Math.hypot(e.x-x,e.z-z)<8):[u]){swirl(e.x,2,e.z,.9,4,.9,lc(u),1);flare(e.x,1.2,e.z,2.4,.5,lc(u))}}
-return{ultFx,ripple,cloudMat,cloudPuff,fe(u,n){FRE=u&&u.team?1:0;FEH=n?skinHue(u):0},skH:skinHue,init,update,reset,burst,sparks,flash,ring,wallBreak,muzzle:muzzleH,bInit:bInitH,bTick:bTickH,bHit:bHitH,bEnd:bEndH,explode:explodeH,nova,charge,bolt,zapHit,fbolt:fw(fbolt),fspark:fw(fspark),fnode:fw(fnode),ftriMk,ftri:fw(ftri),ftriPulse:fw(ftriPulse),fland:fw(fland),fhit:fw(fhit),fzap:fw(fzap),fstake:fw(fstake),fcap:fw(fcap),fidle:fw(fidle),fhead:fw(fhead),fboom:fw(fboom),ryMk,ryHit,ryAura,ryShield,ryAbs,ryFire,ryLaunch,ryMsl,ryBoom,fnxLandFx,fnxTick,fnxFEnd,fnxWarp,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,bhBoom,stormEnd,stunTick,stunHit,chrCast,chrCrossFx,chrMarkFx,chrPlaceFx,chrExpireFx,chrRewFx,chrArrFx,detCast,psnHit,psnTick,psnEnd,psnBoom,hookLatchFx,pullTick,slamFx,swpMarkFx,swpTickFx,swpFx,prtOpenFx,prtTickFx,prtWarpFx,prtEndFx,evoTickFx,evoUpFx,evoBoomFx,blmFx,cresTickFx,cresGainFx,cresEndFx,cresHitFx,cresCastFx,cnLaunchFx,cnFlyFx,cnLandFx,quakeCastFx,meleeCastFx,ghSupFx,ghTickFx,ghEndFx,magCastFx,magHitFx,magTickFx,magClangFx,wndApplyFx,wndSupFx,wndTickFx,splitFx,trajFx,wxAmb,sayaTrailFx,sayaJumpFx,sayaSpinFx,sayaLandFx,noteRingOpenFx,noteRingTickFx,noteRingEndFx,noteGoldFx,noteBurstFx,noteBounceFx,TILE}})();
+return{ultFx,ripple,cloudMat,cloudPuff,fe(u,n){FRE=u&&u.team?1:0;FEH=n?skinHue(u):0},skH:skinHue,stormC,init,update,reset,burst,sparks,flash,ring,wallBreak,muzzle:muzzleH,bInit:bInitH,bTick:bTickH,bHit:bHitH,bEnd:bEndH,explode:explodeH,nova,charge,bolt,zapHit,fbolt:fw(fbolt),fspark:fw(fspark),fnode:fw(fnode),ftriMk,ftri:fw(ftri),ftriPulse:fw(ftriPulse),fland:fw(fland),fhit:fw(fhit),fzap:fw(fzap),fstake:fw(fstake),fcap:fw(fcap),fidle:fw(fidle),fhead:fw(fhead),fboom:fw(fboom),ryMk,ryHit,ryAura,ryShield,ryAbs,ryFire,ryLaunch,ryMsl,ryBoom,fnxLandFx,fnxTick,fnxFEnd,fnxWarp,leapStart,leapTick,buff,auraTick,shieldMat,zInit,zTick,magTick,magEnd,gmTick,gmEnd,yoyoTick,yoyoTurn,oilSpray,dashStart,slash,slashHit,tfStart,tfTick,tfEnd,bhBoom,stormEnd,stunTick,stunHit,chrCast,chrCrossFx,chrMarkFx,chrPlaceFx,chrExpireFx,chrRewFx,chrArrFx,detCast,psnHit,psnTick,psnEnd,psnBoom,hookLatchFx,pullTick,slamFx,swpMarkFx,swpTickFx,swpFx,prtOpenFx,prtTickFx,prtWarpFx,prtEndFx,evoTickFx,evoUpFx,evoBoomFx,blmFx,cresTickFx,cresGainFx,cresEndFx,cresHitFx,cresCastFx,cnLaunchFx,cnFlyFx,cnLandFx,quakeCastFx,meleeCastFx,ghSupFx,ghTickFx,ghEndFx,magCastFx,magHitFx,magTickFx,magClangFx,wndApplyFx,wndSupFx,wndTickFx,splitFx,trajFx,wxAmb,sayaTrailFx,sayaJumpFx,sayaSpinFx,sayaLandFx,noteRingOpenFx,noteRingTickFx,noteRingEndFx,noteGoldFx,noteBurstFx,noteBounceFx,TILE}})();
